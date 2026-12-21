@@ -1,0 +1,7 @@
+mdl 1;
+
+-- T2 one-time migration, batch C: master data renames/drops (applied once).
+
+alter entity Statistics."Contractor" rename attribute "ContractorCategory" to "Category";
+rename entity Statistics."HazardTypes" to "HazardType";
+alter entity Statistics."HazardType" drop attribute if exists "Cases";
