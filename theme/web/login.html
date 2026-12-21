@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <title>Login</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+
+        {{themecss}} {{appicons}} {{manifest}} {{startupimages}}
+        <style>
+            .fitmb {
+                @media only screen and (max-width: 480px) {
+                    zoom: 90%;
+                };
+            }
+            
+        </style>
+    </head>
+
+    <body>
+        <div class="loginpage fitmb">
+            <div class="loginpage-left">
+                <div class="loginpage-image"></div>
+            </div>
+            <div class="loginpage-right">
+                <div class="loginpage-formwrapper">
+                    <h1>EHS - GT GS PK</h1>
+                    <h2 id="loginHeader">Sign in</h2>
+                    <form id="loginForm" class="loginpage-form" autocomplete="off">
+                        <div>
+                            <div id="loginMessage" class="alert alert-danger"></div>
+                            <div class="form-group">
+                                <label class="control-label" id="usernameLabel" for="usernameInput">User name</label>
+                                <div class="inputwrapper">
+                                    <input
+                                        id="usernameInput"
+                                        class="form-control"
+                                        type="text"
+                                        placeholder="User name"
+                                        autocorrect="off"
+                                        autocapitalize="none"
+                                        autocomplete="off"
+                                    />
+                                    <span class="glyphicon glyphicon-user"></span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="control-label" id="passwordLabel" for="passwordInput">Password</label>
+                                <div class="inputwrapper">
+                                    <input
+                                        id="passwordInput"
+                                        class="form-control"
+                                        type="password"
+                                        placeholder="Password"
+                                        autocorrect="off"
+                                        autocapitalize="none"
+                                        autocomplete="off"
+                                    />
+                                    <span class="glyphicon glyphicon-eye-close" onClick="togglePassword()"></span>
+                                </div>
+                            </div>
+                            <button id="loginButton" type="submit" class="btn btn-success btn-lg">Sign in</button>
+                        </div>
+                    </form>
+                    <hr style="border-bottom: 1px solid #eee;">
+                    Or Login With <br><br>
+                    <a id="ssoButton" href="/SSO/" class="btn btn-success btn-lg">
+                        <span class="loginpage-signin text-white">Microsoft Account (SE)</span>
+                    </a>
+                </div>
+            </div>
+            
+            <div class="loginpage-logo" style="width: auto">
+            <div class="row">
+                    <div class="col align-self-center" style="border-right: 1px solid lightgray">
+                <img src="/img/Core$CoreImages$sie_logo_petrol_rgb_2.png" style="height: 50px" />
+            </div>
+            <div class="col align-self-center">
+                <svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 200 200" style="width:50px;" >
+                    <g>
+                        <rect
+                            x="0"
+                            y="0"
+                            width="200"
+                            height="200"
+                            rx="25"
+                            ry="25"
+                            style="fill: #00aae7"
+                        />
+                        <path
+                            d="M166.59,60H146.72l-7.53,15.09L131.65,60H111.78l17,33.52-15.36,30.27V75.13a16,16,0,0,0-1.9-6.9,14.08,14.08,0,0,0-3.88-4.42A17.61,17.61,0,0,0,102,61.05a23.77,23.77,0,0,0-6.77-1,25.34,25.34,0,0,0-10.57,2,22.29,22.29,0,0,0-7.89,6.21,16.85,16.85,0,0,0-6.48-6,19.81,19.81,0,0,0-9.44-2.18,25,25,0,0,0-9.73,1.73,16.2,16.2,0,0,0-7,6.08h-.28V60.09H24V127H43.82V82.43c0-.13,0-.26,0-.39V78.88h0a7.46,7.46,0,0,1,14.91,0h0v3.3h0a2.18,2.18,0,0,1,0,.25V127H78.62V78.88h0a7.46,7.46,0,0,1,14.91,0h0V127h38.09l7.54-15.09L146.72,127h19.87l-17-33.52Z"
+                            style="fill: #fff"
+                        />
+                        
+                        <g>
+                      
+                        </g>
+                    </g>
+                </svg>
+                </div>
+            </div>
+              
+            </div>
+        </div>
+
+        <script src="js/login_i18n.js?{{cachebust}}"></script>
+        <script src="js/login.js?{{cachebust}}"></script>
+        <script>
+            function togglePassword() {
+                const icon = document.querySelector("[class*=glyphicon-eye]");
+                if (icon.classList.contains("glyphicon-eye-close"))
+                    icon.classList.replace("glyphicon-eye-close", "glyphicon-eye-open");
+                else icon.classList.replace("glyphicon-eye-open", "glyphicon-eye-close");
+
+                const input = document.querySelector("#passwordInput");
+                if (input.type === "password") input.type = "text";
+                else input.type = "password";
+            }
+        </script>
+    </body>
+</html>

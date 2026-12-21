@@ -1,0 +1,15 @@
+## Tasks (the agent updates the status; one task per session; one git branch per task)
+-  T0 Session start: ask for the repo location; report missing modules (do not install) — [done 2026-12-21]
+-  T1 Inspect the current model → diff vs 02-domain-model.md (incl. the module name Statistics, the _toswap placeholders) → wait for OK
+-  T2 Apply the model fixes (enums, attributes, associations, delete behaviour, access, ModuleConfig, KPIThreshold, OfficerProjectAccess,
+      DashboardSelection with the multi-site reference set)
+-  T3 ASU seeding (05-seed-data.md) + the dev-only demo data microflow (multi-site sample data)
+-  T4 Report open/create (blank month selection, one site picked from the dashboard selection) + initialize (+ carry over contractors)
+-  T5 Form shell snippet + Form1 + contractor sync/new (category dropdown)
+-  T6 Form2 + rates   -  T7 Form3   -  T8 Form4
+-  T9 Save/Next/Submit (warning list)/Edit (back to Draft)/Delete (password)
+-  T10 Dashboard: project + multi-site checkbox dropdown, KPIs + Detail Report (single/range/PTD; submitted only; aggregated over the
+       selected sites), per-site progress, Highlights only for 1 site + single month
+-  T11 Admin pages
+-  T12 Export PDF (cards + Detail Report for the selected sites + Highlights for 1 site + single month)
+-  T13 Charts — PHASE 2, BLOCKED until approved (see 07 OPEN)

@@ -1,0 +1,50 @@
+## Settled decisions (do not change without asking)
+- Module name: Statistics. Host placeholders and roles end in _toswap (not "-toswap": hyphens are invalid in Mendix names).
+- Production DB: PostgreSQL. No Statistics tables in production yet. After the first deploy: no renames/drops.
+- Categories are a fixed enum; no "add category". Contractors are global, with one category each.
+- Indicator values are entered PER CATEGORY. "Contractor" on the forms = the contractor categories. Contractors (Form 1) only roll
+  headcount/hours up into their category.
+- IndicatorValue = one row per indicator with 6 group columns (no pivot rows).
+- Rates are computed, never stored. TRIR = (F+LTC+RWC+MTC)×200000/HW; LTIFR = LTC×200000/HW. Blank ≠ 0.
+- No EHSMIP review; the EHS Officer submits. Images only (JPG/PNG, max 10, 5 MB, resized to 1920 px, optional caption).
+- One Submit for the whole report (Form 4). Save = draft; Next = Save + next. Any form can be opened in any order.
+- Submit WARNS (empty fields + hazard Total ≠ OBS) but doesn't block. Edit → report back to Draft until resubmitted. No cut-off date.
+- Delete: Admin only + an admin-set deletion password (stored hashed).
+- Two officers can edit the same report; the last save wins. All officers see all projects; optional project restriction flag (default off).
+- Inactive project = view-only. Months before project start are blocked; EndDate is optional.
+- AutoID = \<ProjectCode\>-\<SiteCode\>-\<YYYYMM\>. ProjectCode comes from the host schema. A report always belongs to ONE site.
+- PM/EHSMIP are names only, one PM per project, one EHSMIP per site; names snapshotted on the report.
+- Country is above Project but NOT built now (Pakistan only).
+- "Start monthly entry" opens a blank state; the user picks the month/year (and one site, if several are selected on the dashboard); an existing report is loaded.
+- Contractor selection is pre-filled from the previous month. Deselecting never deletes; it hides + excludes. ONE Add Contractor button with a category dropdown.
+- New indicators: name + allow-decimals only; they apply from then on. Retired indicators remain on old reports. SortOrder not editable.
+- No Unit column anywhere. Hazard counts = Total only; Add Hazard Type adds to the global list.
+- 4 default narratives are fixed; Add Metric = any indicator, no duplicates; the "Incidents" narrative is general.
+- Dashboard site scope: the Site dropdown is a MULTI-SELECT checkbox dropdown (one, several or all sites of the project; all selected by
+  default after picking a project; at least 1 required). The WHOLE dashboard (cards, Total PTD, Detail Report, Total column, progress list,
+  export, and charts later) aggregates the selected sites. Project Highlights/narratives are NOT aggregated: shown only for exactly
+  1 site + single month.
+- Multi-site maths: sum across sites per month first, then apply the period rules; rates from summed counts/hours (never averaged).
+  Safe Man Hours PTD (multi-site) resets after the last month where ANY selected site had an LTC.
+- Dashboard periods: single month drives the cards + Detail Report + Highlights; range drives the cards + Detail Report and blanks the Highlights.
+  PTD toggle = project start → previous calendar month. Total/PTD figures = project start → selected month, SUBMITTED reports only.
+  Headcount: single = month, range = average, PTD = latest month; hours summed. Safe Man Hours PTD = hours since the last LTC.
+  Incidents = F, LTC, RWC, MTC, FAC (F noted; ENI/EQI excluded). Detail Report chips aren't saved.
+- KPI thresholds: admin entity; "Not configured" if missing. Guidance link = SharePoint URL in ModuleConfig.
+- Export: PDF = cards + Detail Report for the selected sites (+ Highlights section for 1 site + single month).
+- Formats: 100,000 · "Sep 2026" · rates 2 decimals. English only.
+- Audit: system members only. Demo data dev only.
+- The Hazard Type dropdown in the old Form 4 header was a leftover (removed). The "Observations"/"People" row labels and the separate
+  Form 3 training block are design glitches.
+
+### OPEN (don't implement until resolved)
+- Project Cumulative PTD card group: is it a duplicate of Total PTD (now over the selected sites), or always ALL sites of the project regardless of
+  the dropdown? Build the layout; leave the data source as TODO.
+- Missing modules: the agent reports them only; installing needs approval.
+- Charts (dashboard + PDF): phase 2 (will aggregate the selected sites). Planned: people-case donut, observations-by-hazard-type donut, SE vs contractor rate bars.
+- Host role mapping and entity swap for the _toswap items.
+
+### Assumptions log (the agent appends)
+- 2026-12-21 T0: Repo = local git at the project root, main branch `main` (remote origin PrivWork.git exists, not pushed) — confirmed by user: yes
+- 2026-12-21 T0: Missing modules: SE Theme, Rich Text widget, Excel Exporter (only Excel Importer present); not installed — confirmed by user: no
+- 2026-12-21 T0: The earlier T2 attempt was reverted (statistics-session-revert.mdl); the model is back at the pre-T2 state, so T1 restarts from it (verified in the model) — confirmed by user: no
