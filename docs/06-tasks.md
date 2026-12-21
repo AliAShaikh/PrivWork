@@ -2,7 +2,7 @@
 -  T0 Session start: ask for the repo location; report missing modules (do not install) — [done 2026-12-21]
 -  T1 Inspect the current model → diff vs 02-domain-model.md (incl. the module name Statistics, the _toswap placeholders) → wait for OK — [done 2026-12-21]
 -  T2 Apply the model fixes (enums, attributes, associations, delete behaviour, access, ModuleConfig, KPIThreshold, OfficerProjectAccess,
-      DashboardSelection with the multi-site reference set)
+      DashboardSelection with the multi-site reference set) — [in progress]
 -  T3 ASU seeding (05-seed-data.md) + the dev-only demo data microflow (multi-site sample data)
 -  T4 Report open/create (blank month selection, one site picked from the dashboard selection) + initialize (+ carry over contractors)
 -  T5 Form shell snippet + Form1 + contractor sync/new (category dropdown)

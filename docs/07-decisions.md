@@ -52,3 +52,5 @@
 - 2026-12-21 T1: Statistics.Project_Profile (host copy) is left UNTOUCHED (attributes, Project_Profile_PM, PM_of, Site_Project_Profile, access rules kept); a separate Project_toswap is created and all Statistics links (Site_toswap, MonthlyReport, DashboardSelection, ReportSelection, OfficerProjectAccess) point to Project_toswap (user choice) — confirmed by user: yes
 - 2026-12-21 T1: Person_toswap keeps FirstName/LastName alongside FullName (user choice) — confirmed by user: yes
 - 2026-12-21 T1: Delete microflow AddSubContractor, pages Contractor_NewEdit/_Overview, WorkforceEntry_NewEdit/_Overview, MonthlyReport_Sample and module role SampleViewer (real pages come in T5+) — confirmed by user: yes
+- 2026-12-21 T2: Diff list re-derived (29 items, batches A–I) and approved; the agent may remove the MonthlyReport_Sample menu item (Responsive nav) and SampleViewer from the Administrator user role (reverting our own sample script) — confirmed by user: yes
+- 2026-12-21 T2: Module role Admin is replaced by Admin_toswap; Project_Profile's existing Admin access rules move to Admin_toswap (Admin had no user-role mapping) — confirmed by user: yes
