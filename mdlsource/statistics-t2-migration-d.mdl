@@ -1,0 +1,6 @@
+mdl 1;
+
+-- T2 one-time migration, batch D: MonthlyReport (applied once).
+
+drop association Statistics."MonthlyReport_Project_Profile";
+alter entity Statistics."MonthlyReport" drop attribute if exists "IsComplete";

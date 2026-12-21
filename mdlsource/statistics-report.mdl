@@ -1,0 +1,61 @@
+mdl 1;
+
+-- MonthlyReport: one per Site + Year + Month; always exactly ONE site.
+-- Uniqueness, AutoID and PeriodStart are set by BCo_MonthlyReport (see statistics-report-events.mdl).
+
+create or modify persistent entity Statistics."MonthlyReport" (
+  "AutoID": String(60) unique error message 'A report with this ID already exists.',
+  "ReportMonth": Integer default 0,
+  "ReportYear": Integer default 0,
+  "PeriodStart": DateTime not localized,
+  "Status": Enumeration(Statistics."ENUM_ReportStatus") default Statistics."ENUM_ReportStatus"."Draft",
+  "SubmittedDate": DateTime,
+  "WorkforceStatus": Enumeration(Statistics."ENUM_FormStatus") default Statistics."ENUM_FormStatus"."NotStarted",
+  "LaggingStatus": Enumeration(Statistics."ENUM_FormStatus") default Statistics."ENUM_FormStatus"."NotStarted",
+  "LeadingStatus": Enumeration(Statistics."ENUM_FormStatus") default Statistics."ENUM_FormStatus"."NotStarted",
+  "HighlightsStatus": Enumeration(Statistics."ENUM_FormStatus") default Statistics."ENUM_FormStatus"."NotStarted",
+  "PMNameSnapshot": String(200),
+  "EHSMIPNameSnapshot": String(200),
+  "Owner": AutoOwner,
+  "ChangedBy": AutoChangedBy,
+  "CreatedDate": AutoCreatedDate,
+  "ChangedDate": AutoChangedDate
+)
+index ("ReportYear", "ReportMonth");
+
+create or modify association Statistics."MonthlyReport_Project"
+  from Statistics."MonthlyReport" to Statistics."Project_toswap"
+  type Reference
+  on delete restrict error message 'This project has monthly reports and cannot be deleted.';
+
+create or modify association Statistics."MonthlyReport_Site"
+  from Statistics."MonthlyReport" to Statistics."Site_toswap"
+  type Reference
+  storage table
+  on delete restrict error message 'This site has monthly reports and cannot be deleted.';
+
+-- The contractors selected this month, one reference set per category (owner MonthlyReport).
+create or modify association Statistics."MonthlyReport_Civil"
+  from Statistics."MonthlyReport" to Statistics."Contractor"
+  type ReferenceSet
+  on delete restrict error message 'This contractor is used in a monthly report. Deactivate it instead.';
+
+create or modify association Statistics."MonthlyReport_ETC"
+  from Statistics."MonthlyReport" to Statistics."Contractor"
+  type ReferenceSet
+  on delete restrict error message 'This contractor is used in a monthly report. Deactivate it instead.';
+
+create or modify association Statistics."MonthlyReport_MEP"
+  from Statistics."MonthlyReport" to Statistics."Contractor"
+  type ReferenceSet
+  on delete restrict error message 'This contractor is used in a monthly report. Deactivate it instead.';
+
+create or modify association Statistics."MonthlyReport_SPL"
+  from Statistics."MonthlyReport" to Statistics."Contractor"
+  type ReferenceSet
+  on delete restrict error message 'This contractor is used in a monthly report. Deactivate it instead.';
+
+create or modify association Statistics."MonthlyReport_Security"
+  from Statistics."MonthlyReport" to Statistics."Contractor"
+  type ReferenceSet
+  on delete restrict error message 'This contractor is used in a monthly report. Deactivate it instead.';
