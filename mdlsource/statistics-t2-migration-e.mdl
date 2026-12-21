@@ -1,0 +1,24 @@
+mdl 1;
+
+-- T2 one-time migration, batch E: report child entities (applied once).
+
+alter entity Statistics."WorkforceEntry" rename attribute "ReportingGroup" to "ReportGroup";
+alter entity Statistics."WorkforceEntry" rename attribute "HeadCount" to "Headcount";
+alter entity Statistics."WorkforceEntry" drop default on attribute "Headcount";
+alter entity Statistics."WorkforceEntry" drop default on attribute "ManHours";
+
+alter entity Statistics."IndicatorValue" drop attribute if exists "ReportingGroup";
+alter entity Statistics."IndicatorValue" drop attribute if exists "Value";
+
+drop association Statistics."ProjectHighlights_IndicatorDefinition";
+rename entity Statistics."ProjectHighlights" to "ReportHighlights";
+alter entity Statistics."ReportHighlights" rename attribute "Text" to "HighlightsText";
+rename association Statistics."ProjectHighlights_MonthlyReport" to "ReportHighlights_MonthlyReport";
+
+alter entity Statistics."HazardCount" drop default on attribute "CaseCount";
+rename association Statistics."HazardCount_HazardTypes" to "HazardCount_HazardType";
+
+alter entity Statistics."IncidentHighlights" rename attribute "IncidentNarrative" to "Description";
+alter entity Statistics."IncidentHighlights" rename attribute "CorrectiveAction" to "CorrectiveActions";
+rename entity Statistics."IncidentHighlights" to "IncidentNarrative";
+rename association Statistics."IncidentHighlights_IndicatorDefinition" to "IncidentNarrative_IndicatorDefinition";

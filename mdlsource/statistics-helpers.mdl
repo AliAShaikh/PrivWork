@@ -1,0 +1,79 @@
+mdl 1;
+
+-- Non-persistable helper entities (page contexts).
+
+/** Home/dashboard context. SelectedSiteCount is recalculated in a microflow after each site change. */
+create or modify non-persistent entity Statistics."DashboardSelection" (
+  "ReportMonth": Integer,
+  "ReportYear": Integer,
+  "FromMonth": Integer,
+  "FromYear": Integer,
+  "ToMonth": Integer,
+  "ToYear": Integer,
+  "UsePTD": Boolean default false,
+  "IsRangeMode": Boolean default false,
+  "SelectedSiteCount": Integer
+);
+
+create or modify association Statistics."DashboardSelection_Project"
+  from Statistics."DashboardSelection" to Statistics."Project_toswap"
+  type Reference;
+
+/** Multi-site selection: one, several or all sites of the project. All dashboard queries filter on this set. */
+create or modify association Statistics."DashboardSelection_Sites"
+  from Statistics."DashboardSelection" to Statistics."Site_toswap"
+  type ReferenceSet;
+
+/** Form shell context for a single report. Month and year are empty by default. */
+create or modify non-persistent entity Statistics."ReportSelection" (
+  "ReportMonth": Integer,
+  "ReportYear": Integer
+);
+
+create or modify association Statistics."ReportSelection_Project"
+  from Statistics."ReportSelection" to Statistics."Project_toswap"
+  type Reference;
+
+create or modify association Statistics."ReportSelection_Site"
+  from Statistics."ReportSelection" to Statistics."Site_toswap"
+  type Reference;
+
+/** Context for the Lagging/Leading form, with the live rate rows. */
+create or modify non-persistent entity Statistics."IndicatorForm" (
+  "IndicatorType": Enumeration(Statistics."ENUM_IndicatorType")
+);
+
+create or modify association Statistics."IndicatorForm_MonthlyReport"
+  from Statistics."IndicatorForm" to Statistics."MonthlyReport"
+  type Reference
+  storage table;
+
+/** Computed TRIR/LTIFR for SE, the contractor total or one visible category. Never stored. */
+create or modify non-persistent entity Statistics."RateRow" (
+  "ReportGroup": Enumeration(Statistics."ENUM_ReportingGroup"),
+  "IsContractorTotal": Boolean default false,
+  "TRIR": Decimal,
+  "LTIFR": Decimal
+);
+
+create or modify association Statistics."IndicatorForm_RateRow"
+  from Statistics."IndicatorForm" to Statistics."RateRow"
+  type ReferenceSet;
+
+/** Password prompt before an Admin deletes a report. */
+create or modify non-persistent entity Statistics."DeleteConfirm" (
+  "PasswordInput": String(200)
+);
+
+create or modify association Statistics."DeleteConfirm_MonthlyReport"
+  from Statistics."DeleteConfirm" to Statistics."MonthlyReport"
+  type Reference;
+
+/** The single warning shown before Submit (empty fields + hazard total mismatch). */
+create or modify non-persistent entity Statistics."SubmitWarning" (
+  "Message": String(unlimited)
+);
+
+create or modify association Statistics."SubmitWarning_MonthlyReport"
+  from Statistics."SubmitWarning" to Statistics."MonthlyReport"
+  type Reference;

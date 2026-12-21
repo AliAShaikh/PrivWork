@@ -1,0 +1,119 @@
+mdl 1;
+
+-- Report child entities. Every link to MonthlyReport deletes in cascade; links to master data are
+-- "delete only if not associated" (deactivate masters instead). Blank != 0, so numeric values have no default.
+
+/** Per report: one row per reporting group; drives which category columns are shown. */
+create or modify persistent entity Statistics."ReportCategory" (
+  "Category": Enumeration(Statistics."ENUM_ReportingGroup"),
+  "HasContractors": Boolean default false,
+  "ShowInLagging": Boolean default false,
+  "ShowInLeading": Boolean default false
+);
+
+create or modify association Statistics."ReportCategory_MonthlyReport"
+  from Statistics."ReportCategory" to Statistics."MonthlyReport"
+  type Reference
+  on delete cascade;
+
+/** Headcount + man hours. No Contractor = the SE row (exactly one per report). Entries of deselected contractors are kept. */
+create or modify persistent entity Statistics."WorkforceEntry" (
+  "ReportGroup": Enumeration(Statistics."ENUM_ReportingGroup"),
+  "Headcount": Integer,
+  "ManHours": Decimal
+);
+
+create or modify association Statistics."WorkforceEntry_MonthlyReport"
+  from Statistics."WorkforceEntry" to Statistics."MonthlyReport"
+  type Reference
+  storage table
+  on delete cascade;
+
+create or modify association Statistics."WorkforceEntry_Contractor"
+  from Statistics."WorkforceEntry" to Statistics."Contractor"
+  type Reference
+  storage table
+  on delete restrict error message 'This contractor has workforce data. Deactivate it instead.';
+
+/** One row per report + indicator, with one column per reporting group. */
+create or modify persistent entity Statistics."IndicatorValue" (
+  "SE": Decimal,
+  "Civil": Decimal,
+  "ETC": Decimal,
+  "MEP": Decimal,
+  "SPL": Decimal,
+  "Security": Decimal
+);
+
+create or modify association Statistics."IndicatorValue_MonthlyReport"
+  from Statistics."IndicatorValue" to Statistics."MonthlyReport"
+  type Reference
+  storage table
+  on delete cascade;
+
+create or modify association Statistics."IndicatorValue_IndicatorDefinition"
+  from Statistics."IndicatorValue" to Statistics."IndicatorDefinition"
+  type Reference
+  storage table
+  on delete restrict error message 'This indicator is used in monthly reports. Deactivate it instead.';
+
+/** Project Highlights rich text (one per report). */
+create or modify persistent entity Statistics."ReportHighlights" (
+  "HighlightsText": String(unlimited)
+);
+
+create or modify association Statistics."ReportHighlights_MonthlyReport"
+  from Statistics."ReportHighlights" to Statistics."MonthlyReport"
+  type Reference
+  owner Both
+  storage table
+  on delete cascade;
+
+/** Hazard observations per hazard type: Total only. */
+create or modify persistent entity Statistics."HazardCount" (
+  "CaseCount": Integer
+);
+
+create or modify association Statistics."HazardCount_MonthlyReport"
+  from Statistics."HazardCount" to Statistics."MonthlyReport"
+  type Reference
+  storage table
+  on delete cascade;
+
+create or modify association Statistics."HazardCount_HazardType"
+  from Statistics."HazardCount" to Statistics."HazardType"
+  type Reference
+  storage table
+  on delete restrict error message 'This hazard type is used in monthly reports. Deactivate it instead.';
+
+/** Description + corrective actions per metric. 4 fixed defaults (IsDefault); no indicator = the general "Incidents" block. */
+create or modify persistent entity Statistics."IncidentNarrative" (
+  "Title": String(200),
+  "IsDefault": Boolean default false,
+  "Description": String(unlimited),
+  "CorrectiveActions": String(unlimited),
+  "SortOrder": Integer
+);
+
+create or modify association Statistics."IncidentNarrative_MonthlyReport"
+  from Statistics."IncidentNarrative" to Statistics."MonthlyReport"
+  type Reference
+  on delete cascade;
+
+create or modify association Statistics."IncidentNarrative_IndicatorDefinition"
+  from Statistics."IncidentNarrative" to Statistics."IndicatorDefinition"
+  type Reference
+  storage table
+  on delete restrict error message 'This indicator is used in report narratives. Deactivate it instead.';
+
+/** Highlight images: JPG/PNG, max 10 per report, 5 MB, resized to 1920 px. */
+create or modify persistent entity Statistics."HighlightImage" extends System."Image" (
+  "Caption": String(200),
+  "SortOrder": Integer
+);
+
+create or modify association Statistics."HighlightImage_MonthlyReport"
+  from Statistics."HighlightImage" to Statistics."MonthlyReport"
+  type Reference
+  storage table
+  on delete cascade;
