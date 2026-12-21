@@ -1,0 +1,7 @@
+mdl 1;
+
+-- T2 one-time migration, batch G: retire module role Admin (replaced by Admin_toswap; it had no user-role mapping).
+-- Run AFTER statistics-access.mdl, which re-grants Project_Profile to Admin_toswap. Applied once.
+
+revoke all on entity Statistics."Project_Profile" from Statistics."Admin";
+drop module role Statistics."Admin";

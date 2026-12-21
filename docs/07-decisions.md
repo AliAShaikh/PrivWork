@@ -55,3 +55,5 @@
 - 2026-12-21 T2: Diff list re-derived (29 items, batches A–I) and approved; the agent may remove the MonthlyReport_Sample menu item (Responsive nav) and SampleViewer from the Administrator user role (reverting our own sample script) — confirmed by user: yes
 - 2026-12-21 T2: Module role Admin is replaced by Admin_toswap; Project_Profile's existing Admin access rules move to Admin_toswap (Admin had no user-role mapping) — confirmed by user: yes
 - 2026-12-21 T2: OfficerProjectAccess_Account points to System.User (System.Account doesn't exist; System.User works with [%CurrentUser%] and doesn't depend on the host's Administration module) — confirmed by user: no
+- 2026-12-21 T2: RestrictAccessByProject is enforced in microflows and selectable-object XPaths, not in entity access (entity-access XPath can't read the ModuleConfig flag); officer entity access is unconstrained for now — confirmed by user: no
+- 2026-12-21 T2: EHSOfficer may delete IncidentNarrative and HighlightImage (remove added metrics/images; the 4 defaults are protected in microflows), no delete on other report entities; ModuleConfig.DeletePassword is not readable by officers — confirmed by user: no

@@ -1,0 +1,68 @@
+mdl 1;
+
+-- Module roles and entity access (docs/02-domain-model.md "Access").
+-- Host role mapping is OPEN: neither role is assigned to a user role here.
+-- RestrictAccessByProject cannot be expressed in entity access (XPath can't read the ModuleConfig flag);
+-- it is enforced in microflows and selectable-object XPaths instead.
+
+create or modify module role Statistics."Admin_toswap" description 'Statistics administrator: full access incl. configuration and report deletion';
+create or modify module role Statistics."EHSOfficer_toswap" description 'EHS officer: enters and submits monthly reports';
+
+-- Admin: full access to every entity.
+grant create, delete, read *, write * on entity Statistics."Project_Profile" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."Project_toswap" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."Site_toswap" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."Person_toswap" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."Contractor" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."IndicatorDefinition" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."HazardType" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."KPIThreshold" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."ModuleConfig" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."OfficerProjectAccess" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."MonthlyReport" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."ReportCategory" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."WorkforceEntry" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."IndicatorValue" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."ReportHighlights" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."HazardCount" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."IncidentNarrative" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."HighlightImage" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."DashboardSelection" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."ReportSelection" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."IndicatorForm" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."RateRow" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."DeleteConfirm" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."SubmitWarning" to Statistics."Admin_toswap";
+
+-- EHS officer: read master data and configuration (never the deletion password).
+grant read * on entity Statistics."Project_toswap" to Statistics."EHSOfficer_toswap";
+grant read * on entity Statistics."Site_toswap" to Statistics."EHSOfficer_toswap";
+grant read * on entity Statistics."Person_toswap" to Statistics."EHSOfficer_toswap";
+grant read * on entity Statistics."KPIThreshold" to Statistics."EHSOfficer_toswap";
+grant read ("GuidanceURL", "RestrictAccessByProject", "MaxImages", "MaxImageSizeMB") on entity Statistics."ModuleConfig" to Statistics."EHSOfficer_toswap";
+grant read * on entity Statistics."OfficerProjectAccess" to Statistics."EHSOfficer_toswap";
+
+-- EHS officer: may add/edit contractors, indicators and hazard types (no delete; deactivate instead).
+grant create, read *, write * on entity Statistics."Contractor" to Statistics."EHSOfficer_toswap";
+grant create, read *, write * on entity Statistics."IndicatorDefinition" to Statistics."EHSOfficer_toswap";
+grant create, read *, write * on entity Statistics."HazardType" to Statistics."EHSOfficer_toswap";
+
+-- EHS officer: reports. No delete of MonthlyReport; AutoID, PeriodStart, snapshots and status fields are read-only (microflows set them).
+grant create, read *, write ("ReportMonth", "ReportYear", "MonthlyReport_Project", "MonthlyReport_Site",
+  "MonthlyReport_Civil", "MonthlyReport_ETC", "MonthlyReport_MEP", "MonthlyReport_SPL", "MonthlyReport_Security")
+  on entity Statistics."MonthlyReport" to Statistics."EHSOfficer_toswap";
+grant create, read *, write * on entity Statistics."ReportCategory" to Statistics."EHSOfficer_toswap";
+grant create, read *, write * on entity Statistics."WorkforceEntry" to Statistics."EHSOfficer_toswap";
+grant create, read *, write * on entity Statistics."IndicatorValue" to Statistics."EHSOfficer_toswap";
+grant create, read *, write * on entity Statistics."ReportHighlights" to Statistics."EHSOfficer_toswap";
+grant create, read *, write * on entity Statistics."HazardCount" to Statistics."EHSOfficer_toswap";
+grant create, delete, read *, write * on entity Statistics."IncidentNarrative" to Statistics."EHSOfficer_toswap";
+grant create, delete, read *, write * on entity Statistics."HighlightImage" to Statistics."EHSOfficer_toswap";
+
+-- EHS officer: page-context helpers.
+grant create, delete, read *, write * on entity Statistics."DashboardSelection" to Statistics."EHSOfficer_toswap";
+grant create, delete, read *, write * on entity Statistics."ReportSelection" to Statistics."EHSOfficer_toswap";
+grant create, delete, read *, write * on entity Statistics."IndicatorForm" to Statistics."EHSOfficer_toswap";
+grant create, delete, read *, write * on entity Statistics."RateRow" to Statistics."EHSOfficer_toswap";
+grant create, delete, read *, write * on entity Statistics."DeleteConfirm" to Statistics."EHSOfficer_toswap";
+grant create, delete, read *, write * on entity Statistics."SubmitWarning" to Statistics."EHSOfficer_toswap";
