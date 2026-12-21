@@ -48,3 +48,7 @@
 - 2026-12-21 T0: Repo = local git at the project root, main branch `main` (remote origin PrivWork.git exists, not pushed) — confirmed by user: yes
 - 2026-12-21 T0: Missing modules: SE Theme, Rich Text widget, Excel Exporter (only Excel Importer present); not installed — confirmed by user: no
 - 2026-12-21 T0: The earlier T2 attempt was reverted (statistics-session-revert.mdl); the model is back at the pre-T2 state, so T1 restarts from it (verified in the model) — confirmed by user: no
+- 2026-12-21 T1: The 28-item T1 diff list (current model → 02-domain-model.md) was approved as the T2 plan; BCo/BDe_MonthlyReport are the last T2 batch — confirmed by user: yes
+- 2026-12-21 T1: Statistics.Project_Profile (host copy) is left UNTOUCHED (attributes, Project_Profile_PM, PM_of, Site_Project_Profile, access rules kept); a separate Project_toswap is created and all Statistics links (Site_toswap, MonthlyReport, DashboardSelection, ReportSelection, OfficerProjectAccess) point to Project_toswap (user choice) — confirmed by user: yes
+- 2026-12-21 T1: Person_toswap keeps FirstName/LastName alongside FullName (user choice) — confirmed by user: yes
+- 2026-12-21 T1: Delete microflow AddSubContractor, pages Contractor_NewEdit/_Overview, WorkforceEntry_NewEdit/_Overview, MonthlyReport_Sample and module role SampleViewer (real pages come in T5+) — confirmed by user: yes
