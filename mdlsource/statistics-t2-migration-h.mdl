@@ -1,0 +1,18 @@
+mdl 1;
+
+-- T2 one-time migration, batch H: remove the old generated/sample documents (applied once).
+-- The menu item and the Administrator mapping came from our earlier sample script (user-approved removal).
+
+alter navigation Responsive {
+  drop 'Monthly Report Sample'
+};
+
+drop page Statistics."Contractor_Overview";
+drop page Statistics."Contractor_NewEdit";
+drop page Statistics."WorkforceEntry_Overview";
+drop page Statistics."WorkforceEntry_NewEdit";
+drop page Statistics."MonthlyReport_Sample";
+drop microflow Statistics."AddSubContractor";
+
+alter user role "Administrator" drop module roles (Statistics."SampleViewer");
+drop module role Statistics."SampleViewer";

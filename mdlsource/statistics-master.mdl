@@ -1,0 +1,60 @@
+mdl 1;
+
+-- Master data (persistable). Deactivate instead of deleting.
+
+/** Global contractor list; one category each. */
+create or modify persistent entity Statistics."Contractor" (
+  "Name": String(200) not null error message 'Contractor name is required.' unique error message 'A contractor with this name already exists.',
+  "Category": Enumeration(Statistics."ENUM_ContractorCategory") not null error message 'Category is required.',
+  "IsActive": Boolean default true
+);
+
+/** Lagging/leading indicator. No Unit. Officer-added: Name + AllowDecimals only, Code auto-generated. SortOrder is not editable in the UI. */
+create or modify persistent entity Statistics."IndicatorDefinition" (
+  "Code": String(50) unique error message 'An indicator with this code already exists.',
+  "Name": String(200),
+  "IndicatorType": Enumeration(Statistics."ENUM_IndicatorType"),
+  "Section": String(100),
+  "SortOrder": Integer,
+  "AllowDecimals": Boolean default false,
+  "IsSystem": Boolean default false,
+  "EffectiveFrom": DateTime not localized,
+  "IsActive": Boolean default true
+);
+
+create or modify persistent entity Statistics."HazardType" (
+  "Name": String(200),
+  "SortOrder": Integer,
+  "EffectiveFrom": DateTime not localized,
+  "IsActive": Boolean default true
+);
+
+/** Admin-maintained KPI limits; a card shows "Not configured" when no row exists. */
+create or modify persistent entity Statistics."KPIThreshold" (
+  "KPIName": String(200),
+  "GreenLimit": Decimal,
+  "AmberLimit": Decimal,
+  "HigherIsBetter": Boolean default false
+);
+
+/** Singleton module configuration (seeded after startup). */
+create or modify persistent entity Statistics."ModuleConfig" (
+  "DeletePassword": HashedString,
+  "GuidanceURL": String(500),
+  "RestrictAccessByProject": Boolean default false,
+  "MaxImages": Integer default 10,
+  "MaxImageSizeMB": Integer default 5
+);
+
+/** Officer-to-project grant; only used when ModuleConfig.RestrictAccessByProject = true. */
+create or modify persistent entity Statistics."OfficerProjectAccess" ();
+
+create or modify association Statistics."OfficerProjectAccess_Account"
+  from Statistics."OfficerProjectAccess" to System."User"
+  type Reference
+  on delete cascade;
+
+create or modify association Statistics."OfficerProjectAccess_Project"
+  from Statistics."OfficerProjectAccess" to Statistics."Project_toswap"
+  type Reference
+  on delete cascade;

@@ -1,0 +1,11 @@
+mdl 1;
+
+-- T2 one-time migration: renames/drops that move the pre-T2 model to the spec.
+-- NOT re-runnable (RENAME/DROP of already-migrated elements fails); applied once on 2026-12-21.
+-- The declarative state lives in the other statistics-*.mdl scripts.
+
+-- Batch B: host placeholders
+rename entity Statistics."Site" to "Site_toswap";
+rename entity Statistics."Person" to "Person_toswap";
+alter entity Statistics."Site_toswap" drop attribute if exists "Attribute";
+drop association Statistics."EHSMIP_of";

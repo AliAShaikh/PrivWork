@@ -1,4 +1,0 @@
-mdl 1;
-
-alter entity Statistics."Person" add attribute if not exists "FirstName": String(200);
-alter entity Statistics."Person" add attribute if not exists "LastName": String(200);

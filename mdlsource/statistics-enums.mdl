@@ -1,0 +1,32 @@
+mdl 1;
+
+-- T2 batch A: enumerations per docs/02-domain-model.md
+
+create or modify enumeration Statistics."ENUM_FormStatus" (
+  "NotStarted" 'Not started',
+  "Draft" 'Draft'
+);
+
+create or modify enumeration Statistics."ENUM_PersonType" (
+  "ProjectManager" 'Project Manager',
+  "EHSMIP" 'EHSMIP'
+);
+
+create or modify enumeration Statistics."ENUM_ReportingGroup" (
+  "SE" 'SE',
+  "Civil" 'Civil',
+  "ETC" 'ETC',
+  "MEP" 'MEP',
+  "SPL" 'SPL',
+  "Security" 'Security'
+);
+
+create or modify enumeration Statistics."ENUM_ReportStatus" (
+  "Draft" 'Draft',
+  "Submitted" 'Submitted'
+);
+
+create or modify enumeration Statistics."ENUM_ProjectStatus" (
+  "Active" 'Active',
+  "Inactive" 'Inactive'
+);

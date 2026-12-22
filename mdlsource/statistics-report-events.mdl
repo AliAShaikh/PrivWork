@@ -1,0 +1,85 @@
+mdl 1;
+
+-- MonthlyReport event handlers (docs/02-domain-model.md, docs/04-microflows.md).
+-- BCo is the safety net; ACT_MonthlyReport_OpenOrCreate (T4) validates first and gives the user-facing messages.
+
+/**
+ * Before commit of a MonthlyReport.
+ *
+ * Blocks an invalid month, a missing project/site, a month before the project's start month and a second report
+ * for the same Site + Year + Month. Sets PeriodStart (first day of the month, UTC) and
+ * AutoID = <ProjectCode>-<SiteCode>-<YYYYMM>.
+ *
+ * @param $MonthlyReport The report being committed
+ * @returns false blocks the commit (the handler raises an error)
+ */
+create or modify microflow Statistics."BCo_MonthlyReport" (
+  $MonthlyReport: Statistics."MonthlyReport"
+)
+returns Boolean
+folder 'Events'
+begin
+  @caption 'Valid month?'
+  if $MonthlyReport/ReportMonth = empty or $MonthlyReport/ReportYear = empty
+    or $MonthlyReport/ReportMonth < 1 or $MonthlyReport/ReportMonth > 12 or $MonthlyReport/ReportYear < 2000 then
+    log warning node 'Statistics' 'MonthlyReport commit blocked: invalid month/year.';
+    return false;
+  end if;
+
+  retrieve $Project from $MonthlyReport/Statistics."MonthlyReport_Project";
+  retrieve $Site from $MonthlyReport/Statistics."MonthlyReport_Site";
+  @caption 'Project and site set?'
+  if $Project = empty or $Site = empty then
+    log warning node 'Statistics' 'MonthlyReport commit blocked: project or site missing.';
+    return false;
+  end if;
+
+  declare $PeriodStart DateTime = parseDateTimeUTC(toString($MonthlyReport/ReportYear) + '-' + toString($MonthlyReport/ReportMonth) + '-01', 'yyyy-M-dd');
+  declare $ProjectStartMonth DateTime = parseDateTimeUTC(formatDateTimeUTC($Project/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
+  @caption 'Before project start?'
+  if $PeriodStart < $ProjectStartMonth then
+    log warning node 'Statistics' 'MonthlyReport commit blocked: month before project start (' + $Project/ProjectCode + ').';
+    return false;
+  end if;
+
+  retrieve $Duplicate from Statistics."MonthlyReport"
+    where [Statistics.MonthlyReport_Site = $Site]
+      [ReportYear = $MonthlyReport/ReportYear]
+      [ReportMonth = $MonthlyReport/ReportMonth]
+      [id != $MonthlyReport]
+    first;
+  @caption 'Duplicate report?'
+  if $Duplicate != empty then
+    log warning node 'Statistics' 'MonthlyReport commit blocked: duplicate ' + $Duplicate/AutoID + '.';
+    return false;
+  end if;
+
+  change $MonthlyReport (
+    PeriodStart = $PeriodStart,
+    AutoID = $Project/ProjectCode + '-' + $Site/SiteCode + '-' + formatDateTimeUTC($PeriodStart, 'yyyyMM'));
+  return true;
+end;
+
+/**
+ * Before delete of a MonthlyReport.
+ *
+ * Admin-only delete is enforced by security: only Admin_toswap has delete rights on MonthlyReport and may run
+ * ACT_MonthlyReport_Delete, which checks the deletion password. This handler writes an audit log line.
+ *
+ * @param $MonthlyReport The report being deleted (children are deleted in cascade)
+ * @returns true (always allows the delete)
+ */
+create or modify microflow Statistics."BDe_MonthlyReport" (
+  $MonthlyReport: Statistics."MonthlyReport"
+)
+returns Boolean
+folder 'Events'
+begin
+  log info node 'Statistics' 'MonthlyReport ' + $MonthlyReport/AutoID + ' deleted by ' + $currentUser/Name + '.';
+  return true;
+end;
+
+alter entity Statistics."MonthlyReport"
+  add event handler if not exists on before commit call Statistics."BCo_MonthlyReport"($currentObject) raise error;
+alter entity Statistics."MonthlyReport"
+  add event handler if not exists on before delete call Statistics."BDe_MonthlyReport"($currentObject) raise error;
