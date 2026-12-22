@@ -1,0 +1,247 @@
+mdl 1;
+
+/**
+ * Creates the ReportSelection for the form shell. Month and year stay empty (no month is assumed).
+ * The site is copied only when exactly one site is selected on the dashboard; otherwise the user picks one.
+ * 
+ * @param $DashboardSelection The dashboard context
+ * @returns A new, uncommitted ReportSelection
+ */
+create or modify microflow Statistics.DS_ReportSelection (
+  $DashboardSelection: Statistics.DashboardSelection
+)
+returns Statistics.ReportSelection
+folder 'Report'
+begin
+  retrieve $Project from $DashboardSelection/Statistics.DashboardSelection_Project;
+  $ReportSelection = create Statistics.ReportSelection (ReportSelection_Project = $Project);
+  @caption 'Exactly one site?'
+  if $DashboardSelection/SelectedSiteCount = 1 then
+    retrieve $Sites from $DashboardSelection/Statistics.DashboardSelection_Sites;
+    $OnlySite = head $Sites;
+    change $ReportSelection (ReportSelection_Site = $OnlySite);
+  end if;
+  return $ReportSelection;
+end;
+
+/**
+ * Creates the child rows of a new MonthlyReport: highlights, the five report categories, the SE workforce row,
+ * the contractor selection and (empty) workforce rows carried over from the site's previous report,
+ * one IndicatorValue per active indicator, one HazardCount per active hazard type and the four default narratives.
+ * 
+ * @param $Report The freshly committed report (Site, Year, Month and PeriodStart are set)
+ */
+create or modify microflow Statistics.SUB_MonthlyReport_Initialize (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report'
+begin
+  retrieve $Site from $Report/Statistics.MonthlyReport_Site;
+  declare $PeriodStart DateTime = parseDateTimeUTC(toString($Report/ReportYear) + '-' + toString($Report/ReportMonth) + '-01', 'yyyy-M-dd');
+  retrieve $Previous from Statistics.MonthlyReport
+    where [Statistics.MonthlyReport_Site = $Site]
+    [PeriodStart < $PeriodStart]
+    [id != $Report]
+    sort by PeriodStart desc
+    first;
+  @caption 'Previous report?'
+  if $Previous != empty then
+    retrieve $PrevCivil from $Previous/Statistics.MonthlyReport_Civil;
+    retrieve $PrevETC from $Previous/Statistics.MonthlyReport_ETC;
+    retrieve $PrevMEP from $Previous/Statistics.MonthlyReport_MEP;
+    retrieve $PrevSPL from $Previous/Statistics.MonthlyReport_SPL;
+    retrieve $PrevSecurity from $Previous/Statistics.MonthlyReport_Security;
+    change $Report (MonthlyReport_Civil = $PrevCivil, MonthlyReport_ETC = $PrevETC, MonthlyReport_MEP = $PrevMEP, MonthlyReport_SPL = $PrevSPL, MonthlyReport_Security = $PrevSecurity) commit;
+  end if;
+  retrieve $CivilList from $Report/Statistics.MonthlyReport_Civil;
+  retrieve $ETCList from $Report/Statistics.MonthlyReport_ETC;
+  retrieve $MEPList from $Report/Statistics.MonthlyReport_MEP;
+  retrieve $SPLList from $Report/Statistics.MonthlyReport_SPL;
+  retrieve $SecurityList from $Report/Statistics.MonthlyReport_Security;
+  $CivilCount = count $CivilList;
+  $ETCCount = count $ETCList;
+  $MEPCount = count $MEPList;
+  $SPLCount = count $SPLList;
+  $SecurityCount = count $SecurityList;
+  $Highlights = create Statistics.ReportHighlights (ReportHighlights_MonthlyReport = $Report) commit;
+  $CatCivil = create Statistics.ReportCategory (Category = Statistics.ENUM_ReportingGroup.Civil, HasContractors = $CivilCount > 0, ShowInLagging = $CivilCount > 0, ShowInLeading = $CivilCount > 0, ReportCategory_MonthlyReport = $Report);
+  $CatETC = create Statistics.ReportCategory (Category = Statistics.ENUM_ReportingGroup.ETC, HasContractors = $ETCCount > 0, ShowInLagging = $ETCCount > 0, ShowInLeading = $ETCCount > 0, ReportCategory_MonthlyReport = $Report);
+  $CatMEP = create Statistics.ReportCategory (Category = Statistics.ENUM_ReportingGroup.MEP, HasContractors = $MEPCount > 0, ShowInLagging = $MEPCount > 0, ShowInLeading = $MEPCount > 0, ReportCategory_MonthlyReport = $Report);
+  $CatSPL = create Statistics.ReportCategory (Category = Statistics.ENUM_ReportingGroup.SPL, HasContractors = $SPLCount > 0, ShowInLagging = $SPLCount > 0, ShowInLeading = $SPLCount > 0, ReportCategory_MonthlyReport = $Report);
+  $CatSecurity = create Statistics.ReportCategory (Category = Statistics.ENUM_ReportingGroup.Security, HasContractors = $SecurityCount > 0, ShowInLagging = $SecurityCount > 0, ShowInLeading = $SecurityCount > 0, ReportCategory_MonthlyReport = $Report);
+  $Categories = create list of Statistics.ReportCategory;
+  add $CatCivil to $Categories;
+  add $CatETC to $Categories;
+  add $CatMEP to $Categories;
+  add $CatSPL to $Categories;
+  add $CatSecurity to $Categories;
+  commit $Categories;
+  $SEEntry = create Statistics.WorkforceEntry (ReportGroup = Statistics.ENUM_ReportingGroup.SE, WorkforceEntry_MonthlyReport = $Report) commit;
+  $CivilETC = union $CivilList with $ETCList;
+  $WithMEP = union $CivilETC with $MEPList;
+  $WithSPL = union $WithMEP with $SPLList;
+  $AllContractors = union $WithSPL with $SecurityList;
+  $Entries = create list of Statistics.WorkforceEntry;
+  loop $Con in $AllContractors
+  begin
+    $ConGroup = call microflow Statistics.SUB_CategoryToGroup(Category = $Con/Category);
+    $ConEntry = create Statistics.WorkforceEntry (ReportGroup = $ConGroup, WorkforceEntry_MonthlyReport = $Report, WorkforceEntry_Contractor = $Con);
+    add $ConEntry to $Entries;
+  end loop;
+  commit $Entries;
+  retrieve $Defs from Statistics.IndicatorDefinition
+    where IsActive
+    and EffectiveFrom <= $PeriodStart
+    sort by SortOrder asc;
+  $Values = create list of Statistics.IndicatorValue;
+  loop $Def in $Defs
+  begin
+    $Value = create Statistics.IndicatorValue (IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $Def);
+    add $Value to $Values;
+  end loop;
+  commit $Values;
+  retrieve $Hazards from Statistics.HazardType
+    where IsActive
+    and EffectiveFrom <= $PeriodStart
+    sort by SortOrder asc;
+  $HazardCounts = create list of Statistics.HazardCount;
+  loop $Hazard in $Hazards
+  begin
+    $HazardCount = create Statistics.HazardCount (HazardCount_MonthlyReport = $Report, HazardCount_HazardType = $Hazard);
+    add $HazardCount to $HazardCounts;
+  end loop;
+  commit $HazardCounts;
+  retrieve $FacDef from Statistics.IndicatorDefinition
+    where Code = 'FAC'
+    first;
+  retrieve $NmiDef from Statistics.IndicatorDefinition
+    where Code = 'NMI'
+    first;
+  retrieve $ObsDef from Statistics.IndicatorDefinition
+    where Code = 'OBS'
+    first;
+  $NarrIncidents = create Statistics.IncidentNarrative (Title = 'Incidents', IsDefault = true, SortOrder = 10, IncidentNarrative_MonthlyReport = $Report) commit;
+  $NarrFac = create Statistics.IncidentNarrative (Title = 'First Aid Cases', IsDefault = true, SortOrder = 20, IncidentNarrative_MonthlyReport = $Report, IncidentNarrative_IndicatorDefinition = $FacDef) commit;
+  $NarrNm = create Statistics.IncidentNarrative (Title = 'Near Misses', IsDefault = true, SortOrder = 30, IncidentNarrative_MonthlyReport = $Report, IncidentNarrative_IndicatorDefinition = $NmiDef) commit;
+  $NarrObs = create Statistics.IncidentNarrative (Title = 'Observations', IsDefault = true, SortOrder = 40, IncidentNarrative_MonthlyReport = $Report, IncidentNarrative_IndicatorDefinition = $ObsDef) commit;
+end;
+
+/**
+ * Adds the IndicatorValue and HazardCount rows missing on a report, e.g. for indicators or hazard types
+ * added after the report was created. Call when a form opens.
+ * 
+ * @param $Report The report
+ */
+create or modify microflow Statistics.SUB_Report_EnsureRows (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report'
+begin
+  declare $PeriodStart DateTime = parseDateTimeUTC(toString($Report/ReportYear) + '-' + toString($Report/ReportMonth) + '-01', 'yyyy-M-dd');
+  retrieve $MissingDefs from Statistics.IndicatorDefinition
+    where [IsActive]
+    [EffectiveFrom <= $PeriodStart]
+    [not(Statistics.IndicatorValue_IndicatorDefinition/Statistics.IndicatorValue[Statistics.IndicatorValue_MonthlyReport = $Report])]
+    sort by SortOrder asc;
+  $Values = create list of Statistics.IndicatorValue;
+  loop $Def in $MissingDefs
+  begin
+    $Value = create Statistics.IndicatorValue (IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $Def);
+    add $Value to $Values;
+  end loop;
+  commit $Values;
+  retrieve $MissingHazards from Statistics.HazardType
+    where [IsActive]
+    [EffectiveFrom <= $PeriodStart]
+    [not(Statistics.HazardCount_HazardType/Statistics.HazardCount[Statistics.HazardCount_MonthlyReport = $Report])]
+    sort by SortOrder asc;
+  $HazardCounts = create list of Statistics.HazardCount;
+  loop $Hazard in $MissingHazards
+  begin
+    $HazardCount = create Statistics.HazardCount (HazardCount_MonthlyReport = $Report, HazardCount_HazardType = $Hazard);
+    add $HazardCount to $HazardCounts;
+  end loop;
+  commit $HazardCounts;
+end;
+
+/**
+ * Opens the report for the selected Site + Month + Year, creating and initializing it if it does not exist.
+ * Validates first and tells the user what is wrong. An existing report of an inactive project or site
+ * can still be opened (view-only); a new one cannot be created.
+ * 
+ * @param $ReportSelection The form shell context (one project, one site, month, year)
+ */
+create or modify microflow Statistics.ACT_MonthlyReport_OpenOrCreate (
+  $ReportSelection: Statistics.ReportSelection
+)
+folder 'Report'
+begin
+  retrieve $Project from $ReportSelection/Statistics.ReportSelection_Project;
+  retrieve $Site from $ReportSelection/Statistics.ReportSelection_Site;
+  @caption 'Project selected?'
+  if $Project = empty then
+    show message 'Select a project.' type Error;
+    return;
+  end if;
+  @caption 'Site selected?'
+  if $Site = empty then
+    show message 'Select exactly one site.' type Error;
+    return;
+  end if;
+  retrieve $SiteProject from $Site/Statistics.Site_Project;
+  @caption 'Site in project?'
+  if $SiteProject != $Project then
+    show message 'The selected site does not belong to the selected project.' type Error;
+    return;
+  end if;
+  @caption 'Month and year set?'
+  if $ReportSelection/ReportMonth = empty or $ReportSelection/ReportYear = empty
+    or $ReportSelection/ReportMonth < 1 or $ReportSelection/ReportMonth > 12 or $ReportSelection/ReportYear < 2000 then
+    show message 'Select the reporting month and year.' type Error;
+    return;
+  end if;
+  retrieve $Config from Statistics.ModuleConfig first;
+  @caption 'Access restricted?'
+  if $Config != empty and $Config/RestrictAccessByProject then
+    retrieve $Grant from Statistics.OfficerProjectAccess
+      where [Statistics.OfficerProjectAccess_Account = '[%CurrentUser%]']
+      [Statistics.OfficerProjectAccess_Project = $Project]
+      first;
+    @caption 'Has access?'
+    if $Grant = empty then
+      show message 'You do not have access to this project.' type Error;
+      return;
+    end if;
+  end if;
+  retrieve $Existing from Statistics.MonthlyReport
+    where [Statistics.MonthlyReport_Site = $Site]
+    [ReportYear = $ReportSelection/ReportYear]
+    [ReportMonth = $ReportSelection/ReportMonth]
+    first;
+  @caption 'Report exists?'
+  if $Existing != empty then
+    show page Statistics.Form1_Workforce (MonthlyReport = $Existing);
+    return;
+  end if;
+  @caption 'Project and site active?'
+  if $Project/Status != Statistics.ENUM_ProjectStatus.Active or not($Site/IsActive) then
+    show message 'The project or site is inactive; no new reports can be created.' type Error;
+    return;
+  end if;
+  declare $PeriodStart DateTime = parseDateTimeUTC(toString($ReportSelection/ReportYear) + '-' + toString($ReportSelection/ReportMonth) + '-01', 'yyyy-M-dd');
+  declare $ProjectStartMonth DateTime = parseDateTimeUTC(formatDateTimeUTC($Project/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
+  @caption 'Before project start?'
+  if $PeriodStart < $ProjectStartMonth then
+    show message 'The project started in {1}; earlier months cannot be reported.' type Error with ({1} = formatDateTimeUTC($Project/StartDate, 'MMM yyyy'));
+    return;
+  end if;
+  retrieve $PM from $Project/Statistics.Project_ProjectManager;
+  retrieve $EHSMIP from $Site/Statistics.Site_EHSMIP;
+  $Report = create Statistics.MonthlyReport (ReportMonth = $ReportSelection/ReportMonth, ReportYear = $ReportSelection/ReportYear, Status = Statistics.ENUM_ReportStatus.Draft, PMNameSnapshot = $PM/FullName, EHSMIPNameSnapshot = $EHSMIP/FullName, MonthlyReport_Project = $Project, MonthlyReport_Site = $Site) commit;
+  call microflow Statistics.SUB_MonthlyReport_Initialize(Report = $Report);
+  show page Statistics.Form1_Workforce (MonthlyReport = $Report);
+end;
+
+grant execute on microflow Statistics.DS_ReportSelection to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+grant execute on microflow Statistics.ACT_MonthlyReport_OpenOrCreate to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

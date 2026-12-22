@@ -63,3 +63,7 @@
 - 2026-12-22 T3: SUB_CategoryToGroup (docs/04 item 2) was built in T3 because the demo data needs it - confirmed by user: no
 - 2026-12-22 T3: Hazard type spelling "Barrications" kept exactly as written in docs/05-seed-data.md (looks like a typo for "Barricades"/"Barricading") - OPEN: confirm the intended spelling - confirmed by user: no
 - 2026-12-22 T3: Demo data adds an inactive project 67OP-0012 with one site (OLD01) beyond the spec, to test the active-project filter; demo ModuleConfig values (delete password Demo#12345, placeholder GuidanceURL) are only set when GuidanceURL is empty - confirmed by user: no
+- 2026-12-22 T4: The user selected 'previous month' = the same site's most recent earlier report (by PeriodStart), carried over even if it is still a Draft; hazard types are filtered by EffectiveFrom <= PeriodStart like indicators (spec silent) — confirmed by user: yes
+- 2026-12-22 T4: An existing report of an inactive project/site can still be opened (view-only, enforced by pages in T5); creating a new report for an inactive project/site is blocked (Inactive = view-only) — confirmed by user: no
+- 2026-12-22 T4: RestrictAccessByProject applies to every user, Admin included, via OfficerProjectAccess for [%CurrentUser%] (no role check in the microflow) — confirmed by user: no
+- 2026-12-22 T4: New ReportCategory rows start with HasContractors = ShowInLagging = ShowInLeading = (the category has carried-over contractors); a placeholder page Form1_Workforce (AutoID + Status) is opened until T5 replaces it — confirmed by user: yes

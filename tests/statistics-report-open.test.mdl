@@ -1,0 +1,69 @@
+/**
+ * @test OpenOrCreate creates and initializes a report for a new month
+ * @expect $Report != empty
+ * @expect $Report/AutoID = '67OP-0043-ISB01-203001'
+ * @expect $Categories = 5
+ * @expect $SERows = 1
+ * @expect $Narratives = 4
+ * @expect $Values = $ActiveDefs
+ * @expect $Highlights = 1
+ */
+retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
+retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 1, ReportYear = 2030, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2030][ReportMonth = 1] first;
+retrieve $CategoryList from Statistics.ReportCategory where [Statistics.ReportCategory_MonthlyReport = $Report];
+$Categories = count $CategoryList;
+retrieve $SEList from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][ReportGroup = Statistics.ENUM_ReportingGroup.SE];
+$SERows = count $SEList;
+retrieve $NarrativeList from Statistics.IncidentNarrative where [Statistics.IncidentNarrative_MonthlyReport = $Report];
+$Narratives = count $NarrativeList;
+retrieve $ValueList from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report];
+$Values = count $ValueList;
+retrieve $DefList from Statistics.IndicatorDefinition where [IsActive];
+$ActiveDefs = count $DefList;
+retrieve $HighlightList from Statistics.ReportHighlights where [Statistics.ReportHighlights_MonthlyReport = $Report];
+$Highlights = count $HighlightList;
+/
+
+/**
+ * @test A new report carries over the contractor selection and empty workforce rows from the site's previous report
+ * @expect $PrevCount > 0
+ * @expect $NewCount = $PrevCount
+ * @expect $EntryCount = $PrevCount + 1
+ * @expect $Filled = 0
+ */
+retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
+retrieve $Site from Statistics.Site_toswap where SiteCode = 'KHI01' first;
+retrieve $Previous from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site] sort by PeriodStart desc first;
+retrieve $PrevCivil from $Previous/Statistics.MonthlyReport_Civil;
+retrieve $PrevETC from $Previous/Statistics.MonthlyReport_ETC;
+retrieve $PrevMEP from $Previous/Statistics.MonthlyReport_MEP;
+retrieve $PrevSPL from $Previous/Statistics.MonthlyReport_SPL;
+retrieve $PrevSecurity from $Previous/Statistics.MonthlyReport_Security;
+$PrevCivilN = count $PrevCivil;
+$PrevETCN = count $PrevETC;
+$PrevMEPN = count $PrevMEP;
+$PrevSPLN = count $PrevSPL;
+$PrevSecurityN = count $PrevSecurity;
+declare $PrevCount Integer = $PrevCivilN + $PrevETCN + $PrevMEPN + $PrevSPLN + $PrevSecurityN;
+$Selection = create Statistics.ReportSelection (ReportMonth = 6, ReportYear = 2031, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2031][ReportMonth = 6] first;
+retrieve $NewCivil from $Report/Statistics.MonthlyReport_Civil;
+retrieve $NewETC from $Report/Statistics.MonthlyReport_ETC;
+retrieve $NewMEP from $Report/Statistics.MonthlyReport_MEP;
+retrieve $NewSPL from $Report/Statistics.MonthlyReport_SPL;
+retrieve $NewSecurity from $Report/Statistics.MonthlyReport_Security;
+$NewCivilN = count $NewCivil;
+$NewETCN = count $NewETC;
+$NewMEPN = count $NewMEP;
+$NewSPLN = count $NewSPL;
+$NewSecurityN = count $NewSecurity;
+declare $NewCount Integer = $NewCivilN + $NewETCN + $NewMEPN + $NewSPLN + $NewSecurityN;
+retrieve $Entries from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report];
+$EntryCount = count $Entries;
+retrieve $FilledEntries from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][Headcount != empty];
+$Filled = count $FilledEntries;
+/

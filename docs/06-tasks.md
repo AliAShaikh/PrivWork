@@ -9,7 +9,10 @@
 -  T3 ASU seeding (05-seed-data.md) + the dev-only demo data microflow (multi-site sample data) — [done 2026-12-22]
       Scripts: mdlsource/statistics-demo.mdl, then statistics-seed.mdl, then statistics-startup.mdl (one-time ALTER of Core.Startup, NOT idempotent).
       Seed: 51 indicators, 18 hazard types, ModuleConfig. Demo data only runs when the constant Statistics.EnableDemoData is true.
--  T4 Report open/create (blank month selection, one site picked from the dashboard selection) + initialize (+ carry over contractors)
+-  T4 Report open/create (blank month selection, one site picked from the dashboard selection) + initialize (+ carry over contractors) — [done 2026-12-22]
+      Scripts: mdlsource/statistics-report-pages.mdl (placeholder Form1_Workforce), then statistics-report-open.mdl (DS_ReportSelection,
+      SUB_MonthlyReport_Initialize, SUB_Report_EnsureRows, ACT_MonthlyReport_OpenOrCreate). tests/statistics-report-open.test.mdl is NOT run yet
+      (no local PostgreSQL/Docker on this machine).
 -  T5 Form shell snippet + Form1 + contractor sync/new (category dropdown)
 -  T6 Form2 + rates   -  T7 Form3   -  T8 Form4
 -  T9 Save/Next/Submit (warning list)/Edit (back to Draft)/Delete (password)

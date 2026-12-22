@@ -1,0 +1,22 @@
+mdl 1;
+
+/**
+ * T4 placeholder: opened by ACT_MonthlyReport_OpenOrCreate. T5 replaces it with the real Form 1 (Workforce).
+ */
+create or modify page Statistics.Form1_Workforce (
+  Title: 'Form 1 - Workforce',
+  Layout: Atlas_Core.Atlas_Default,
+  Params: ( $MonthlyReport: Statistics.MonthlyReport )
+)
+{
+  dataview dvReport (DataSource: $MonthlyReport) {
+    container cntAutoID {
+      dynamictext txtAutoID (Attribute: AutoID)
+    }
+    container cntStatus {
+      dynamictext txtStatus (Attribute: Status)
+    }
+  }
+};
+
+grant view on page Statistics.Form1_Workforce to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

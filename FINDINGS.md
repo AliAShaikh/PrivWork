@@ -17,3 +17,10 @@
 - Gotchas: `div` returns Decimal (CE0117 on Integer), variable names are flow-unique, ALTER MICROFLOW INSERT is not idempotent.
 - NOT verified at runtime: the app was not started (`mxcli test` has no tests for this yet). Verify in Studio Pro with EnableDemoData = true.
 - `git push -u origin feature/T3-seed-data` must be done manually (no credentials).
+
+## 2026-12-22 T4 closing checks
+- check (--references) passed for statistics-report-pages/open; exec twice: second run = unchanged. `docker check`: 0 errors. `test --list` parses 2 tests.
+- NOT verified at runtime: `mxcli test tests/ --local` fails on this machine (no PostgreSQL `initdb`; no Docker), the project was restored cleanly. Verify in Studio Pro / run the tests where PostgreSQL is available.
+- Lint: only CONV010 (RetrieveAction in an ACT_ microflow; the mandated ACT_MonthlyReport_OpenOrCreate), MDL-FLOW01 info, MPR019 index hints.
+- XPath gotcha: `where [A][B][not(Assoc/Entity[...])]` needs the bracket form; `and not(...)` does not parse.
+- `git push -u origin feature/T4-report-open-create` must be done manually (no credentials).
