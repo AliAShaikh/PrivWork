@@ -6,7 +6,9 @@
       Batches A–I applied (enums, placeholders, master, report + children, helpers, access/roles, removal of old sample items, BCo/BDe_MonthlyReport).
       Attribute check vs 02-domain-model.md = no diffs; docker check 0 errors; user verified in Studio Pro.
       Note: run statistics-report.mdl before statistics-report-events.mdl (it drops the MonthlyReport event handlers).
--  T3 ASU seeding (05-seed-data.md) + the dev-only demo data microflow (multi-site sample data)
+-  T3 ASU seeding (05-seed-data.md) + the dev-only demo data microflow (multi-site sample data) — [done 2026-12-22]
+      Scripts: mdlsource/statistics-demo.mdl, then statistics-seed.mdl, then statistics-startup.mdl (one-time ALTER of Core.Startup, NOT idempotent).
+      Seed: 51 indicators, 18 hazard types, ModuleConfig. Demo data only runs when the constant Statistics.EnableDemoData is true.
 -  T4 Report open/create (blank month selection, one site picked from the dashboard selection) + initialize (+ carry over contractors)
 -  T5 Form shell snippet + Form1 + contractor sync/new (category dropdown)
 -  T6 Form2 + rates   -  T7 Form3   -  T8 Form4

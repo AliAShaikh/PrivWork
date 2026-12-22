@@ -1,0 +1,419 @@
+mdl 1;
+
+-- T3: DEV-ONLY demo data (docs/05-seed-data.md). NEVER run in production: ASU_DEV_CreateDemoData only runs when the
+-- constant Statistics.EnableDemoData = true (default false). Idempotent: every step is create-if-missing.
+-- Run this file BEFORE statistics-seed.mdl (ASU_Statistics calls ASU_DEV_CreateDemoData).
+
+/** Dev-only switch. NEVER true in production; when false ASU_DEV_CreateDemoData is not called and does nothing. */
+create or modify constant Statistics."EnableDemoData" (
+  Type: Boolean,
+  DefaultValue: false
+);
+
+/**
+ * Maps a contractor category to its reporting group.
+ *
+ * @param $Category Contractor category
+ * @returns The reporting group with the same name
+ */
+create or modify microflow Statistics."SUB_CategoryToGroup" (
+  $Category: enum Statistics."ENUM_ContractorCategory"
+)
+returns enum Statistics."ENUM_ReportingGroup"
+folder 'Helpers'
+begin
+  @caption 'Civil?'
+  if $Category = Statistics.ENUM_ContractorCategory.Civil then
+    return Statistics.ENUM_ReportingGroup.Civil;
+  elsif $Category = Statistics.ENUM_ContractorCategory.ETC then
+    return Statistics.ENUM_ReportingGroup.ETC;
+  elsif $Category = Statistics.ENUM_ContractorCategory.MEP then
+    return Statistics.ENUM_ReportingGroup.MEP;
+  elsif $Category = Statistics.ENUM_ContractorCategory.SPL then
+    return Statistics.ENUM_ReportingGroup.SPL;
+  end if;
+  return Statistics.ENUM_ReportingGroup.Security;
+end;
+
+/** DEV ONLY. Returns the Person_toswap with this name and type, creating it when missing. */
+create or modify microflow Statistics."SUB_DEV_Person" (
+  $FullName: String,
+  $PersonType: enum Statistics."ENUM_PersonType"
+)
+returns Statistics."Person_toswap" as $Person
+folder 'Demo'
+begin
+  retrieve $Existing from Statistics."Person_toswap"
+    where [FullName = $FullName] [PersonType = $PersonType]
+    first;
+  @caption 'Missing?'
+  if $Existing = empty then
+    $New = create Statistics."Person_toswap" (
+      FullName = $FullName,
+      PersonType = $PersonType
+    ) commit;
+    return $New;
+  end if;
+  return $Existing;
+end;
+
+/** DEV ONLY. Returns the Project_toswap with this ProjectCode, creating it (with its PM) when missing. */
+create or modify microflow Statistics."SUB_DEV_Project" (
+  $ProjectCode: String,
+  $Name: String,
+  $Status: enum Statistics."ENUM_ProjectStatus",
+  $StartDate: DateTime,
+  $EndDate: DateTime,
+  $PMName: String
+)
+returns Statistics."Project_toswap" as $Project
+folder 'Demo'
+begin
+  retrieve $Existing from Statistics."Project_toswap"
+    where [ProjectCode = $ProjectCode]
+    first;
+  @caption 'Missing?'
+  if $Existing = empty then
+    $PM = call microflow Statistics.SUB_DEV_Person(FullName = $PMName, PersonType = Statistics.ENUM_PersonType.ProjectManager);
+    $New = create Statistics."Project_toswap" (
+      ProjectCode = $ProjectCode,
+      Name = $Name,
+      Status = $Status,
+      StartDate = $StartDate,
+      EndDate = $EndDate,
+      Statistics.Project_ProjectManager = $PM
+    ) commit;
+    return $New;
+  end if;
+  return $Existing;
+end;
+
+/** DEV ONLY. Returns the Site_toswap with this SiteCode in the project, creating it (with its EHSMIP) when missing. */
+create or modify microflow Statistics."SUB_DEV_Site" (
+  $Project: Statistics."Project_toswap",
+  $SiteCode: String,
+  $Name: String,
+  $Location: String,
+  $EHSMIPName: String
+)
+returns Statistics."Site_toswap" as $Site
+folder 'Demo'
+begin
+  retrieve $Existing from Statistics."Site_toswap"
+    where [Statistics.Site_Project = $Project] [SiteCode = $SiteCode]
+    first;
+  @caption 'Missing?'
+  if $Existing = empty then
+    $EHSMIP = call microflow Statistics.SUB_DEV_Person(FullName = $EHSMIPName, PersonType = Statistics.ENUM_PersonType.EHSMIP);
+    $New = create Statistics."Site_toswap" (
+      SiteCode = $SiteCode,
+      Name = $Name,
+      Location = $Location,
+      IsActive = true,
+      Statistics.Site_Project = $Project,
+      Statistics.Site_EHSMIP = $EHSMIP
+    ) commit;
+    return $New;
+  end if;
+  return $Existing;
+end;
+
+/** DEV ONLY. Creates the Contractor when no contractor with this name exists. */
+create or modify microflow Statistics."SUB_DEV_Contractor" (
+  $Name: String,
+  $Category: enum Statistics."ENUM_ContractorCategory"
+)
+folder 'Demo'
+begin
+  retrieve $Existing from Statistics."Contractor"
+    where [Name = $Name]
+    first;
+  @caption 'Missing?'
+  if $Existing = empty then
+    $New = create Statistics."Contractor" (
+      Name = $Name,
+      Category = $Category,
+      IsActive = true
+    ) commit;
+  end if;
+end;
+
+/** DEV ONLY. Creates the ReportHighlights and the five ReportCategory rows of a demo report. */
+create or modify microflow Statistics."SUB_DEV_ReportCategories" (
+  $Report: Statistics."MonthlyReport"
+)
+folder 'Demo'
+begin
+  $Highlights = create Statistics."ReportHighlights" (
+    HighlightsText = 'Demo highlights for ' + $Report/AutoID + '.',
+    Statistics.ReportHighlights_MonthlyReport = $Report
+  ) commit;
+  $CatCivil = create Statistics."ReportCategory" (Category = Statistics.ENUM_ReportingGroup.Civil, HasContractors = true, ShowInLagging = true, ShowInLeading = true, Statistics.ReportCategory_MonthlyReport = $Report) commit;
+  $CatETC = create Statistics."ReportCategory" (Category = Statistics.ENUM_ReportingGroup.ETC, HasContractors = true, ShowInLagging = true, ShowInLeading = true, Statistics.ReportCategory_MonthlyReport = $Report) commit;
+  $CatMEP = create Statistics."ReportCategory" (Category = Statistics.ENUM_ReportingGroup.MEP, HasContractors = true, ShowInLagging = true, ShowInLeading = true, Statistics.ReportCategory_MonthlyReport = $Report) commit;
+  $CatSPL = create Statistics."ReportCategory" (Category = Statistics.ENUM_ReportingGroup.SPL, HasContractors = true, ShowInLagging = true, ShowInLeading = true, Statistics.ReportCategory_MonthlyReport = $Report) commit;
+  $CatSecurity = create Statistics."ReportCategory" (Category = Statistics.ENUM_ReportingGroup.Security, HasContractors = true, ShowInLagging = true, ShowInLeading = true, Statistics.ReportCategory_MonthlyReport = $Report) commit;
+end;
+
+/** DEV ONLY. Creates the SE workforce row and one row per contractor selected on a demo report. */
+create or modify microflow Statistics."SUB_DEV_ReportWorkforce" (
+  $Report: Statistics."MonthlyReport",
+  $SiteIdx: Integer,
+  $MonthIdx: Integer
+)
+folder 'Demo'
+begin
+  retrieve $CivilList from $Report/Statistics."MonthlyReport_Civil";
+  retrieve $ETCList from $Report/Statistics."MonthlyReport_ETC";
+  retrieve $MEPList from $Report/Statistics."MonthlyReport_MEP";
+  retrieve $SPLList from $Report/Statistics."MonthlyReport_SPL";
+  retrieve $SecurityList from $Report/Statistics."MonthlyReport_Security";
+
+  declare $SEHeadcount Integer = 40 + ((($SiteIdx * 7) + ($MonthIdx * 3)) mod 15);
+  $SEEntry = create Statistics."WorkforceEntry" (
+    ReportGroup = Statistics.ENUM_ReportingGroup.SE,
+    Headcount = $SEHeadcount,
+    ManHours = $SEHeadcount * 208,
+    Statistics.WorkforceEntry_MonthlyReport = $Report
+  ) commit;
+
+  $CivilETC = union $CivilList with $ETCList;
+  $WithMEP = union $CivilETC with $MEPList;
+  $WithSPL = union $WithMEP with $SPLList;
+  $AllContractors = union $WithSPL with $SecurityList;
+  $Entries = create list of Statistics."WorkforceEntry";
+  declare $ConIdx Integer = 0;
+  loop $Con in $AllContractors begin
+    set $ConIdx = $ConIdx + 1;
+    declare $ConHeadcount Integer = 10 + ((($ConIdx * 5) + $SiteIdx + $MonthIdx) mod 25);
+    $ConGroup = call microflow Statistics.SUB_CategoryToGroup(Category = $Con/Category);
+    $ConEntry = create Statistics."WorkforceEntry" (
+      ReportGroup = $ConGroup,
+      Headcount = $ConHeadcount,
+      ManHours = $ConHeadcount * 208,
+      Statistics.WorkforceEntry_MonthlyReport = $Report,
+      Statistics.WorkforceEntry_Contractor = $Con
+    );
+    add $ConEntry to $Entries;
+  end loop;
+  commit $Entries;
+end;
+
+/** DEV ONLY. Creates one IndicatorValue row per active indicator definition of a demo report. */
+create or modify microflow Statistics."SUB_DEV_ReportIndicators" (
+  $Report: Statistics."MonthlyReport",
+  $SiteIdx: Integer,
+  $MonthIdx: Integer
+)
+folder 'Demo'
+begin
+  retrieve $Defs from Statistics."IndicatorDefinition" where [IsActive] sort by SortOrder;
+  $Values = create list of Statistics."IndicatorValue";
+  loop $Def in $Defs begin
+    declare $Seed Integer = $Def/SortOrder;
+    declare $Base Integer = (($Seed * 3) + ($SiteIdx * 2) + $MonthIdx) mod 7;
+    declare $Extra Decimal = if $Def/AllowDecimals then 0.5 else 0.0;
+    declare $IsLagging Boolean = $Def/IndicatorType = Statistics.ENUM_IndicatorType.Lagging;
+    declare $LaggingHit Decimal = if ($Def/Code = 'LTC' and $SiteIdx = 2 and $MonthIdx = 3)
+      or ($Def/Code = 'RWC' and $SiteIdx = 1 and $MonthIdx = 5)
+      or ($Def/Code = 'FAC' and (($SiteIdx + $MonthIdx) mod 3) = 0) then 1.0 else 0.0;
+    $Value = create Statistics."IndicatorValue" (
+      SE = if $IsLagging then $LaggingHit else $Base + $Extra,
+      Civil = if $IsLagging then 0.0 else (($Base + 1) mod 7) + $Extra,
+      ETC = if $IsLagging then 0.0 else (($Base + 2) mod 7) + $Extra,
+      MEP = if $IsLagging then 0.0 else (($Base + 3) mod 7) + $Extra,
+      SPL = if $IsLagging then 0.0 else (($Base + 4) mod 7) + $Extra,
+      Security = if $IsLagging then 0.0 else (($Base + 5) mod 7) + $Extra,
+      Statistics.IndicatorValue_MonthlyReport = $Report,
+      Statistics.IndicatorValue_IndicatorDefinition = $Def
+    );
+    add $Value to $Values;
+  end loop;
+  commit $Values;
+end;
+
+/** DEV ONLY. Creates the hazard counts and the four default narratives of a demo report. */
+create or modify microflow Statistics."SUB_DEV_ReportHazards" (
+  $Report: Statistics."MonthlyReport",
+  $SiteIdx: Integer,
+  $MonthIdx: Integer
+)
+folder 'Demo'
+begin
+  retrieve $Hazards from Statistics."HazardType" where [IsActive] sort by SortOrder;
+  $HazardCounts = create list of Statistics."HazardCount";
+  loop $Hazard in $Hazards begin
+    $HazardCount = create Statistics."HazardCount" (
+      CaseCount = (($Hazard/SortOrder + $SiteIdx + $MonthIdx) mod 4),
+      Statistics.HazardCount_MonthlyReport = $Report,
+      Statistics.HazardCount_HazardType = $Hazard
+    );
+    add $HazardCount to $HazardCounts;
+  end loop;
+  commit $HazardCounts;
+
+  retrieve $FacDef from Statistics."IndicatorDefinition" where [Code = 'FAC'] first;
+  retrieve $NmiDef from Statistics."IndicatorDefinition" where [Code = 'NMI'] first;
+  retrieve $ObsDef from Statistics."IndicatorDefinition" where [Code = 'OBS'] first;
+  $NarrIncidents = create Statistics."IncidentNarrative" (Title = 'Incidents', IsDefault = true, SortOrder = 10, Description = 'No major incidents (demo).', Statistics.IncidentNarrative_MonthlyReport = $Report) commit;
+  $NarrFac = create Statistics."IncidentNarrative" (Title = 'First Aid Cases', IsDefault = true, SortOrder = 20, Description = 'Demo first aid narrative.', Statistics.IncidentNarrative_MonthlyReport = $Report, Statistics.IncidentNarrative_IndicatorDefinition = $FacDef) commit;
+  $NarrNm = create Statistics."IncidentNarrative" (Title = 'Near Misses', IsDefault = true, SortOrder = 30, Description = 'Demo near-miss narrative.', Statistics.IncidentNarrative_MonthlyReport = $Report, Statistics.IncidentNarrative_IndicatorDefinition = $NmiDef) commit;
+  $NarrObs = create Statistics."IncidentNarrative" (Title = 'Observations', IsDefault = true, SortOrder = 40, Description = 'Demo observations narrative.', Statistics.IncidentNarrative_MonthlyReport = $Report, Statistics.IncidentNarrative_IndicatorDefinition = $ObsDef) commit;
+end;
+
+/**
+ * DEV ONLY. Creates one demo MonthlyReport (with workforce, indicator values, hazard counts and narratives) unless
+ * a report for this Site + Year + Month exists. The values are deterministic from the site and month index;
+ * lagging values are 0 except a few cases (LTC only for site 2 in month 3, to test Safe Man Hours across sites).
+ *
+ * @param $Site The site
+ * @param $Year Report year
+ * @param $Month Report month 1-12
+ * @param $SiteIdx 1-based index of the site within its project
+ * @param $MonthIdx 1-based index of the month in the demo series
+ * @param $Submit True for a Submitted report, false for a Draft
+ */
+create or modify microflow Statistics."SUB_DEV_Report" (
+  $Site: Statistics."Site_toswap",
+  $Year: Integer,
+  $Month: Integer,
+  $SiteIdx: Integer,
+  $MonthIdx: Integer,
+  $Submit: Boolean
+)
+folder 'Demo'
+begin
+  retrieve $Existing from Statistics."MonthlyReport"
+    where [Statistics.MonthlyReport_Site = $Site] [ReportYear = $Year] [ReportMonth = $Month]
+    first;
+  @caption 'Missing?'
+  if $Existing = empty then
+    retrieve $Project from $Site/Statistics."Site_Project";
+    retrieve $PM from $Project/Statistics."Project_ProjectManager";
+    retrieve $EHSMIP from $Site/Statistics."Site_EHSMIP";
+
+    retrieve $CivilList from Statistics."Contractor" where [Category = 'Civil'] [IsActive] sort by Name limit 2;
+    retrieve $ETCList from Statistics."Contractor" where [Category = 'ETC'] [IsActive] sort by Name limit 2;
+    retrieve $MEPList from Statistics."Contractor" where [Category = 'MEP'] [IsActive] sort by Name limit 2;
+    retrieve $SPLList from Statistics."Contractor" where [Category = 'SPL'] [IsActive] sort by Name limit 2;
+    retrieve $SecurityList from Statistics."Contractor" where [Category = 'Security'] [IsActive] sort by Name limit 2;
+
+    $Report = create Statistics."MonthlyReport" (
+      ReportMonth = $Month,
+      ReportYear = $Year,
+      Status = Statistics.ENUM_ReportStatus.Draft,
+      WorkforceStatus = Statistics.ENUM_FormStatus.Draft,
+      LaggingStatus = Statistics.ENUM_FormStatus.Draft,
+      LeadingStatus = Statistics.ENUM_FormStatus.Draft,
+      HighlightsStatus = Statistics.ENUM_FormStatus.Draft,
+      PMNameSnapshot = $PM/FullName,
+      EHSMIPNameSnapshot = $EHSMIP/FullName,
+      Statistics.MonthlyReport_Project = $Project,
+      Statistics.MonthlyReport_Site = $Site,
+      Statistics.MonthlyReport_Civil = $CivilList,
+      Statistics.MonthlyReport_ETC = $ETCList,
+      Statistics.MonthlyReport_MEP = $MEPList,
+      Statistics.MonthlyReport_SPL = $SPLList,
+      Statistics.MonthlyReport_Security = $SecurityList
+    ) commit;
+
+    call microflow Statistics.SUB_DEV_ReportCategories(Report = $Report);
+    call microflow Statistics.SUB_DEV_ReportWorkforce(Report = $Report, SiteIdx = $SiteIdx, MonthIdx = $MonthIdx);
+    call microflow Statistics.SUB_DEV_ReportIndicators(Report = $Report, SiteIdx = $SiteIdx, MonthIdx = $MonthIdx);
+    call microflow Statistics.SUB_DEV_ReportHazards(Report = $Report, SiteIdx = $SiteIdx, MonthIdx = $MonthIdx);
+
+    @caption 'Submitted?'
+    if $Submit then
+      change $Report (
+        Status = Statistics.ENUM_ReportStatus.Submitted,
+        SubmittedDate = [%CurrentDateTime%]
+      ) commit;
+    end if;
+  end if;
+end;
+
+/** DEV ONLY. Creates the demo projects, sites, people and contractors; returns the main project (67OP-0043). */
+create or modify microflow Statistics."SUB_DEV_MasterData" ()
+returns Statistics."Project_toswap" as $Main
+folder 'Demo'
+begin
+  $Main = call microflow Statistics.SUB_DEV_Project(ProjectCode = '67OP-0043', Name = 'Demo Substation Project', Status = Statistics.ENUM_ProjectStatus.Active, StartDate = parseDateTimeUTC('2025-01-01', 'yyyy-MM-dd'), EndDate = empty, PMName = 'Ayesha Khan');
+  $Other = call microflow Statistics.SUB_DEV_Project(ProjectCode = '67OP-0051', Name = 'Demo Wind Farm Project', Status = Statistics.ENUM_ProjectStatus.Active, StartDate = parseDateTimeUTC('2025-03-01', 'yyyy-MM-dd'), EndDate = empty, PMName = 'Bilal Ahmed');
+  $Inactive = call microflow Statistics.SUB_DEV_Project(ProjectCode = '67OP-0012', Name = 'Demo Completed Project', Status = Statistics.ENUM_ProjectStatus.Inactive, StartDate = parseDateTimeUTC('2024-01-01', 'yyyy-MM-dd'), EndDate = parseDateTimeUTC('2024-12-31', 'yyyy-MM-dd'), PMName = 'Sara Malik');
+
+  $SiteKhi = call microflow Statistics.SUB_DEV_Site(Project = $Main, SiteCode = 'KHI01', Name = 'Karachi Site', Location = 'Karachi', EHSMIPName = 'Omar Farooq');
+  $SiteLhr = call microflow Statistics.SUB_DEV_Site(Project = $Main, SiteCode = 'LHR01', Name = 'Lahore Site', Location = 'Lahore', EHSMIPName = 'Hina Raza');
+  $SiteIsb = call microflow Statistics.SUB_DEV_Site(Project = $Main, SiteCode = 'ISB01', Name = 'Islamabad Site', Location = 'Islamabad', EHSMIPName = 'Usman Tariq');
+  $SiteSkr = call microflow Statistics.SUB_DEV_Site(Project = $Other, SiteCode = 'SKR01', Name = 'Sukkur Site', Location = 'Sukkur', EHSMIPName = 'Zain Ali');
+  $SiteHyd = call microflow Statistics.SUB_DEV_Site(Project = $Other, SiteCode = 'HYD01', Name = 'Hyderabad Site', Location = 'Hyderabad', EHSMIPName = 'Nadia Aslam');
+  $SiteOld = call microflow Statistics.SUB_DEV_Site(Project = $Inactive, SiteCode = 'OLD01', Name = 'Old Site', Location = 'Multan', EHSMIPName = 'Faisal Mehmood');
+
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Alpha Civil Works', Category = Statistics.ENUM_ContractorCategory.Civil);
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Bravo Construction', Category = Statistics.ENUM_ContractorCategory.Civil);
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Crescent Builders', Category = Statistics.ENUM_ContractorCategory.Civil);
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Delta Electrical', Category = Statistics.ENUM_ContractorCategory.ETC);
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Echo Telecom', Category = Statistics.ENUM_ContractorCategory.ETC);
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Falcon MEP', Category = Statistics.ENUM_ContractorCategory.MEP);
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Gulf Mechanical', Category = Statistics.ENUM_ContractorCategory.MEP);
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Horizon Services', Category = Statistics.ENUM_ContractorCategory.MEP);
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Indus Specialist Lifting', Category = Statistics.ENUM_ContractorCategory.SPL);
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Jupiter Piling', Category = Statistics.ENUM_ContractorCategory.SPL);
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Karakoram Security', Category = Statistics.ENUM_ContractorCategory.Security);
+  call microflow Statistics.SUB_DEV_Contractor(Name = 'Lion Guard Services', Category = Statistics.ENUM_ContractorCategory.Security);
+  return $Main;
+end;
+
+/** DEV ONLY. Creates the report of one demo month for every main-project site; site 3 has no Aug report. */
+create or modify microflow Statistics."SUB_DEV_ReportMonth" (
+  $MainSites: list of Statistics."Site_toswap",
+  $MonthIdx: Integer
+)
+folder 'Demo'
+begin
+  declare $SiteIdx Integer = 0;
+  loop $DemoSite in $MainSites begin
+    set $SiteIdx = $SiteIdx + 1;
+    @caption 'Site 3 has no Aug report?'
+    if not($SiteIdx = 3 and $MonthIdx = 3) then
+      call microflow Statistics.SUB_DEV_Report(Site = $DemoSite, Year = 2026, Month = 5 + $MonthIdx, SiteIdx = $SiteIdx, MonthIdx = $MonthIdx, Submit = $MonthIdx < 6);
+    end if;
+  end loop;
+end;
+
+/**
+ * DEV ONLY. Creates demo projects, sites, people, contractors, six monthly reports per site of the main project
+ * and a test ModuleConfig. Does nothing unless the constant Statistics.EnableDemoData is true. Idempotent.
+ *
+ * Main project 67OP-0043: three sites, Jun-Nov 2026 per site. The last month (Nov) stays Draft, LTC > 0 only on site 2 in
+ * Aug, and site 3 has no Aug report (to test "No report"). A second active project has two sites; an inactive project has one.
+ *
+ * @returns true when the demo data was created or already existed, false when the constant is off
+ */
+create or modify microflow Statistics."ASU_DEV_CreateDemoData" ()
+returns Boolean
+folder 'Demo'
+begin
+  @caption 'Demo data enabled?'
+  if not(@Statistics.EnableDemoData) then
+    return false;
+  end if;
+  log warning node 'Statistics' 'EnableDemoData is true: creating DEV demo data.';
+  $Main = call microflow Statistics.SUB_DEV_MasterData();
+
+  retrieve $MainSites from Statistics."Site_toswap" where [Statistics.Site_Project = $Main] sort by SiteCode;
+  declare $MonthIdx Integer = 1;
+  while $MonthIdx <= 6 begin
+    call microflow Statistics.SUB_DEV_ReportMonth(MainSites = $MainSites, MonthIdx = $MonthIdx);
+    set $MonthIdx = $MonthIdx + 1;
+  end while;
+
+  retrieve $Config from Statistics."ModuleConfig" first;
+  @caption 'Config needs demo values?'
+  if $Config != empty and $Config/GuidanceURL = empty then
+    change $Config (
+      DeletePassword = 'Demo#12345',
+      GuidanceURL = 'https://sharepoint.example.com/sites/EHS/Guidance'
+    ) commit;
+  end if;
+  return true;
+end;

@@ -57,3 +57,9 @@
 - 2026-12-21 T2: OfficerProjectAccess_Account points to System.User (System.Account doesn't exist; System.User works with [%CurrentUser%] and doesn't depend on the host's Administration module) — confirmed by user: no
 - 2026-12-21 T2: RestrictAccessByProject is enforced in microflows and selectable-object XPaths, not in entity access (entity-access XPath can't read the ModuleConfig flag); officer entity access is unconstrained for now — confirmed by user: no
 - 2026-12-21 T2: EHSOfficer may delete IncidentNarrative and HighlightImage (remove added metrics/images; the 4 defaults are protected in microflows), no delete on other report entities; ModuleConfig.DeletePassword is not readable by officers — confirmed by user: no
+- 2026-12-22 T3: Merged feature/T2-model-fixes into main before branching T3 (user choice) - confirmed by user: yes
+- 2026-12-22 T3: Core.Startup (host module, dev project only) now calls Statistics.ASU_Statistics (added by statistics-startup.mdl); in the host app the host's own after-startup microflow must call it - confirmed by user: yes
+- 2026-12-22 T3: Seeded rows (indicators, hazard types) use EffectiveFrom = 2000-01-01; seeding is create-if-missing, so edited names/sort orders are never overwritten on restart - confirmed by user: yes
+- 2026-12-22 T3: SUB_CategoryToGroup (docs/04 item 2) was built in T3 because the demo data needs it - confirmed by user: no
+- 2026-12-22 T3: Hazard type spelling "Barrications" kept exactly as written in docs/05-seed-data.md (looks like a typo for "Barricades"/"Barricading") - OPEN: confirm the intended spelling - confirmed by user: no
+- 2026-12-22 T3: Demo data adds an inactive project 67OP-0012 with one site (OLD01) beyond the spec, to test the active-project filter; demo ModuleConfig values (delete password Demo#12345, placeholder GuidanceURL) are only set when GuidanceURL is empty - confirmed by user: no

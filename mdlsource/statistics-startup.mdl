@@ -1,0 +1,11 @@
+mdl 1;
+
+-- T3: register ASU_Statistics in the dev project's startup microflow (approved by the user, 2026-12-22).
+-- Dev project only: in the host app, call Statistics.ASU_Statistics from the host's own after-startup microflow.
+-- NOT idempotent (ALTER ... INSERT adds a call each run): run it once.
+
+alter microflow Core.Startup {
+  insert after $Variable_2 begin
+    $StatisticsStarted = call microflow Statistics.ASU_Statistics();
+  end;
+};

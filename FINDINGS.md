@@ -9,3 +9,11 @@
   because it drops the event handlers, and `statistics-report-events.mdl` re-adds them. Run report.mdl before report-events.mdl; no duplicates occur.
 - `git push -u origin feature/T2-model-fixes` fails from the agent (no GitHub credentials, non-interactive). Push it manually.
 - The .github/prompts files (start-task, pause-task) had been mangled by a markdown formatter (`\---`, `&#x20;`); repaired.
+
+## 2026-12-22 T3 closing checks
+- `mxcli check` passed for statistics-demo/seed/startup; `exec` twice on demo and seed: the second run reports "already in sync". statistics-startup.mdl is an ALTER INSERT and is not idempotent (run once).
+- `mxcli docker check`: 0 errors. `lint -m Statistics`: no QUAL003/MPR008/MPR011 on the new microflows after splitting them (ASU_Statistics, SUB_Seed*, SUB_DEV_*). Remaining info only: CONV009 (SUB_DEV_MasterData 21, SUB_DEV_Report 17, SUB_SeedHazardTypes 18 activities), CUSTOM002 for the mandated ASU_ prefix, MPR019 (no index on lookup attributes; tables are tiny).
+- A nested loop (loop inside while) made MPR011/MPR008 layout warnings; fixed by moving the inner loop into SUB_DEV_ReportMonth and running `mxcli layout flows Statistics.ASU_DEV_CreateDemoData`.
+- Gotchas: `div` returns Decimal (CE0117 on Integer), variable names are flow-unique, ALTER MICROFLOW INSERT is not idempotent.
+- NOT verified at runtime: the app was not started (`mxcli test` has no tests for this yet). Verify in Studio Pro with EnableDemoData = true.
+- `git push -u origin feature/T3-seed-data` must be done manually (no credentials).

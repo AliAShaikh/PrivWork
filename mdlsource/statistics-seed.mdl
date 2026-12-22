@@ -1,0 +1,213 @@
+mdl 1;
+
+-- T3: after-startup seeding (docs/05-seed-data.md). Create-if-missing by Code / Name; safe to run on every startup.
+-- Seeded rows are never updated, so admin edits (names, IsActive) survive a restart.
+-- Run statistics-demo.mdl first (it defines the constant EnableDemoData and ASU_DEV_CreateDemoData that ASU_Statistics calls).
+
+/**
+ * Creates one IndicatorDefinition when no row with this Code exists.
+ *
+ * @param $Code Unique indicator code
+ * @param $Name Display name
+ * @param $IndicatorType Lagging or Leading
+ * @param $Section Empty, or 'Environment and Social'
+ * @param $SortOrder Display order (not editable in the UI)
+ * @param $AllowDecimals True when decimals are allowed
+ * @param $IsSystem True for the system indicators F, LTC, RWC, MTC
+ */
+create or modify microflow Statistics."SUB_SeedIndicator" (
+  $Code: String,
+  $Name: String,
+  $IndicatorType: enum Statistics."ENUM_IndicatorType",
+  $Section: String,
+  $SortOrder: Integer,
+  $AllowDecimals: Boolean,
+  $IsSystem: Boolean
+)
+folder 'Seed'
+begin
+  retrieve $Existing from Statistics."IndicatorDefinition"
+    where Code = $Code
+    first;
+  @caption 'Missing?'
+  if $Existing = empty then
+    $New = create Statistics."IndicatorDefinition" (
+      Code = $Code,
+      Name = $Name,
+      IndicatorType = $IndicatorType,
+      Section = $Section,
+      SortOrder = $SortOrder,
+      AllowDecimals = $AllowDecimals,
+      IsSystem = $IsSystem,
+      EffectiveFrom = parseDateTimeUTC('2000-01-01', 'yyyy-MM-dd'),
+      IsActive = true
+    ) commit;
+  end if;
+end;
+
+/**
+ * Creates one HazardType when no row with this Name exists.
+ *
+ * @param $Name Hazard type name
+ * @param $SortOrder Display order
+ */
+create or modify microflow Statistics."SUB_SeedHazardType" (
+  $Name: String,
+  $SortOrder: Integer
+)
+folder 'Seed'
+begin
+  retrieve $Existing from Statistics."HazardType"
+    where Name = $Name
+    first;
+  @caption 'Missing?'
+  if $Existing = empty then
+    $New = create Statistics."HazardType" (
+      Name = $Name,
+      SortOrder = $SortOrder,
+      EffectiveFrom = parseDateTimeUTC('2000-01-01', 'yyyy-MM-dd'),
+      IsActive = true
+    ) commit;
+  end if;
+end;
+
+/** Creates the ModuleConfig singleton with its defaults when none exists. The deletion password is set by an admin. */
+create or modify microflow Statistics."SUB_SeedModuleConfig" ()
+folder 'Seed'
+begin
+  retrieve $Existing from Statistics."ModuleConfig" first;
+  @caption 'Missing?'
+  if $Existing = empty then
+    $New = create Statistics."ModuleConfig" (
+      MaxImages = 10,
+      MaxImageSizeMB = 5,
+      RestrictAccessByProject = false,
+      GuidanceURL = ''
+    ) commit;
+  end if;
+end;
+
+/** Seeds the lagging indicators (F, LTC, RWC, MTC are system indicators). */
+create or modify microflow Statistics."SUB_SeedLaggingIndicators" ()
+folder 'Seed'
+begin
+  call microflow Statistics.SUB_SeedIndicator(Code = 'F', Name = 'Fatalities', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 10, AllowDecimals = false, IsSystem = true);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'LTC', Name = 'Lost Time Case', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 20, AllowDecimals = false, IsSystem = true);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'LTD', Name = 'Lost Time Days', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 30, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'BTA', Name = 'Business Travel Accidents', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 40, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'RWC', Name = 'Restricted Work Cases', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 50, AllowDecimals = false, IsSystem = true);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'MTC', Name = 'Medical Treatment Case', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 60, AllowDecimals = false, IsSystem = true);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'FAC', Name = 'First Aid Case', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 70, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'ENI', Name = 'Environmental Incidents', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 80, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'EQI', Name = 'Equipment/Material Damage', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 90, AllowDecimals = false, IsSystem = false);
+end;
+
+/** Seeds the leading indicators, part 1 (site safety walks to alcohol tests). */
+create or modify microflow Statistics."SUB_SeedLeadingIndicators1" ()
+folder 'Seed'
+begin
+  call microflow Statistics.SUB_SeedIndicator(Code = 'SSW_PM', Name = 'Number of Site Safety Walks by PM', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 100, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'TBT', Name = 'Number of TBT by EHS/Supervisor', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 110, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'MTG', Name = 'Number of EHS Meetings Held', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 120, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'INSP', Name = 'Number of EHS Inspections', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 130, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'AUD', Name = 'Number of EHS Internal Audits', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 140, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'REC', Name = 'Number of EHS Recognitions', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 150, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'CAMP', Name = 'EHS Campaigns/Best Practices', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 160, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'PTW', Name = 'Number of Issued Permits to Work', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 170, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'IND', Name = 'Employees Attended Onsite Induction', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 180, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'TRN_H', Name = 'Hours of Internal EHS Training', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 190, AllowDecimals = true, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'EXT_TRN', Name = 'Employees Attended External EHS Training', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 200, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'NMI', Name = 'Near Miss Incident', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 210, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'OBS', Name = 'Hazardous Situation/Safety Observation', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 220, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'DRUG', Name = 'Employees Subjected to a Drug Screen', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 230, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'ALC', Name = 'Employees Subjected to an Alcohol Test', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 240, AllowDecimals = false, IsSystem = false);
+end;
+
+/** Seeds the leading indicators, part 2 (Walk & Talk to emergency drills). */
+create or modify microflow Statistics."SUB_SeedLeadingIndicators2" ()
+folder 'Seed'
+begin
+  call microflow Statistics.SUB_SeedIndicator(Code = 'WT_BATH', Name = 'Safety Walk & Talk - BA Technical Head', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 250, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'WT_BACH', Name = 'Safety Walk & Talk - BA Commercial Head', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 260, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'WT_CPM', Name = 'Safety Walk & Talk - Commercial PM', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 270, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'WT_HEHS', Name = 'Safety Walk & Talk - Head of EHS', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 280, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'WT_PEPD', Name = 'Safety Walk & Talk - Head of PEPD', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 290, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'WT_CPD', Name = 'Safety Walk & Talk - Head of CPD', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 300, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'WT_CIV', Name = 'Safety Walk & Talk - Head of Civil', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 310, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'MOM', Name = 'Safety Moment (MoM)', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 320, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'TRN_N', Name = 'Number of Internal EHS Training', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 330, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'BU_INSP', Name = 'BU EHS Officer Safety Inspection & Audit - SE - Inspection', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 340, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'BU_AUD', Name = 'BU EHS Officer Safety Inspection & Audit - SE - Audit', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 350, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'SELF', Name = 'Project EHS Self Assessment', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 360, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'VEND', Name = 'Contractor / Vendor Service Provider', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 370, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'DRILL', Name = 'Number of Emergency Drill', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = '', SortOrder = 380, AllowDecimals = false, IsSystem = false);
+end;
+
+/** Seeds the leading indicators of the section "Environment and Social". */
+create or modify microflow Statistics."SUB_SeedEnvSocialIndicators" ()
+folder 'Seed'
+begin
+  call microflow Statistics.SUB_SeedIndicator(Code = 'WD_HAZ', Name = 'Waste Disposal - Hazardous Waste', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 390, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'WD_NON', Name = 'Waste Disposal - Non-Hazardous Waste', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 400, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'LIQ', Name = 'Liquid Waste Disposal', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 410, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'AIR', Name = 'Ambient Air & Noise Monitoring', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 420, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'NOISE', Name = 'Internal Noise Monitoring', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 430, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'WIND', Name = 'Wind Speed Monitoring', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 440, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'EXH', Name = 'Equipment Exhaust Emissions', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 450, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'DW', Name = 'Drinking Water Quality Monitoring', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 460, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'WW', Name = 'Waste Water Quality Monitoring', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 470, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'COMM', Name = 'Community Engagements', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 480, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'GRV_W', Name = 'Grievances Received By Worker', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 490, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'GRV_C', Name = 'Grievances Received By Community', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 500, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'VIOL', Name = 'Violation Notice Issued to Workers', IndicatorType = Statistics.ENUM_IndicatorType.Leading, Section = 'Environment and Social', SortOrder = 510, AllowDecimals = false, IsSystem = false);
+end;
+
+/** Seeds the default hazard types. */
+create or modify microflow Statistics."SUB_SeedHazardTypes" ()
+folder 'Seed'
+begin
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Welfare Facility', SortOrder = 10);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Environment', SortOrder = 20);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Personal Protective Equipment', SortOrder = 30);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Access & Egress', SortOrder = 40);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Housekeeping', SortOrder = 50);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Excavation', SortOrder = 60);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Material Stacking', SortOrder = 70);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Barrications', SortOrder = 80);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Safety Signs', SortOrder = 90);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Scaffolding', SortOrder = 100);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Emergency Preparedness', SortOrder = 110);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Fire and Explosion', SortOrder = 120);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Lifting Operation', SortOrder = 130);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Manual handling', SortOrder = 140);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Permit to Work (PTW)', SortOrder = 150);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Transportation', SortOrder = 160);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Electrical Work', SortOrder = 170);
+  call microflow Statistics.SUB_SeedHazardType(Name = 'Confined Space', SortOrder = 180);
+end;
+
+/**
+ * After startup of module Statistics: seeds ModuleConfig, indicators and hazard types in every environment.
+ * Runs the dev demo data only when the constant Statistics.EnableDemoData is true.
+ * Called from the app's startup microflow (Core.Startup in this dev project).
+ *
+ * @returns true so the app can start
+ */
+create or modify microflow Statistics."ASU_Statistics" ()
+returns Boolean
+folder 'Seed'
+begin
+  log info node 'Statistics' 'Seeding Statistics master data.';
+  call microflow Statistics.SUB_SeedModuleConfig();
+  call microflow Statistics.SUB_SeedLaggingIndicators();
+  call microflow Statistics.SUB_SeedLeadingIndicators1();
+  call microflow Statistics.SUB_SeedLeadingIndicators2();
+  call microflow Statistics.SUB_SeedEnvSocialIndicators();
+  call microflow Statistics.SUB_SeedHazardTypes();
+
+  @caption 'Demo data enabled?'
+  if @Statistics.EnableDemoData then
+    call microflow Statistics.ASU_DEV_CreateDemoData();
+  end if;
+  return true;
+end;
