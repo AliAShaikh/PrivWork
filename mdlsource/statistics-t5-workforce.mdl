@@ -90,10 +90,25 @@ create or modify microflow Statistics.ACT_Contractor_SaveNew (
 returns boolean
 folder 'Report/Workforce'
 begin
+  retrieve $Project from $Report/Statistics.MonthlyReport_Project;
+  retrieve $Site from $Report/Statistics.MonthlyReport_Site;
+  @caption 'Report is view-only?'
+  if $Report/Status != Statistics.ENUM_ReportStatus.Draft or $Project = empty or $Site = empty
+    or $Project/Status != Statistics.ENUM_ProjectStatus.Active or not($Site/IsActive) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+
   declare $Name String = trim($Contractor/Name);
   @caption 'Name required?'
   if $Name = '' then
     show message 'Enter a contractor name.' type Error;
+    return false;
+  end if;
+
+  @caption 'Category required?'
+  if $Contractor/Category = empty then
+    show message 'Select a contractor category.' type Error;
     return false;
   end if;
 

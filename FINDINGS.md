@@ -52,3 +52,4 @@
 - On an isolated project copy, all 3 microflow tests passed on HSQLDB (21 assertions); the new sync test covers selection, retained entries, visibility preservation and deselection/reselection. It does not test the UI.
 - Both changes passed `mxcli check` and the Mendix model check, with 0 model errors. Project-wide lint reported 288 warnings; the quality score is 10/100.
 - Form 1 still lacks category selectors, selected-contractor rows, complete save/read-only handling and a development entry page. Do not use it with real data or treat T5 as complete.
+- Contractor creation now rejects a missing category and reports that are submitted or associated with an inactive project/site. An isolated HSQLDB regression test passed (4 assertions); this guard alone does not make the entire form read-only.

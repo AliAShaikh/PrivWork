@@ -1,0 +1,23 @@
+/**
+ * @test Contractor creation rejects missing category and view-only reports
+ * @expect $MissingCategoryResult = false
+ * @expect $SubmittedResult = false
+ * @expect $InactiveResult = false
+ * @expect $CreatedCount = 0
+ */
+retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
+retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 3, ReportYear = 2032, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2032][ReportMonth = 3] first;
+$Contractor = create Statistics.Contractor (Name = 'Guard test contractor', IsActive = true);
+$MissingCategoryResult = call microflow Statistics.ACT_Contractor_SaveNew(Contractor = $Contractor, Report = $Report);
+change $Contractor (Category = Statistics.ENUM_ContractorCategory.Civil);
+change $Report (Status = Statistics.ENUM_ReportStatus.Submitted);
+$SubmittedResult = call microflow Statistics.ACT_Contractor_SaveNew(Contractor = $Contractor, Report = $Report);
+change $Report (Status = Statistics.ENUM_ReportStatus.Draft);
+change $Project (Status = Statistics.ENUM_ProjectStatus.Inactive);
+$InactiveResult = call microflow Statistics.ACT_Contractor_SaveNew(Contractor = $Contractor, Report = $Report);
+retrieve $Created from Statistics.Contractor where [Name = 'Guard test contractor'];
+$CreatedCount = count $Created;
+/
