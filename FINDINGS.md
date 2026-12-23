@@ -42,3 +42,13 @@
 - `mxcli test tests/ -p SETSO-EHS.mpr --local --db-type hsqldb` passed 2/2 tests: 11 assertions total, 0 failures.
 - The local app started successfully on HSQLDB at `http://127.0.0.1:9082/`; the root HTTP check returned 200 OK.
 - Runtime startup completed, seeded Statistics master data, ran demo-data startup with demo mode enabled in this environment, and reported no T5 startup exception.
+
+## 2026-12-23 T5 correction
+- T5 is incomplete: Form 1 has no category selectors, its workforce list is not restricted to the current report, and there is no Statistics entry in the responsive navigation.
+- The HSQLDB tests above cover T4 report creation and initialization, not the T5 workforce UI. An HTTP 200 response at the app root is not a Form 1 test.
+
+## T5 repair in progress
+- The Siemens list is now constrained to the current report. Sync preserves category visibility choices unless contractor availability changes.
+- On an isolated project copy, all 3 microflow tests passed on HSQLDB (21 assertions); the new sync test covers selection, retained entries, visibility preservation and deselection/reselection. It does not test the UI.
+- Both changes passed `mxcli check` and the Mendix model check, with 0 model errors. Project-wide lint reported 288 warnings; the quality score is 10/100.
+- Form 1 still lacks category selectors, selected-contractor rows, complete save/read-only handling and a development entry page. Do not use it with real data or treat T5 as complete.

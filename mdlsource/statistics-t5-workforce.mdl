@@ -53,23 +53,23 @@ begin
   loop $Category in $Categories
   begin
     @caption 'Civil category'
-    if $Category/Category = Statistics.ENUM_ReportingGroup.Civil then
+    if $Category/Category = Statistics.ENUM_ReportingGroup.Civil and $Category/HasContractors != ($CivilCount > 0) then
       change $Category (HasContractors = $CivilCount > 0, ShowInLagging = $CivilCount > 0, ShowInLeading = $CivilCount > 0);
     end if;
     @caption 'ETC category'
-    if $Category/Category = Statistics.ENUM_ReportingGroup.ETC then
+    if $Category/Category = Statistics.ENUM_ReportingGroup.ETC and $Category/HasContractors != ($ETCCount > 0) then
       change $Category (HasContractors = $ETCCount > 0, ShowInLagging = $ETCCount > 0, ShowInLeading = $ETCCount > 0);
     end if;
     @caption 'MEP category'
-    if $Category/Category = Statistics.ENUM_ReportingGroup.MEP then
+    if $Category/Category = Statistics.ENUM_ReportingGroup.MEP and $Category/HasContractors != ($MEPCount > 0) then
       change $Category (HasContractors = $MEPCount > 0, ShowInLagging = $MEPCount > 0, ShowInLeading = $MEPCount > 0);
     end if;
     @caption 'SPL category'
-    if $Category/Category = Statistics.ENUM_ReportingGroup.SPL then
+    if $Category/Category = Statistics.ENUM_ReportingGroup.SPL and $Category/HasContractors != ($SPLCount > 0) then
       change $Category (HasContractors = $SPLCount > 0, ShowInLagging = $SPLCount > 0, ShowInLeading = $SPLCount > 0);
     end if;
     @caption 'Security category'
-    if $Category/Category = Statistics.ENUM_ReportingGroup.Security then
+    if $Category/Category = Statistics.ENUM_ReportingGroup.Security and $Category/HasContractors != ($SecurityCount > 0) then
       change $Category (HasContractors = $SecurityCount > 0, ShowInLagging = $SecurityCount > 0, ShowInLeading = $SecurityCount > 0);
     end if;
   end loop;
@@ -259,7 +259,7 @@ folder 'Report/Workforce'
             row {
               column (DesktopWidth: 8) {
                 dynamictext txtSEHeader (Content: 'Siemens (SE)', RenderMode: H3)
-                listview lvSE (DataSource: Database Statistics.WorkforceEntry, Editable: true) {
+                listview lvSE (DataSource: Database Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $MonthlyReport][ReportGroup = 'SE'], Editable: true) {
                   container cntSERow {
                     dynamictext txtSELabels (Content: 'Headcount / Man Hours')
                     textbox txtSEHeadcount (Label: 'Headcount', Attribute: Headcount)

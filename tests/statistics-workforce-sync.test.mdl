@@ -1,0 +1,51 @@
+/**
+ * @test Sync preserves visibility choices until contractor availability changes
+ * @expect $SelectedCount = 1
+ * @expect $PreservedLagging = false
+ * @expect $PreservedLeading = true
+ * @expect $DeselectSelectionCount = 0
+ * @expect $DeselectedCount = 1
+ * @expect $DeselectedHasContractors = false
+ * @expect $DeselectedLagging = false
+ * @expect $ReselectedHasContractors = true
+ * @expect $ReselectedLagging = true
+ * @expect $ReselectedLeading = true
+ */
+retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
+retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 2, ReportYear = 2032, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2032][ReportMonth = 2] first;
+$Contractor = create Statistics.Contractor (Name = 'Workforce sync test contractor', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
+commit $Contractor;
+$Civil = create list of Statistics.Contractor;
+add $Contractor to $Civil;
+change $Report (MonthlyReport_Civil = $Civil);
+call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
+retrieve $Entries from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][Statistics.WorkforceEntry_Contractor = $Contractor];
+$SelectedCount = count $Entries;
+retrieve $Category from Statistics.ReportCategory where [Statistics.ReportCategory_MonthlyReport = $Report][Category = Statistics.ENUM_ReportingGroup.Civil] first;
+change $Category (ShowInLagging = false, ShowInLeading = true);
+commit $Category;
+call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
+retrieve $PreservedCategory from Statistics.ReportCategory where [Statistics.ReportCategory_MonthlyReport = $Report][Category = Statistics.ENUM_ReportingGroup.Civil] first;
+declare $PreservedLagging Boolean = $PreservedCategory/ShowInLagging;
+declare $PreservedLeading Boolean = $PreservedCategory/ShowInLeading;
+remove $Contractor from $Civil;
+change $Report (MonthlyReport_Civil = $Civil);
+retrieve $DeselectedSelection from $Report/Statistics.MonthlyReport_Civil;
+$DeselectSelectionCount = count $DeselectedSelection;
+call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
+retrieve $RetainedEntries from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][Statistics.WorkforceEntry_Contractor = $Contractor];
+$DeselectedCount = count $RetainedEntries;
+retrieve $DeselectedCategory from Statistics.ReportCategory where [Statistics.ReportCategory_MonthlyReport = $Report][Category = Statistics.ENUM_ReportingGroup.Civil] first;
+declare $DeselectedHasContractors Boolean = $DeselectedCategory/HasContractors;
+declare $DeselectedLagging Boolean = $DeselectedCategory/ShowInLagging;
+add $Contractor to $Civil;
+change $Report (MonthlyReport_Civil = $Civil);
+call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
+retrieve $ReselectedCategory from Statistics.ReportCategory where [Statistics.ReportCategory_MonthlyReport = $Report][Category = Statistics.ENUM_ReportingGroup.Civil] first;
+declare $ReselectedHasContractors Boolean = $ReselectedCategory/HasContractors;
+declare $ReselectedLagging Boolean = $ReselectedCategory/ShowInLagging;
+declare $ReselectedLeading Boolean = $ReselectedCategory/ShowInLeading;
+/
