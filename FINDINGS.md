@@ -66,3 +66,9 @@
 - On the isolated HSQLDB prototype, Civil rows appeared on selection and retained entered values after saving, deselection and reselection. The final five-category page has not been browser-tested; the user will validate it in Studio Pro.
 - The final model check reported 0 errors; lint reported 0 errors and 292 warnings, and the quality score was 10/100. The isolated HSQLDB suite passed 14 tests and 51 assertions.
 - T5 remains incomplete: the shared form shell, category selection counts, and full UI verification remain outstanding. Do not use the form for real data.
+
+## T5 shared form header
+- The Statistics form shell now displays the report status, four step labels and project/reporting details. The labels are not navigation controls; navigation is planned separately.
+- The script passed reference checking and its second execution wrote nothing. The stored model check reported 0 errors; project-wide lint reported 0 errors and 292 warnings, and the quality score was 10/100 with DESIGN002 unavailable.
+- The isolated HSQLDB suite passed 14 tests and 51 assertions. It does not verify rendering or interactions; the user will check the UI in Studio Pro.
+- Category selection counts remain unimplemented. Mendix documents that calculated attributes cannot retrieve uncommitted associated objects, so they cannot be assumed to provide reliable live counts.

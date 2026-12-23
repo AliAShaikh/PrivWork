@@ -318,19 +318,60 @@ end;
  */
 create or modify snippet Statistics.SNIPP_FormShell
 folder 'Report/Workforce'
+(Params: ( $MonthlyReport: Statistics.MonthlyReport ))
 {
-  container cntFormShell (Class: 'card') {
-    dynamictext txtFormTitle (Content: 'Form 1 - Workforce', RenderMode: H2)
-    dynamictext txtFormSubtitle (Content: 'Workforce Data', RenderMode: H4)
-    layoutgrid lgDetails (Width: FixedWidth) {
-      row {
-        column (DesktopWidth: 6) {
-          dynamictext txtAutoID (Content: 'Report details')
-          dynamictext txtProject (Content: 'Project / Site / Month')
+  dataview dvFormReport (DataSource: $MonthlyReport) {
+    container cntFormShell (Class: 'card') {
+      dynamictext txtReportStatus (Content: 'Status: {1}', ContentParams: ({1} = Status), Class: 'label label-info')
+      layoutgrid lgSteps (Width: FullWidth) {
+        row {
+          column (DesktopWidth: 3) {
+            dynamictext txtStepWorkforce (Content: '1. Workforce')
+          }
+          column (DesktopWidth: 3) {
+            dynamictext txtStepLagging (Content: '2. Lagging')
+          }
+          column (DesktopWidth: 3) {
+            dynamictext txtStepLeading (Content: '3. Leading')
+          }
+          column (DesktopWidth: 3) {
+            dynamictext txtStepHighlights (Content: '4. Highlights')
+          }
         }
-        column (DesktopWidth: 6) {
-          dynamictext txtSite (Content: 'Shared form shell')
-          dynamictext txtPeriod (Content: 'Steps: 1 - 4')
+      }
+      dynamictext txtDetailsHeading (Content: 'Project & reporting details', RenderMode: H3)
+      layoutgrid lgDetails (Width: FullWidth) {
+        row {
+          column (DesktopWidth: 6) {
+            dynamictext txtAutoID (Content: 'Report ID: {1}', ContentParams: ({1} = AutoID))
+          }
+          column (DesktopWidth: 6) {
+            dynamictext txtProjectID (Content: 'Project ID: {1}', ContentParams: ({1} = MonthlyReport_Project/ProjectCode))
+          }
+        }
+        row {
+          column (DesktopWidth: 6) {
+            dynamictext txtPM (Content: 'PM: {1}', ContentParams: ({1} = PMNameSnapshot))
+          }
+          column (DesktopWidth: 6) {
+            dynamictext txtEHSMIP (Content: 'EHSMIP: {1}', ContentParams: ({1} = EHSMIPNameSnapshot))
+          }
+        }
+        row {
+          column (DesktopWidth: 6) {
+            dynamictext txtProject (Content: 'Project: {1}', ContentParams: ({1} = MonthlyReport_Project/Name))
+          }
+          column (DesktopWidth: 6) {
+            dynamictext txtSite (Content: 'Site: {1}', ContentParams: ({1} = MonthlyReport_Site/Name))
+          }
+        }
+        row {
+          column (DesktopWidth: 12) {
+            dynamictext txtPeriod (
+              Content: 'Month / Year: {1}',
+              ContentParams: ({1} = PeriodStart format (dateFormat: Custom, customDateFormat: 'MMM yyyy'))
+            )
+          }
         }
       }
     }
@@ -383,6 +424,8 @@ folder 'Report/Workforce'
     row {
       column (DesktopWidth: 12) {
         dataview dvReport (DataSource: $MonthlyReport) {
+          dynamictext txtFormTitle (Content: 'Form 1 - Workforce', RenderMode: H2)
+          dynamictext txtFormSubtitle (Content: 'Workforce Data', RenderMode: H4)
           snippetcall scFormShell (Snippet: Statistics.SNIPP_FormShell)
 
           layoutgrid lgWorkforce (Width: FullWidth) {
