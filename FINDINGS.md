@@ -24,3 +24,9 @@
 - Lint: only CONV010 (RetrieveAction in an ACT_ microflow; the mandated ACT_MonthlyReport_OpenOrCreate), MDL-FLOW01 info, MPR019 index hints.
 - XPath gotcha: `where [A][B][not(Assoc/Entity[...])]` needs the bracket form; `and not(...)` does not parse.
 - `git push -u origin feature/T4-report-open-create` must be done manually (no credentials).
+
+## 2026-12-23 T4 manual verification
+- User verified creation and reopening without duplicates, plus 5 categories, 11 workforce rows, 51 indicators, 18 hazards, 4 narratives and 1 highlights row.
+- The 10 previous selections matched the new report; each had exactly one workforce row with blank headcount and hours; one SE row was present.
+- User verified invalid-month and pre-project-start errors, and reported zero F4 errors before test-tool removal.
+- Automated microflow tests remain unrun. Access restriction, other validation branches and EnsureRows were not covered by these manual checks.
