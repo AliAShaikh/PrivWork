@@ -205,6 +205,115 @@ begin
 end;
 
 /**
+ * Saves the client-edited workforce entries together with the report.
+ *
+ * @param $Report The monthly report
+ * @param $Entries The report's workforce entries, including client edits
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.SUB_Workforce_SaveEntries (
+  $Report: Statistics.MonthlyReport,
+  $Entries: list of Statistics.WorkforceEntry
+)
+returns boolean
+folder 'Report/Workforce'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  @caption 'Report is view-only?'
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+
+  declare $WrongReport boolean = false;
+  declare $NegativeValue boolean = false;
+  loop $Entry in $Entries
+  begin
+    retrieve $EntryReport from $Entry/Statistics.WorkforceEntry_MonthlyReport;
+    @caption 'Entry belongs to another report?'
+    if $EntryReport != $Report then
+      set $WrongReport = true;
+    end if;
+    @caption 'Value is negative?'
+    if ($Entry/Headcount != empty and $Entry/Headcount < 0)
+      or ($Entry/ManHours != empty and $Entry/ManHours < 0) then
+      set $NegativeValue = true;
+    end if;
+  end loop;
+
+  @caption 'Invalid entry report?'
+  if $WrongReport then
+    show message 'A workforce entry belongs to a different report.' type Error;
+    return false;
+  end if;
+  @caption 'Negative value?'
+  if $NegativeValue then
+    show message 'Headcount and man hours must not be negative.' type Error;
+    return false;
+  end if;
+
+  $Saved = call microflow Statistics.ACT_Workforce_Save(Report = $Report);
+  @caption 'Report saved?'
+  if not($Saved) then
+    return false;
+  end if;
+  commit $Entries;
+  return true;
+end;
+
+/**
+ * Collects the report's client-edited entries before saving.
+ *
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify nanoflow Statistics.NAV_Workforce_Save (
+  $Report: Statistics.MonthlyReport
+)
+returns boolean
+folder 'Report/Workforce'
+begin
+  retrieve $Entries from $Report/Statistics.WorkforceEntry_MonthlyReport;
+  $Saved = call microflow Statistics.SUB_Workforce_SaveEntries(Report = $Report, Entries = $Entries);
+  return $Saved;
+end;
+
+/**
+ * Returns a contractor's retained workforce entry, creating a blank entry for an editable report when needed.
+ *
+ * @param $Report The monthly report
+ * @param $Contractor The selected contractor
+ * @returns The contractor's workforce entry, or empty for a view-only report without one
+ */
+create or modify microflow Statistics."DS_Workforce_Entry" (
+  $Report: Statistics."MonthlyReport",
+  $Contractor: Statistics."Contractor"
+)
+returns Statistics."WorkforceEntry"
+folder 'Report/Workforce'
+begin
+  retrieve $Entry from Statistics."WorkforceEntry"
+    where [Statistics."WorkforceEntry_MonthlyReport" = $Report]
+    [Statistics."WorkforceEntry_Contractor" = $Contractor]
+    first;
+  if $Entry != empty then
+    return $Entry;
+  end if;
+  $CanEdit = call microflow Statistics."SUB_Report_CanEdit"(Report = $Report);
+  if not($CanEdit) then
+    return empty;
+  end if;
+  $Group = call microflow Statistics."SUB_CategoryToGroup"(Category = $Contractor/Category);
+  $NewEntry = create Statistics."WorkforceEntry" (
+    "ReportGroup" = $Group,
+    "WorkforceEntry_MonthlyReport" = $Report,
+    "WorkforceEntry_Contractor" = $Contractor
+  );
+  commit $NewEntry;
+  return $NewEntry;
+end;
+
+/**
  * Shared form-shell header and stepper for the four monthly report forms.
  */
 create or modify snippet Statistics.SNIPP_FormShell
@@ -283,28 +392,99 @@ folder 'Report/Workforce'
                 listview lvSE (DataSource: Database Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $MonthlyReport][ReportGroup = 'SE'], Editable: true) {
                   container cntSERow {
                     dynamictext txtSELabels (Content: 'Headcount / Man Hours')
-                    textbox txtSEHeadcount (Label: 'Headcount', Attribute: Headcount)
-                    textbox txtSEHours (Label: 'Man Hours', Attribute: ManHours)
+                    textbox txtSEHeadcount (Label: 'Headcount', Attribute: Headcount, Editable: $MonthlyReport/CanEdit)
+                    textbox txtSEHours (Label: 'Man Hours', Attribute: ManHours, Editable: $MonthlyReport/CanEdit)
                   }
                 }
-                actionbutton btnSyncContractors (
-                  Caption: 'Sync Contractor Entries',
-                  Action: Call Microflow Statistics.ACT_Workforce_SyncContractors(Report = $MonthlyReport),
-                  ButtonStyle: Default
-                )
+                dynamictext txtCivilHeader (Content: 'Contractor Civil', RenderMode: H3)
+                listview lvCivil (DataSource: $MonthlyReport/Statistics.MonthlyReport_Civil, Editable: true) {
+                  dynamictext txtCivilContractor (Content: '{1}', ContentParams: ({1} = Name))
+                  dataview dvCivilEntry (DataSource: microflow Statistics.DS_Workforce_Entry(Report = $MonthlyReport, Contractor = $currentObject)) {
+                    textbox txtCivilHeadcount (Label: 'Headcount', Attribute: Headcount, Editable: $MonthlyReport/CanEdit)
+                    textbox txtCivilHours (Label: 'Man Hours', Attribute: ManHours, Editable: $MonthlyReport/CanEdit)
+                  }
+                }
+                dynamictext txtETCHeader (Content: 'Contractor ETC', RenderMode: H3)
+                listview lvETC (DataSource: $MonthlyReport/Statistics.MonthlyReport_ETC, Editable: true) {
+                  dynamictext txtETCContractor (Content: '{1}', ContentParams: ({1} = Name))
+                  dataview dvETCEntry (DataSource: microflow Statistics.DS_Workforce_Entry(Report = $MonthlyReport, Contractor = $currentObject)) {
+                    textbox txtETCHeadcount (Label: 'Headcount', Attribute: Headcount, Editable: $MonthlyReport/CanEdit)
+                    textbox txtETCHours (Label: 'Man Hours', Attribute: ManHours, Editable: $MonthlyReport/CanEdit)
+                  }
+                }
+                dynamictext txtMEPHeader (Content: 'Contractor MEP', RenderMode: H3)
+                listview lvMEP (DataSource: $MonthlyReport/Statistics.MonthlyReport_MEP, Editable: true) {
+                  dynamictext txtMEPContractor (Content: '{1}', ContentParams: ({1} = Name))
+                  dataview dvMEPEntry (DataSource: microflow Statistics.DS_Workforce_Entry(Report = $MonthlyReport, Contractor = $currentObject)) {
+                    textbox txtMEPHeadcount (Label: 'Headcount', Attribute: Headcount, Editable: $MonthlyReport/CanEdit)
+                    textbox txtMEPHours (Label: 'Man Hours', Attribute: ManHours, Editable: $MonthlyReport/CanEdit)
+                  }
+                }
+                dynamictext txtSPLHeader (Content: 'Contractor SPL', RenderMode: H3)
+                listview lvSPL (DataSource: $MonthlyReport/Statistics.MonthlyReport_SPL, Editable: true) {
+                  dynamictext txtSPLContractor (Content: '{1}', ContentParams: ({1} = Name))
+                  dataview dvSPLEntry (DataSource: microflow Statistics.DS_Workforce_Entry(Report = $MonthlyReport, Contractor = $currentObject)) {
+                    textbox txtSPLHeadcount (Label: 'Headcount', Attribute: Headcount, Editable: $MonthlyReport/CanEdit)
+                    textbox txtSPLHours (Label: 'Man Hours', Attribute: ManHours, Editable: $MonthlyReport/CanEdit)
+                  }
+                }
+                dynamictext txtSecurityHeader (Content: 'Contractor Security', RenderMode: H3)
+                listview lvSecurity (DataSource: $MonthlyReport/Statistics.MonthlyReport_Security, Editable: true) {
+                  dynamictext txtSecurityContractor (Content: '{1}', ContentParams: ({1} = Name))
+                  dataview dvSecurityEntry (DataSource: microflow Statistics.DS_Workforce_Entry(Report = $MonthlyReport, Contractor = $currentObject)) {
+                    textbox txtSecurityHeadcount (Label: 'Headcount', Attribute: Headcount, Editable: $MonthlyReport/CanEdit)
+                    textbox txtSecurityHours (Label: 'Man Hours', Attribute: ManHours, Editable: $MonthlyReport/CanEdit)
+                  }
+                }
               }
               column (DesktopWidth: 4) {
                 dynamictext txtSelectedHeader (Content: 'Selected Contractors', RenderMode: H3)
                 actionbutton btnAddContractor (
                   Caption: 'Add New Contractor',
                   Action: Call Microflow Statistics.SUB_Contractor_New(Report = $MonthlyReport),
-                  ButtonStyle: Success
+                  ButtonStyle: Success,
+                  Visible: $currentObject/CanEdit
                 )
-                dynamictext txtCivil (Content: 'Civil')
-                dynamictext txtETC (Content: 'ETC')
-                dynamictext txtMEP (Content: 'MEP')
-                dynamictext txtSPL (Content: 'SPL')
-                dynamictext txtSecurity (Content: 'Security')
+                combobox cbCivil (
+                  Label: 'Civil',
+                  Association: MonthlyReport_Civil,
+                  optionsSourceAssociationDataSource: Database Statistics.Contractor where [Category = 'Civil'] sort by Name asc,
+                  CaptionAttribute: Name,
+                  selectionMethod: 'checkbox',
+                  Editable: $currentObject/CanEdit
+                )
+                combobox cbETC (
+                  Label: 'ETC',
+                  Association: MonthlyReport_ETC,
+                  optionsSourceAssociationDataSource: Database Statistics.Contractor where [Category = 'ETC'] sort by Name asc,
+                  CaptionAttribute: Name,
+                  selectionMethod: 'checkbox',
+                  Editable: $currentObject/CanEdit
+                )
+                combobox cbMEP (
+                  Label: 'MEP',
+                  Association: MonthlyReport_MEP,
+                  optionsSourceAssociationDataSource: Database Statistics.Contractor where [Category = 'MEP'] sort by Name asc,
+                  CaptionAttribute: Name,
+                  selectionMethod: 'checkbox',
+                  Editable: $currentObject/CanEdit
+                )
+                combobox cbSPL (
+                  Label: 'SPL',
+                  Association: MonthlyReport_SPL,
+                  optionsSourceAssociationDataSource: Database Statistics.Contractor where [Category = 'SPL'] sort by Name asc,
+                  CaptionAttribute: Name,
+                  selectionMethod: 'checkbox',
+                  Editable: $currentObject/CanEdit
+                )
+                combobox cbSecurity (
+                  Label: 'Security',
+                  Association: MonthlyReport_Security,
+                  optionsSourceAssociationDataSource: Database Statistics.Contractor where [Category = 'Security'] sort by Name asc,
+                  CaptionAttribute: Name,
+                  selectionMethod: 'checkbox',
+                  Editable: $currentObject/CanEdit
+                )
               }
             }
           }
@@ -313,8 +493,9 @@ folder 'Report/Workforce'
             dynamictext txtSaveHint (Content: 'Save your progress before submitting')
             actionbutton btnSave (
               Caption: 'Save',
-              Action: Call Microflow Statistics.ACT_Workforce_Save(Report = $MonthlyReport),
-              ButtonStyle: Primary
+              Action: Call Nanoflow Statistics.NAV_Workforce_Save(Report = $MonthlyReport),
+              ButtonStyle: Primary,
+              Visible: $currentObject/CanEdit
             )
           }
         }
@@ -327,5 +508,8 @@ grant execute on microflow Statistics.ACT_Workforce_SyncContractors to Statistic
 grant execute on microflow Statistics.ACT_Contractor_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
 grant execute on microflow Statistics.SUB_Contractor_New to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
 grant execute on microflow Statistics.ACT_Workforce_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.SUB_Workforce_SaveEntries to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on nanoflow Statistics.NAV_Workforce_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.DS_Workforce_Entry to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
 grant view on page Statistics.Contractor_NewEdit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
 grant view on page Statistics.Form1_Workforce to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
