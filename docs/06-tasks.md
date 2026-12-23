@@ -13,7 +13,7 @@
       Scripts: mdlsource/statistics-report-pages.mdl (placeholder Form1_Workforce), then statistics-report-open.mdl (DS_ReportSelection,
       SUB_MonthlyReport_Initialize, SUB_Report_EnsureRows, ACT_MonthlyReport_OpenOrCreate). Studio Pro manual checks passed for creation,
       reopening, initialization counts, contractor carryover and date validation; both automated tests passed on an isolated HSQLDB copy.
--  T5 Form shell snippet + Form1 + contractor sync/new (category dropdown)
+-  T5 Form shell snippet + Form1 + contractor sync/new (category dropdown) — [done 2026-12-23]
 -  T6 Form2 + rates   -  T7 Form3   -  T8 Form4
 -  T9 Save/Next/Submit (warning list)/Edit (back to Draft)/Delete (password)
 -  T10 Dashboard: project + multi-site checkbox dropdown, KPIs + Detail Report (single/range/PTD; submitted only; aggregated over the

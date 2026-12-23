@@ -30,3 +30,10 @@
 - The 10 previous selections matched the new report; each had exactly one workforce row with blank headcount and hours; one SE row was present.
 - User verified invalid-month and pre-project-start errors, and reported zero F4 errors before test-tool removal.
 - Automated microflow tests passed on an isolated HSQLDB copy: 2 tests, 11 assertions. Access restriction, other validation branches and EnsureRows remain unverified.
+
+## 2026-12-23 T5 closing checks
+- T5 script passed reference validation and was applied once, then remained unchanged on a second exec.
+- `mxcli docker check`: 0 errors. Widget package resync cleared the one stale-widget consistency error found in the quality report.
+- `lint`: 0 errors, 288 project-wide warnings, 895 info. `report`: builds after the widget resync; Mendix lint summary remains 288 warnings and overall score 10/100 because the legacy project contributes most findings.
+- `mxcli test tests/ --local` could not start PostgreSQL: `initdb` is not in PATH and the Windows environment cannot initialize the local cluster.
+- Local app start is not verified here: PostgreSQL at 127.0.0.1:5432 is not running. Verify T5 in Studio Pro after reopening the project.

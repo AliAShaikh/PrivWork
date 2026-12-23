@@ -1,0 +1,310 @@
+mdl 1;
+
+/**
+ * Reconciles the workforce entries with the contractors selected on the report.
+ * Deselecting a contractor keeps its existing WorkforceEntry but excludes it from roll-ups.
+ *
+ * @param $Report The monthly report
+ */
+create or modify microflow Statistics.ACT_Workforce_SyncContractors (
+  $Report: Statistics.MonthlyReport
+)
+returns boolean
+folder 'Report/Workforce'
+begin
+  retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+  retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+  retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+  retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+  retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+
+  $CivilETC = union $Civil with $ETC;
+  $WithMEP = union $CivilETC with $MEP;
+  $WithSPL = union $WithMEP with $SPL;
+  $Selected = union $WithSPL with $Security;
+
+  $Entries = create list of Statistics.WorkforceEntry;
+  loop $Contractor in $Selected
+  begin
+    retrieve $Existing from Statistics.WorkforceEntry
+      where [Statistics.WorkforceEntry_MonthlyReport = $Report]
+      [Statistics.WorkforceEntry_Contractor = $Contractor]
+      first;
+    @caption 'Entry exists?'
+    if $Existing = empty then
+      $Group = call microflow Statistics.SUB_CategoryToGroup(Category = $Contractor/Category);
+      $Entry = create Statistics.WorkforceEntry (
+        ReportGroup = $Group,
+        WorkforceEntry_MonthlyReport = $Report,
+        WorkforceEntry_Contractor = $Contractor
+      );
+      add $Entry to $Entries;
+    end if;
+  end loop;
+  commit $Entries;
+
+  retrieve $Categories from Statistics.ReportCategory
+    where [Statistics.ReportCategory_MonthlyReport = $Report];
+  $CivilCount = count $Civil;
+  $ETCCount = count $ETC;
+  $MEPCount = count $MEP;
+  $SPLCount = count $SPL;
+  $SecurityCount = count $Security;
+  loop $Category in $Categories
+  begin
+    @caption 'Civil category'
+    if $Category/Category = Statistics.ENUM_ReportingGroup.Civil then
+      change $Category (HasContractors = $CivilCount > 0, ShowInLagging = $CivilCount > 0, ShowInLeading = $CivilCount > 0);
+    end if;
+    @caption 'ETC category'
+    if $Category/Category = Statistics.ENUM_ReportingGroup.ETC then
+      change $Category (HasContractors = $ETCCount > 0, ShowInLagging = $ETCCount > 0, ShowInLeading = $ETCCount > 0);
+    end if;
+    @caption 'MEP category'
+    if $Category/Category = Statistics.ENUM_ReportingGroup.MEP then
+      change $Category (HasContractors = $MEPCount > 0, ShowInLagging = $MEPCount > 0, ShowInLeading = $MEPCount > 0);
+    end if;
+    @caption 'SPL category'
+    if $Category/Category = Statistics.ENUM_ReportingGroup.SPL then
+      change $Category (HasContractors = $SPLCount > 0, ShowInLagging = $SPLCount > 0, ShowInLeading = $SPLCount > 0);
+    end if;
+    @caption 'Security category'
+    if $Category/Category = Statistics.ENUM_ReportingGroup.Security then
+      change $Category (HasContractors = $SecurityCount > 0, ShowInLagging = $SecurityCount > 0, ShowInLeading = $SecurityCount > 0);
+    end if;
+  end loop;
+  commit $Categories;
+  return true;
+end;
+
+/**
+ * Creates a new global contractor and selects it on the report category.
+ *
+ * @param $Contractor The new contractor object
+ * @param $Report The monthly report
+ */
+create or modify microflow Statistics.ACT_Contractor_SaveNew (
+  $Contractor: Statistics.Contractor,
+  $Report: Statistics.MonthlyReport
+)
+returns boolean
+folder 'Report/Workforce'
+begin
+  declare $Name String = trim($Contractor/Name);
+  @caption 'Name required?'
+  if $Name = '' then
+    show message 'Enter a contractor name.' type Error;
+    return false;
+  end if;
+
+  retrieve $Duplicate from Statistics.Contractor
+    where [Name = $Name]
+    [id != $Contractor]
+    first;
+  @caption 'Duplicate contractor?'
+  if $Duplicate != empty then
+    show message 'A contractor with this name already exists.' type Error;
+    return false;
+  end if;
+
+  change $Contractor (Name = $Name);
+  commit $Contractor;
+
+  @caption 'Add to selected category'
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.Civil then
+    retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+    add $Contractor to $Civil;
+    change $Report (MonthlyReport_Civil = $Civil);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.ETC then
+    retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+    add $Contractor to $ETC;
+    change $Report (MonthlyReport_ETC = $ETC);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.MEP then
+    retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+    add $Contractor to $MEP;
+    change $Report (MonthlyReport_MEP = $MEP);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.SPL then
+    retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+    add $Contractor to $SPL;
+    change $Report (MonthlyReport_SPL = $SPL);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.Security then
+    retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+    add $Contractor to $Security;
+    change $Report (MonthlyReport_Security = $Security);
+  end if;
+  commit $Report;
+  call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
+  close page;
+  return true;
+end;
+
+/**
+ * Opens the add-new-contractor popup with an unsaved contractor object.
+ *
+ * @param $Report The monthly report
+ * @returns The unsaved contractor
+ */
+create or modify microflow Statistics.SUB_Contractor_New (
+  $Report: Statistics.MonthlyReport
+)
+returns Statistics.Contractor
+folder 'Report/Workforce'
+begin
+  $Contractor = create Statistics.Contractor (IsActive = true);
+  show page Statistics.Contractor_NewEdit (Contractor = $Contractor, MonthlyReport = $Report);
+  return $Contractor;
+end;
+
+/**
+ * Saves a workforce form for the report and returns it to Draft status.
+ *
+ * @param $Report The monthly report
+ */
+create or modify microflow Statistics.ACT_Workforce_Save (
+  $Report: Statistics.MonthlyReport
+)
+returns boolean
+folder 'Report/Workforce'
+begin
+  retrieve $Project from $Report/Statistics.MonthlyReport_Project;
+  retrieve $Site from $Report/Statistics.MonthlyReport_Site;
+  @caption 'Report is view-only?'
+  if $Project/Status != Statistics.ENUM_ProjectStatus.Active or not($Site/IsActive) then
+    show message 'This inactive project or site is view-only.' type Warning;
+    return false;
+  end if;
+  call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
+  change $Report (WorkforceStatus = Statistics.ENUM_FormStatus.Draft);
+  commit $Report;
+  return true;
+end;
+
+/**
+ * Shared form-shell header and stepper for the four monthly report forms.
+ */
+create or modify snippet Statistics.SNIPP_FormShell
+folder 'Report/Workforce'
+{
+  container cntFormShell (Class: 'card') {
+    dynamictext txtFormTitle (Content: 'Form 1 - Workforce', RenderMode: H2)
+    dynamictext txtFormSubtitle (Content: 'Workforce Data', RenderMode: H4)
+    layoutgrid lgDetails (Width: FixedWidth) {
+      row {
+        column (DesktopWidth: 6) {
+          dynamictext txtAutoID (Content: 'Report details')
+          dynamictext txtProject (Content: 'Project / Site / Month')
+        }
+        column (DesktopWidth: 6) {
+          dynamictext txtSite (Content: 'Shared form shell')
+          dynamictext txtPeriod (Content: 'Steps: 1 - 4')
+        }
+      }
+    }
+  }
+};
+
+/**
+ * Popup for creating a global contractor and selecting its category.
+ */
+create or modify page Statistics.Contractor_NewEdit
+folder 'Report/Workforce'
+(
+  Title: 'Add Contractor',
+  Layout: Atlas_Core.Atlas_Default,
+  Params: ( $Contractor: Statistics.Contractor, $MonthlyReport: Statistics.MonthlyReport )
+)
+{
+  layoutgrid lgContractorPopup (Width: FixedWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvContractor (DataSource: $Contractor) {
+          textbox txtName (Label: 'Contractor Name', Attribute: Name)
+          combobox cbCategory (Label: 'Category', Attribute: Category)
+          footer {
+            actionbutton btnSaveContractor (
+              Caption: 'Add Contractor',
+              Action: Call Microflow Statistics.ACT_Contractor_SaveNew(Contractor = $Contractor, Report = $MonthlyReport),
+              ButtonStyle: Primary
+            )
+            actionbutton btnCancelContractor (Caption: 'Cancel', Action: Close Page, ButtonStyle: Default)
+          }
+        }
+      }
+    }
+  }
+};
+
+/**
+ * Form 1: workforce data for Siemens and each selected contractor.
+ */
+create or modify page Statistics.Form1_Workforce
+folder 'Report/Workforce'
+(
+  Title: 'Form 1 - Workforce',
+  Layout: Atlas_Core.Atlas_Default,
+  Params: ( $MonthlyReport: Statistics.MonthlyReport )
+)
+{
+  layoutgrid lgReport (Width: FullWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvReport (DataSource: $MonthlyReport) {
+          snippetcall scFormShell (Snippet: Statistics.SNIPP_FormShell)
+
+          layoutgrid lgWorkforce (Width: FullWidth) {
+            row {
+              column (DesktopWidth: 8) {
+                dynamictext txtSEHeader (Content: 'Siemens (SE)', RenderMode: H3)
+                listview lvSE (DataSource: Database Statistics.WorkforceEntry, Editable: true) {
+                  container cntSERow {
+                    dynamictext txtSELabels (Content: 'Headcount / Man Hours')
+                    textbox txtSEHeadcount (Label: 'Headcount', Attribute: Headcount)
+                    textbox txtSEHours (Label: 'Man Hours', Attribute: ManHours)
+                  }
+                }
+                actionbutton btnSyncContractors (
+                  Caption: 'Sync Contractor Entries',
+                  Action: Call Microflow Statistics.ACT_Workforce_SyncContractors(Report = $MonthlyReport),
+                  ButtonStyle: Default
+                )
+              }
+              column (DesktopWidth: 4) {
+                dynamictext txtSelectedHeader (Content: 'Selected Contractors', RenderMode: H3)
+                actionbutton btnAddContractor (
+                  Caption: 'Add New Contractor',
+                  Action: Call Microflow Statistics.SUB_Contractor_New(Report = $MonthlyReport),
+                  ButtonStyle: Success
+                )
+                dynamictext txtCivil (Content: 'Civil')
+                dynamictext txtETC (Content: 'ETC')
+                dynamictext txtMEP (Content: 'MEP')
+                dynamictext txtSPL (Content: 'SPL')
+                dynamictext txtSecurity (Content: 'Security')
+              }
+            }
+          }
+
+          footer {
+            dynamictext txtSaveHint (Content: 'Save your progress before submitting')
+            actionbutton btnSave (
+              Caption: 'Save',
+              Action: Call Microflow Statistics.ACT_Workforce_Save(Report = $MonthlyReport),
+              ButtonStyle: Primary
+            )
+          }
+        }
+      }
+    }
+  }
+};
+
+grant execute on microflow Statistics.ACT_Workforce_SyncContractors to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.ACT_Contractor_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.SUB_Contractor_New to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.ACT_Workforce_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant view on page Statistics.Contractor_NewEdit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant view on page Statistics.Form1_Workforce to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
