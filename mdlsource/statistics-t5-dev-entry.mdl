@@ -27,7 +27,8 @@ create or modify page Statistics.DEV_ReportEntry
 folder 'Report/Development'
 (
   Title: 'Development report entry',
-  Layout: Atlas_Core.Atlas_Default
+  Layout: Atlas_Core.Atlas_Default,
+  Url: 'statistics-dev-report'
 )
 {
   layoutgrid lgDevelopment (Width: FixedWidth) {
