@@ -1,0 +1,25 @@
+mdl 1;
+
+/**
+ * Determines whether the report can be edited in the workforce form.
+ *
+ * @param $Report The monthly report
+ * @returns True only for a draft report on an active project and site
+ */
+create or modify microflow Statistics.SUB_Report_CanEdit (
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Workforce'
+begin
+  retrieve $Project from $Report/Statistics.MonthlyReport_Project;
+  retrieve $Site from $Report/Statistics.MonthlyReport_Site;
+  return $Report/Status = Statistics.ENUM_ReportStatus.Draft
+    and $Project != empty and $Project/Status = Statistics.ENUM_ProjectStatus.Active
+    and $Site != empty and $Site/IsActive;
+end;
+
+grant execute on microflow Statistics.SUB_Report_CanEdit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+alter entity Statistics."MonthlyReport"
+  add attribute if not exists "CanEdit": Boolean calculated by Statistics."SUB_Report_CanEdit";

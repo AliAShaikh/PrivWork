@@ -67,3 +67,4 @@
 - 2026-12-22 T4: An existing report of an inactive project/site can still be opened (view-only, enforced by pages in T5); creating a new report for an inactive project/site is blocked (Inactive = view-only) — confirmed by user: no
 - 2026-12-22 T4: RestrictAccessByProject applies to every user, Admin included, via OfficerProjectAccess for [%CurrentUser%] (no role check in the microflow) — confirmed by user: no
 - 2026-12-22 T4: New ReportCategory rows start with HasContractors = ShowInLagging = ShowInLeading = (the category has carried-over contractors); a placeholder page Form1_Workforce (AutoID + Status) is opened until T5 replaces it — confirmed by user: yes
+- 2026-12-23 T5: Add calculated, non-persisted MonthlyReport.CanEdit to support view-only form controls (client expressions cannot traverse project/site associations) — confirmed by user: yes

@@ -1,0 +1,23 @@
+/**
+ * @test Only draft reports on active projects and sites are editable
+ * @expect $DraftActive = true
+ * @expect $Submitted = false
+ * @expect $InactiveProject = false
+ * @expect $InactiveSite = false
+ * @expect $MissingSite = false
+ */
+$Project = create Statistics.Project_toswap (Status = Statistics.ENUM_ProjectStatus.Active);
+$Site = create Statistics.Site_toswap (IsActive = true);
+$Report = create Statistics.MonthlyReport (Status = Statistics.ENUM_ReportStatus.Draft, MonthlyReport_Project = $Project, MonthlyReport_Site = $Site);
+$DraftActive = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+change $Report (Status = Statistics.ENUM_ReportStatus.Submitted);
+$Submitted = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+change $Report (Status = Statistics.ENUM_ReportStatus.Draft);
+change $Project (Status = Statistics.ENUM_ProjectStatus.Inactive);
+$InactiveProject = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+change $Project (Status = Statistics.ENUM_ProjectStatus.Active);
+change $Site (IsActive = false);
+$InactiveSite = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+$WithoutSite = create Statistics.MonthlyReport (Status = Statistics.ENUM_ReportStatus.Draft, MonthlyReport_Project = $Project);
+$MissingSite = call microflow Statistics.SUB_Report_CanEdit(Report = $WithoutSite);
+/
