@@ -49,3 +49,23 @@ declare $ReselectedHasContractors Boolean = $ReselectedCategory/HasContractors;
 declare $ReselectedLagging Boolean = $ReselectedCategory/ShowInLagging;
 declare $ReselectedLeading Boolean = $ReselectedCategory/ShowInLeading;
 /
+
+/**
+ * @test Sync does not add entries for a submitted report
+ * @expect $Result = false
+ * @expect $EntryCount = 0
+ */
+retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
+retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 4, ReportYear = 2032, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2032][ReportMonth = 4] first;
+$Contractor = create Statistics.Contractor (Name = 'Submitted sync test contractor', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
+commit $Contractor;
+$Civil = create list of Statistics.Contractor;
+add $Contractor to $Civil;
+change $Report (MonthlyReport_Civil = $Civil, Status = Statistics.ENUM_ReportStatus.Submitted);
+$Result = call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
+retrieve $Entries from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][Statistics.WorkforceEntry_Contractor = $Contractor];
+$EntryCount = count $Entries;
+/
