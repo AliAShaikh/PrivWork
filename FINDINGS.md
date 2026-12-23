@@ -37,3 +37,8 @@
 - `lint`: 0 errors, 288 project-wide warnings, 895 info. `report`: builds after the widget resync; Mendix lint summary remains 288 warnings and overall score 10/100 because the legacy project contributes most findings.
 - `mxcli test tests/ --local` could not start PostgreSQL: `initdb` is not in PATH and the Windows environment cannot initialize the local cluster.
 - Local app start is not verified here: PostgreSQL at 127.0.0.1:5432 is not running. Verify T5 in Studio Pro after reopening the project.
+
+## 2026-12-23 T5 HSQLDB verification
+- `mxcli test tests/ -p SETSO-EHS.mpr --local --db-type hsqldb` passed 2/2 tests: 11 assertions total, 0 failures.
+- The local app started successfully on HSQLDB at `http://127.0.0.1:9082/`; the root HTTP check returned 200 OK.
+- Runtime startup completed, seeded Statistics master data, ran demo-data startup with demo mode enabled in this environment, and reported no T5 startup exception.
