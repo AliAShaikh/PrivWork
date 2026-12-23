@@ -72,3 +72,4 @@
 - The script passed reference checking and its second execution wrote nothing. The stored model check reported 0 errors; project-wide lint reported 0 errors and 292 warnings, and the quality score was 10/100 with DESIGN002 unavailable.
 - The isolated HSQLDB suite passed 14 tests and 51 assertions. It does not verify rendering or interactions; the user will check the UI in Studio Pro.
 - Category selection counts remain unimplemented. Mendix documents that calculated attributes cannot retrieve uncommitted associated objects, so they cannot be assumed to provide reliable live counts.
+- The user approved a non-persistent UI-only count object. Its entity and access rules passed reference and Mendix model checks (0 errors); project-wide lint reported 292 warnings. It is not yet connected to the form.

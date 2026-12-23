@@ -1,0 +1,15 @@
+mdl 1;
+
+/**
+ * Temporary selection counts for the workforce form.
+ */
+create or modify non-persistent entity Statistics."WorkforceSelectionCounts" (
+  "CivilSelected": Integer,
+  "ETCSelected": Integer,
+  "MEPSelected": Integer,
+  "SPLSelected": Integer,
+  "SecuritySelected": Integer
+);
+
+grant create, read *, write * on entity Statistics."WorkforceSelectionCounts"
+  to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";
