@@ -13,3 +13,37 @@ create or modify non-persistent entity Statistics."WorkforceSelectionCounts" (
 
 grant create, read *, write * on entity Statistics."WorkforceSelectionCounts"
   to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";
+
+/**
+ * Initializes the displayed counts from a report's selections.
+ * @param $Report The monthly report
+ * @returns Temporary workforce selection counts
+ */
+create or modify microflow Statistics."SUB_Workforce_SelectionCounts" (
+  $Report: Statistics."MonthlyReport"
+)
+returns Statistics."WorkforceSelectionCounts"
+folder 'Report/Workforce'
+begin
+  retrieve $Civil from $Report/Statistics."MonthlyReport_Civil";
+  retrieve $ETC from $Report/Statistics."MonthlyReport_ETC";
+  retrieve $MEP from $Report/Statistics."MonthlyReport_MEP";
+  retrieve $SPL from $Report/Statistics."MonthlyReport_SPL";
+  retrieve $Security from $Report/Statistics."MonthlyReport_Security";
+  $CivilCount = count $Civil;
+  $ETCCount = count $ETC;
+  $MEPCount = count $MEP;
+  $SPLCount = count $SPL;
+  $SecurityCount = count $Security;
+  $Counts = create Statistics."WorkforceSelectionCounts" (
+    "CivilSelected" = $CivilCount,
+    "ETCSelected" = $ETCCount,
+    "MEPSelected" = $MEPCount,
+    "SPLSelected" = $SPLCount,
+    "SecuritySelected" = $SecurityCount
+  );
+  return $Counts;
+end;
+
+grant execute on microflow Statistics."SUB_Workforce_SelectionCounts"
+  to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";

@@ -1,0 +1,25 @@
+/**
+ * @test Initial selection counts reflect separate report categories
+ * @expect $EmptyCivil = 0
+ * @expect $CivilSelected = 2
+ * @expect $ETCSelected = 0
+ * @expect $MEPSelected = 1
+ * @expect $SPLSelected = 0
+ * @expect $SecuritySelected = 0
+ */
+$Report = create Statistics.MonthlyReport ();
+$EmptyCounts = call microflow Statistics.SUB_Workforce_SelectionCounts(Report = $Report);
+declare $EmptyCivil Integer = $EmptyCounts/CivilSelected;
+$CivilOne = create Statistics.Contractor (Name = 'Count test civil one', Category = Statistics.ENUM_ContractorCategory.Civil);
+$CivilTwo = create Statistics.Contractor (Name = 'Count test civil two', Category = Statistics.ENUM_ContractorCategory.Civil);
+$MEP = create Statistics.Contractor (Name = 'Count test MEP', Category = Statistics.ENUM_ContractorCategory.MEP);
+add $CivilOne to $Report/Statistics.MonthlyReport_Civil;
+add $CivilTwo to $Report/Statistics.MonthlyReport_Civil;
+add $MEP to $Report/Statistics.MonthlyReport_MEP;
+$Counts = call microflow Statistics.SUB_Workforce_SelectionCounts(Report = $Report);
+declare $CivilSelected Integer = $Counts/CivilSelected;
+declare $ETCSelected Integer = $Counts/ETCSelected;
+declare $MEPSelected Integer = $Counts/MEPSelected;
+declare $SPLSelected Integer = $Counts/SPLSelected;
+declare $SecuritySelected Integer = $Counts/SecuritySelected;
+/

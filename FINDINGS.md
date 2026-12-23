@@ -73,3 +73,4 @@
 - The isolated HSQLDB suite passed 14 tests and 51 assertions. It does not verify rendering or interactions; the user will check the UI in Studio Pro.
 - Category selection counts remain unimplemented. Mendix documents that calculated attributes cannot retrieve uncommitted associated objects, so they cannot be assumed to provide reliable live counts.
 - The user approved a non-persistent UI-only count object. Its entity and access rules passed reference and Mendix model checks (0 errors); project-wide lint reported 292 warnings. It is not yet connected to the form.
+- Initial count calculation passed an isolated HSQLDB test covering empty and multiple category selections (1 test, 6 assertions); the Mendix model check reported 0 errors. Live client updates and rendering are not yet implemented.
