@@ -53,3 +53,5 @@
 - Both changes passed `mxcli check` and the Mendix model check, with 0 model errors. Project-wide lint reported 288 warnings; the quality score is 10/100.
 - Form 1 still lacks category selectors, selected-contractor rows, complete save/read-only handling and a development entry page. Do not use it with real data or treat T5 as complete.
 - Contractor creation now rejects a missing category and reports that are submitted or associated with an inactive project/site. An isolated HSQLDB regression test passed (4 assertions); this guard alone does not make the entire form read-only.
+- Added the Statistics-only DEV_ReportEntry page without changing navigation. Its data source is gated by EnableDemoData; isolated HSQLDB tests passed with the constant both false and true. The page has not been tested in a browser.
+- The development page lists sites across projects because the intended context-based site filter produced CE0161 in Mendix 10.24.13. The existing open action rejects a site outside the selected project. Widget normalization was previewed on a copy and changed only the new page; the stored model then passed with 0 errors.

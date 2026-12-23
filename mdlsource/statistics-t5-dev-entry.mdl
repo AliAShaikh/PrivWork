@@ -1,0 +1,65 @@
+mdl 1;
+
+/**
+ * Creates a report selection for the development-only entry page.
+ *
+ * @returns A blank selection when demo data is enabled
+ */
+create or modify microflow Statistics.DS_DEV_ReportSelection ()
+returns Statistics.ReportSelection
+folder 'Report/Development'
+begin
+  @caption 'Demo mode enabled?'
+  if not(@Statistics.EnableDemoData) then
+    show message 'Enable demo data to use the development report entry page.' type Warning;
+    return empty;
+  end if;
+  $Selection = create Statistics.ReportSelection;
+  return $Selection;
+end;
+
+grant execute on microflow Statistics.DS_DEV_ReportSelection to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Development-only entry to select a single site and reporting period.
+ */
+create or modify page Statistics.DEV_ReportEntry
+folder 'Report/Development'
+(
+  Title: 'Development report entry',
+  Layout: Atlas_Core.Atlas_Default
+)
+{
+  layoutgrid lgDevelopment (Width: FixedWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvSelection (DataSource: Microflow Statistics.DS_DEV_ReportSelection) {
+          dynamictext txtWarning (Content: 'Development testing only', RenderMode: H2)
+          combobox cbProject (
+            Label: 'Project',
+            Association: ReportSelection_Project,
+            optionsSourceAssociationDataSource: Database Statistics.Project_toswap sort by Name asc,
+            CaptionAttribute: Name
+          )
+          combobox cbSite (
+            Label: 'Site',
+            Association: ReportSelection_Site,
+            optionsSourceAssociationDataSource: Database Statistics.Site_toswap sort by Name asc,
+            CaptionAttribute: Name
+          )
+          textbox txtMonth (Label: 'Month (1-12)', Attribute: ReportMonth)
+          textbox txtYear (Label: 'Year', Attribute: ReportYear)
+          footer {
+            actionbutton btnOpen (
+              Caption: 'Open report',
+              Action: Call Microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $currentObject),
+              ButtonStyle: Primary
+            )
+          }
+        }
+      }
+    }
+  }
+};
+
+grant view on page Statistics.DEV_ReportEntry to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

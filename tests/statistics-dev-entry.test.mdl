@@ -1,0 +1,7 @@
+/**
+ * @test Development entry is available only in demo mode
+ * @expect $MatchesDemoMode = true
+ */
+$Selection = call microflow Statistics.DS_DEV_ReportSelection();
+declare $MatchesDemoMode Boolean = ($Selection != empty) = @Statistics.EnableDemoData;
+/
