@@ -194,14 +194,11 @@ create or modify microflow Statistics.ACT_Workforce_Save (
 returns boolean
 folder 'Report/Workforce'
 begin
-  retrieve $Project from $Report/Statistics.MonthlyReport_Project;
-  retrieve $Site from $Report/Statistics.MonthlyReport_Site;
-  @caption 'Report is view-only?'
-  if $Project/Status != Statistics.ENUM_ProjectStatus.Active or not($Site/IsActive) then
-    show message 'This inactive project or site is view-only.' type Warning;
+  $Synced = call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
+  @caption 'Synchronization succeeded?'
+  if not($Synced) then
     return false;
   end if;
-  call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
   change $Report (WorkforceStatus = Statistics.ENUM_FormStatus.Draft);
   commit $Report;
   return true;

@@ -69,3 +69,18 @@ $Result = call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Repo
 retrieve $Entries from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][Statistics.WorkforceEntry_Contractor = $Contractor];
 $EntryCount = count $Entries;
 /
+
+/**
+ * @test Saving a submitted report does not change workforce progress
+ * @expect $Result = false
+ * @expect $WorkforceStatus = Statistics.ENUM_FormStatus.NotStarted
+ */
+retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
+retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 5, ReportYear = 2032, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2032][ReportMonth = 5] first;
+change $Report (Status = Statistics.ENUM_ReportStatus.Submitted);
+$Result = call microflow Statistics.ACT_Workforce_Save(Report = $Report);
+declare $WorkforceStatus Enumeration(Statistics.ENUM_FormStatus) = $Report/WorkforceStatus;
+/
