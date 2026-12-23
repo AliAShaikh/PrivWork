@@ -29,4 +29,4 @@
 - User verified creation and reopening without duplicates, plus 5 categories, 11 workforce rows, 51 indicators, 18 hazards, 4 narratives and 1 highlights row.
 - The 10 previous selections matched the new report; each had exactly one workforce row with blank headcount and hours; one SE row was present.
 - User verified invalid-month and pre-project-start errors, and reported zero F4 errors before test-tool removal.
-- Automated microflow tests remain unrun. Access restriction, other validation branches and EnsureRows were not covered by these manual checks.
+- Automated microflow tests passed on an isolated HSQLDB copy: 2 tests, 11 assertions. Access restriction, other validation branches and EnsureRows remain unverified.
