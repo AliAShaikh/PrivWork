@@ -74,3 +74,12 @@
 - Category selection counts remain unimplemented. Mendix documents that calculated attributes cannot retrieve uncommitted associated objects, so they cannot be assumed to provide reliable live counts.
 - The user approved a non-persistent UI-only count object. Its entity and access rules passed reference and Mendix model checks (0 errors); project-wide lint reported 292 warnings. It is not yet connected to the form.
 - Initial count calculation passed an isolated HSQLDB test covering empty and multiple category selections (1 test, 6 assertions); the Mendix model check reported 0 errors. Live client updates and rendering are not yet implemented.
+
+## 2026-12-24 T5 closing repair
+- Connected the WorkforceSelectionCounts data view to Form 1 and added live selected-count labels for Civil, ETC, MEP, SPL and Security.
+- Added OnChange synchronization to all five category reference-set selectors and refreshes the report context after contractor synchronization.
+- `mxcli check --references` passed with 0 errors and 0 warnings; `mxcli exec` was idempotent on the second run.
+- `mxcli docker check` passed with 0 model errors.
+- The HSQLDB suite passed 15/15 tests with 57 assertions.
+- The quality report still scores 10/100 because the legacy project contributes most findings; the Statistics lint report contains module-level warnings, while the model consistency check has 0 errors.
+- Browser rendering and category-select interactions still require manual Studio Pro verification.
