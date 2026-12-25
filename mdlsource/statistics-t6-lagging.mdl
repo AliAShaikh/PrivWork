@@ -1,0 +1,438 @@
+mdl 1;
+
+/**
+ * Returns the lagging indicator rows for a monthly report.
+ *
+ * @param $Report The monthly report
+ * @returns Lagging IndicatorValue rows
+ */
+create or modify microflow Statistics.DS_Lagging_Values (
+  $Report: Statistics.MonthlyReport
+)
+returns list of Statistics.IndicatorValue
+folder 'Report/Lagging'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  $Lagging = create list of Statistics.IndicatorValue;
+  loop $Value in $Values
+  begin
+    retrieve $Definition from $Value/Statistics.IndicatorValue_IndicatorDefinition;
+    if $Definition != empty and $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+      add $Value to $Lagging;
+    end if;
+  end loop;
+  return $Lagging;
+end;
+
+/**
+ * Recalculates the live TRIR and LTIFR rows for the lagging form.
+ *
+ * @param $Report The monthly report
+ * @param $Form The lagging/leading indicator form context
+ * @returns Whether recalculation succeeded
+ */
+create or modify microflow Statistics.SUB_RecalculateRates (
+  $Report: Statistics.MonthlyReport,
+  $Form: Statistics.IndicatorForm
+)
+returns boolean
+folder 'Report/Lagging'
+begin
+  retrieve $OldRows from $Form/Statistics.IndicatorForm_RateRow;
+  loop $OldRow in $OldRows
+  begin
+    delete $OldRow;
+  end loop;
+
+  retrieve $Entries from $Report/Statistics.WorkforceEntry_MonthlyReport;
+  retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+  retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+  retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+  retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+  retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+  $CivilETC = union $Civil with $ETC;
+  $WithMEP = union $CivilETC with $MEP;
+  $WithSPL = union $WithMEP with $SPL;
+  $Selected = union $WithSPL with $Security;
+
+  declare $SEHW Decimal = 0.0;
+  declare $SEF Decimal = 0.0;
+  declare $SELTC Decimal = 0.0;
+  declare $SERWC Decimal = 0.0;
+  declare $SEMTC Decimal = 0.0;
+  loop $EntrySE in $Entries
+  begin
+    retrieve $SEEntryContractor from $EntrySE/Statistics.WorkforceEntry_Contractor;
+    if $SEEntryContractor = empty and $EntrySE/ManHours != empty then
+      set $SEHW = $SEHW + $EntrySE/ManHours;
+    end if;
+  end loop;
+
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  loop $ValueSE in $Values
+  begin
+    retrieve $SEDfn from $ValueSE/Statistics.IndicatorValue_IndicatorDefinition;
+    if $SEDfn != empty and $SEDfn/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+      if $SEDfn/Code = 'F' and $ValueSE/SE != empty then set $SEF = $SEF + $ValueSE/SE; end if;
+      if $SEDfn/Code = 'LTC' and $ValueSE/SE != empty then set $SELTC = $SELTC + $ValueSE/SE; end if;
+      if $SEDfn/Code = 'RWC' and $ValueSE/SE != empty then set $SERWC = $SERWC + $ValueSE/SE; end if;
+      if $SEDfn/Code = 'MTC' and $ValueSE/SE != empty then set $SEMTC = $SEMTC + $ValueSE/SE; end if;
+    end if;
+  end loop;
+
+  declare $SETRIR Decimal = 0.0;
+  declare $SELTIFR Decimal = 0.0;
+  if $SEHW > 0.0 then
+    set $SETRIR = (($SEF + $SELTC + $SERWC + $SEMTC) * 200000.0) div $SEHW;
+    set $SELTIFR = ($SELTC * 200000.0) div $SEHW;
+  end if;
+  $SERow = create Statistics.RateRow (
+    ReportGroup = Statistics.ENUM_ReportingGroup.SE,
+    IsContractorTotal = false,
+    TRIR = $SETRIR,
+    LTIFR = $SELTIFR
+  );
+  add $SERow to $Form/Statistics.IndicatorForm_RateRow;
+
+  declare $ConHW Decimal = 0.0;
+  loop $EntryCon in $Entries
+  begin
+    retrieve $ConEntryContractor from $EntryCon/Statistics.WorkforceEntry_Contractor;
+    if $ConEntryContractor != empty and $EntryCon/ManHours != empty then
+      $SelectedConEntry = contains $ConEntryContractor in $Selected;
+      if $SelectedConEntry then set $ConHW = $ConHW + $EntryCon/ManHours; end if;
+    end if;
+  end loop;
+
+  declare $ConF Decimal = 0.0;
+  declare $ConLTC Decimal = 0.0;
+  declare $ConRWC Decimal = 0.0;
+  declare $ConMTC Decimal = 0.0;
+  $CivilCount = count $Civil;
+  $ETCCount = count $ETC;
+  $MEPCount = count $MEP;
+  $SPLCount = count $SPL;
+  $SecurityCount = count $Security;
+  loop $ValueCon in $Values
+  begin
+    retrieve $ConDfn from $ValueCon/Statistics.IndicatorValue_IndicatorDefinition;
+    if $ConDfn != empty and $ConDfn/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+      declare $ConValue Decimal = 0.0;
+    if $CivilCount > 0 and $ValueCon/Civil != empty then set $ConValue = $ConValue + $ValueCon/Civil; end if;
+    if $ETCCount > 0 and $ValueCon/ETC != empty then set $ConValue = $ConValue + $ValueCon/ETC; end if;
+    if $MEPCount > 0 and $ValueCon/MEP != empty then set $ConValue = $ConValue + $ValueCon/MEP; end if;
+    if $SPLCount > 0 and $ValueCon/SPL != empty then set $ConValue = $ConValue + $ValueCon/SPL; end if;
+    if $SecurityCount > 0 and $ValueCon/Security != empty then set $ConValue = $ConValue + $ValueCon/Security; end if;
+      if $ConDfn/Code = 'F' then set $ConF = $ConF + $ConValue; end if;
+      if $ConDfn/Code = 'LTC' then set $ConLTC = $ConLTC + $ConValue; end if;
+      if $ConDfn/Code = 'RWC' then set $ConRWC = $ConRWC + $ConValue; end if;
+      if $ConDfn/Code = 'MTC' then set $ConMTC = $ConMTC + $ConValue; end if;
+    end if;
+  end loop;
+
+  declare $ConTRIR Decimal = 0.0;
+  declare $ConLTIFR Decimal = 0.0;
+  if $ConHW > 0.0 then
+    set $ConTRIR = (($ConF + $ConLTC + $ConRWC + $ConMTC) * 200000.0) div $ConHW;
+    set $ConLTIFR = ($ConLTC * 200000.0) div $ConHW;
+  end if;
+  $ConRow = create Statistics.RateRow (
+    ReportGroup = Statistics.ENUM_ReportingGroup.SE,
+    IsContractorTotal = true,
+    TRIR = $ConTRIR,
+    LTIFR = $ConLTIFR
+  );
+  add $ConRow to $Form/Statistics.IndicatorForm_RateRow;
+
+  retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+  loop $Category in $Categories
+  begin
+    if $Category/ShowInLagging then
+      declare $CategoryHW Decimal = 0.0;
+      loop $EntryCategory in $Entries
+      begin
+        retrieve $CategoryEntryContractor from $EntryCategory/Statistics.WorkforceEntry_Contractor;
+        if $CategoryEntryContractor != empty then
+          $SelectedCategoryEntry = contains $CategoryEntryContractor in $Selected;
+          $EntryCategoryGroup = call microflow Statistics.SUB_CategoryToGroup(Category = $CategoryEntryContractor/Category);
+          if $SelectedCategoryEntry and $EntryCategoryGroup = $Category/Category and $EntryCategory/ManHours != empty then
+            set $CategoryHW = $CategoryHW + $EntryCategory/ManHours;
+          end if;
+        end if;
+      end loop;
+
+      declare $CategoryF Decimal = 0.0;
+      declare $CategoryLTC Decimal = 0.0;
+      declare $CategoryRWC Decimal = 0.0;
+      declare $CategoryMTC Decimal = 0.0;
+      loop $ValueCategory in $Values
+      begin
+        retrieve $CategoryDfn from $ValueCategory/Statistics.IndicatorValue_IndicatorDefinition;
+        if $CategoryDfn != empty and $CategoryDfn/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+          declare $CategoryValue Decimal = 0.0;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.Civil and $ValueCategory/Civil != empty then set $CategoryValue = $ValueCategory/Civil; end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.ETC and $ValueCategory/ETC != empty then set $CategoryValue = $ValueCategory/ETC; end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.MEP and $ValueCategory/MEP != empty then set $CategoryValue = $ValueCategory/MEP; end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.SPL and $ValueCategory/SPL != empty then set $CategoryValue = $ValueCategory/SPL; end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.Security and $ValueCategory/Security != empty then set $CategoryValue = $ValueCategory/Security; end if;
+          if $CategoryDfn/Code = 'F' then set $CategoryF = $CategoryF + $CategoryValue; end if;
+          if $CategoryDfn/Code = 'LTC' then set $CategoryLTC = $CategoryLTC + $CategoryValue; end if;
+          if $CategoryDfn/Code = 'RWC' then set $CategoryRWC = $CategoryRWC + $CategoryValue; end if;
+          if $CategoryDfn/Code = 'MTC' then set $CategoryMTC = $CategoryMTC + $CategoryValue; end if;
+        end if;
+      end loop;
+
+      declare $CategoryTRIR Decimal = 0.0;
+      declare $CategoryLTIFR Decimal = 0.0;
+      if $CategoryHW > 0.0 then
+        set $CategoryTRIR = (($CategoryF + $CategoryLTC + $CategoryRWC + $CategoryMTC) * 200000.0) div $CategoryHW;
+        set $CategoryLTIFR = ($CategoryLTC * 200000.0) div $CategoryHW;
+      end if;
+      $CategoryRow = create Statistics.RateRow (
+        ReportGroup = $Category/Category,
+        IsContractorTotal = false,
+        TRIR = $CategoryTRIR,
+        LTIFR = $CategoryLTIFR
+      );
+      add $CategoryRow to $Form/Statistics.IndicatorForm_RateRow;
+    end if;
+  end loop;
+
+  commit $Form without events;
+  return true;
+end;
+
+/**
+ * Opens the lagging indicator form and recalculates its rate rows.
+ *
+ * @param $Report The monthly report
+ * @returns The indicator form context
+ */
+create or modify microflow Statistics.ACT_IndicatorForm_Open (
+  $Report: Statistics.MonthlyReport,
+  $IndicatorType: Statistics.ENUM_IndicatorType
+)
+returns Statistics.IndicatorForm
+folder 'Report/Lagging'
+begin
+  $Form = create Statistics.IndicatorForm (
+    IndicatorType = $IndicatorType,
+    IndicatorForm_MonthlyReport = $Report
+  );
+  call microflow Statistics.SUB_RecalculateRates(Report = $Report, Form = $Form);
+  @caption 'Lagging form?'
+  if $IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+    show page Statistics.Form2_Lagging (IndicatorForm = $Form, MonthlyReport = $Report);
+  end if;
+  return $Form;
+end;
+
+/**
+ * Validates and saves the lagging indicator values.
+ *
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_Lagging_Save (
+  $Report: Statistics.MonthlyReport
+)
+returns boolean
+folder 'Report/Lagging'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  declare $InvalidLaggingValue boolean = false;
+  loop $Value in $Values
+  begin
+    retrieve $Definition from $Value/Statistics.IndicatorValue_IndicatorDefinition;
+    if $Definition != empty and $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+      if ($Value/SE != empty and ($Value/SE < 0.0 or (not($Definition/AllowDecimals) and round($Value/SE) != $Value/SE)))
+        or ($Value/Civil != empty and ($Value/Civil < 0.0 or (not($Definition/AllowDecimals) and round($Value/Civil) != $Value/Civil)))
+        or ($Value/ETC != empty and ($Value/ETC < 0.0 or (not($Definition/AllowDecimals) and round($Value/ETC) != $Value/ETC)))
+        or ($Value/MEP != empty and ($Value/MEP < 0.0 or (not($Definition/AllowDecimals) and round($Value/MEP) != $Value/MEP)))
+        or ($Value/SPL != empty and ($Value/SPL < 0.0 or (not($Definition/AllowDecimals) and round($Value/SPL) != $Value/SPL)))
+        or ($Value/Security != empty and ($Value/Security < 0.0 or (not($Definition/AllowDecimals) and round($Value/Security) != $Value/Security))) then
+        set $InvalidLaggingValue = true;
+      end if;
+    end if;
+  end loop;
+
+  if $InvalidLaggingValue then
+    show message 'Lagging values must be non-negative whole numbers unless the indicator allows decimals.' type Error;
+    return false;
+  end if;
+  commit $Values without events;
+  change $Report (LaggingStatus = Statistics.ENUM_FormStatus.Draft);
+  commit $Report without events;
+  return true;
+end;
+
+/**
+ * Opens the add-lagging-indicator popup.
+ *
+ * @param $Report The monthly report
+ * @returns The unsaved indicator definition
+ */
+create or modify microflow Statistics.ACT_Indicator_AddNew (
+  $Report: Statistics.MonthlyReport,
+  $IndicatorType: Statistics.ENUM_IndicatorType
+)
+returns Statistics.IndicatorDefinition
+folder 'Report/Lagging'
+begin
+  $Definition = create Statistics.IndicatorDefinition (
+    IndicatorType = $IndicatorType,
+    EffectiveFrom = $Report/PeriodStart,
+    IsActive = true,
+    IsSystem = false
+  );
+  show page Statistics.Indicator_NewEdit (IndicatorDefinition = $Definition, MonthlyReport = $Report);
+  return $Definition;
+end;
+
+/**
+ * Saves a new lagging or leading indicator and adds it to this report.
+ *
+ * @param $Definition The indicator definition
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_Indicator_SaveNew (
+  $Definition: Statistics.IndicatorDefinition,
+  $Report: Statistics.MonthlyReport
+)
+returns boolean
+folder 'Report/Lagging'
+begin
+  declare $Name String = trim($Definition/Name);
+  if $Name = '' then
+    show message 'Enter an indicator name.' type Error;
+    return false;
+  end if;
+
+  retrieve $Duplicate from Statistics.IndicatorDefinition
+    where [Name = $Name]
+    [id != $Definition]
+    first;
+  if $Duplicate != empty then
+    show message 'An indicator with this name already exists.' type Error;
+    return false;
+  end if;
+
+  retrieve $Existing from Statistics.IndicatorDefinition;
+  $Count = count $Existing;
+  change $Definition (
+    Name = $Name,
+    Code = 'CUSTOM-' + toString($Count + 1),
+    SortOrder = $Count + 100
+  );
+  commit $Definition without events;
+
+  call microflow Statistics.SUB_Report_EnsureRows(Report = $Report);
+  close page;
+  return true;
+end;
+
+/**
+ * Form 2: lagging indicator values and live TRIR/LTIFR rates.
+ */
+create or modify page Statistics.Form2_Lagging
+folder 'Report/Lagging'
+(
+  Title: 'Form 2 - Lagging',
+  Layout: Atlas_Core.Atlas_Default,
+  Params: ( $IndicatorForm: Statistics.IndicatorForm, $MonthlyReport: Statistics.MonthlyReport )
+)
+{
+  layoutgrid lgLagging (Width: FullWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvLaggingForm (DataSource: $IndicatorForm) {
+          dynamictext txtTitle (Content: 'Form 2 - Lagging Indicators', RenderMode: H2)
+          snippetcall scFormShell (Snippet: Statistics.SNIPP_FormShell, Params: (MonthlyReport = $MonthlyReport))
+          dynamictext txtCategoryChips (Content: 'Category visibility: selected contractor categories are visible; categories with no contractors are hidden.')
+          listview lvLaggingValues (DataSource: microflow Statistics.DS_Lagging_Values(Report = $MonthlyReport), Editable: true) {
+            dynamictext txtIndicatorName (Content: '{1}', ContentParams: ({1} = IndicatorValue_IndicatorDefinition/Name))
+            layoutgrid lgValues (Width: FullWidth) {
+              row {
+                column (DesktopWidth: 2) { textbox txtSE (Label: 'SE', Attribute: SE, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
+                column (DesktopWidth: 2) { textbox txtCivil (Label: 'Civil', Attribute: Civil, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
+                column (DesktopWidth: 2) { textbox txtETC (Label: 'ETC', Attribute: ETC, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
+                column (DesktopWidth: 2) { textbox txtMEP (Label: 'MEP', Attribute: MEP, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
+                column (DesktopWidth: 2) { textbox txtSPL (Label: 'SPL', Attribute: SPL, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
+                column (DesktopWidth: 2) { textbox txtSecurity (Label: 'Security', Attribute: Security, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
+              }
+            }
+          }
+
+          dynamictext txtRatesHeading (Content: 'Calculated rates', RenderMode: H3)
+          listview lvRates (DataSource: $IndicatorForm/Statistics.IndicatorForm_RateRow) {
+            dynamictext txtRateLabel (
+              Content: '{1} | TRIR: {2} | LTIFR: {3}',
+              ContentParams: ({1} = ReportGroup, {2} = TRIR, {3} = LTIFR)
+            )
+          }
+          dynamictext txtFormula (Content: 'TRIR = (F + LTC + RWC + MTC) x 200,000 / man-hours | LTIFR = LTC x 200,000 / man-hours')
+
+          footer {
+            actionbutton btnSaveLagging (
+              Caption: 'Save',
+              Action: Call Microflow Statistics.ACT_Lagging_Save(Report = $MonthlyReport),
+              ButtonStyle: Primary
+            )
+            actionbutton btnAddLagging (
+              Caption: 'Add Lagging Indicator',
+              Action: Call Microflow Statistics.ACT_Indicator_AddNew(Report = $MonthlyReport, IndicatorType = Statistics.ENUM_IndicatorType.Lagging),
+              ButtonStyle: Default
+            )
+          }
+        }
+      }
+    }
+  }
+};
+
+/**
+ * Popup for adding an officer-defined lagging or leading indicator.
+ */
+create or modify page Statistics.Indicator_NewEdit
+folder 'Report/Lagging'
+(
+  Title: 'Add Indicator',
+  Layout: Atlas_Core.Atlas_Default,
+  Params: ( $IndicatorDefinition: Statistics.IndicatorDefinition, $MonthlyReport: Statistics.MonthlyReport )
+)
+{
+  layoutgrid lgIndicatorPopup (Width: FixedWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvIndicator (DataSource: $IndicatorDefinition) {
+          textbox txtIndicatorName (Label: 'Indicator Name', Attribute: Name)
+          checkbox cbAllowDecimals (Label: 'Allow decimals', Attribute: AllowDecimals)
+          footer {
+            actionbutton btnSaveIndicator (
+              Caption: 'Add Indicator',
+              Action: Call Microflow Statistics.ACT_Indicator_SaveNew(Definition = $IndicatorDefinition, Report = $MonthlyReport),
+              ButtonStyle: Primary
+            )
+            actionbutton btnCancelIndicator (Caption: 'Cancel', Action: Close Page, ButtonStyle: Default)
+          }
+        }
+      }
+    }
+  }
+};
+
+grant execute on microflow Statistics.DS_Lagging_Values to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.SUB_RecalculateRates to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.ACT_IndicatorForm_Open to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.ACT_Lagging_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.ACT_Indicator_AddNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.ACT_Indicator_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant view on page Statistics.Form2_Lagging to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant view on page Statistics.Indicator_NewEdit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

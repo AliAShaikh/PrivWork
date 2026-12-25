@@ -1,5 +1,13 @@
 # Findings
 
+## 2026-12-25 T6 lagging form and rates
+- Added the lagging-value data source, live TRIR/LTIFR recalculation for SE, contractor total and visible categories, lagging save validation, custom-indicator creation and the Form2/Add Indicator pages in `Statistics`.
+- Corrected the initial implementation by attaching `RateRow` objects through the owner side of `IndicatorForm_RateRow`; the prior form-side association use caused CE0854 consistency errors.
+- The T6 script passed syntax/reference validation and was executed twice; the second execution left all 8 documents unchanged.
+- `mxcli report`: 0 Mendix consistency errors (Mendix check 0 errors; project quality score 8/100 due to existing project-wide findings). `mxcli docker check`: 0 app errors. Final lint: 0 errors and 295 warnings.
+- `mxcli test tests/ --local` could not start the local runtime because `initdb` is missing from PATH and the environment PostgreSQL service manager does not initialize a cluster. No test result is claimed.
+- Studio Pro verification remains required for Form2 rendering and live values/rates.
+
 ## 2026-12-24 host integration: project extension
 - Added `Statistics.ProjectExt` with required non-localized StartDate and Status, linked to `Core.Project_Profile` by `ProjectExt_CoreProject`. The scratch preview showed no Core or Training changes.
 - The association blocks deletion only for Core projects that have an extension. The user requires that no project ever be deleted; host-wide enforcement remains outstanding because Core cannot be modified here.
