@@ -1,23 +1,26 @@
 /**
- * @test Only draft reports on active projects and sites are editable
+ * @test Only draft reports for active projects with matching site associations are editable
  * @expect $DraftActive = true
  * @expect $Submitted = false
  * @expect $InactiveProject = false
- * @expect $InactiveSite = false
+ * @expect $MismatchedProject = false
  * @expect $MissingSite = false
  */
-$Project = create Statistics.Project_toswap (Status = Statistics.ENUM_ProjectStatus.Active);
-$Site = create Statistics.Site_toswap (IsActive = true);
-$Report = create Statistics.MonthlyReport (Status = Statistics.ENUM_ReportStatus.Draft, MonthlyReport_Project = $Project, MonthlyReport_Site = $Site);
+$Project = create Core.Project_Profile (Project_ID = 940099, Project_Order_No = 'T-EDIT') commit;
+$ProjectExt = create Statistics.ProjectExt (StartDate = parseDateTimeUTC('2020-01-01', 'yyyy-MM-dd'), Status = Statistics.ENUM_ProjectStatus.Active, Statistics.ProjectExt_CoreProject = $Project) commit;
+$Site = create Training.SiteProfile (SiteName = 'Editability Site', Training.SiteProfile_Project_Profile = $Project) commit;
+$Report = create Statistics.MonthlyReport (ReportMonth = 1, ReportYear = 2020, Status = Statistics.ENUM_ReportStatus.Draft, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site) commit;
 $DraftActive = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
 change $Report (Status = Statistics.ENUM_ReportStatus.Submitted);
 $Submitted = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
 change $Report (Status = Statistics.ENUM_ReportStatus.Draft);
-change $Project (Status = Statistics.ENUM_ProjectStatus.Inactive);
+change $ProjectExt (Status = Statistics.ENUM_ProjectStatus.Inactive) commit;
 $InactiveProject = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
-change $Project (Status = Statistics.ENUM_ProjectStatus.Active);
-change $Site (IsActive = false);
-$InactiveSite = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
-$WithoutSite = create Statistics.MonthlyReport (Status = Statistics.ENUM_ReportStatus.Draft, MonthlyReport_Project = $Project);
+$OtherProject = create Core.Project_Profile (Project_ID = 940100, Project_Order_No = 'T-EDIT-OTHER') commit;
+$OtherProjectExt = create Statistics.ProjectExt (StartDate = parseDateTimeUTC('2020-01-01', 'yyyy-MM-dd'), Status = Statistics.ENUM_ProjectStatus.Active, Statistics.ProjectExt_CoreProject = $OtherProject) commit;
+change $ProjectExt (Status = Statistics.ENUM_ProjectStatus.Active) commit;
+$Mismatch = create Statistics.MonthlyReport (Status = Statistics.ENUM_ReportStatus.Draft, MonthlyReport_CoreProject = $OtherProject, MonthlyReport_SiteProfile = $Site);
+$MismatchedProject = call microflow Statistics.SUB_Report_CanEdit(Report = $Mismatch);
+$WithoutSite = create Statistics.MonthlyReport (Status = Statistics.ENUM_ReportStatus.Draft, MonthlyReport_CoreProject = $Project);
 $MissingSite = call microflow Statistics.SUB_Report_CanEdit(Report = $WithoutSite);
 /

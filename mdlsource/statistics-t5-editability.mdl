@@ -12,11 +12,15 @@ create or modify microflow Statistics.SUB_Report_CanEdit (
 returns Boolean
 folder 'Report/Workforce'
 begin
-  retrieve $Project from $Report/Statistics.MonthlyReport_Project;
-  retrieve $Site from $Report/Statistics.MonthlyReport_Site;
+  retrieve $Project from $Report/Statistics.MonthlyReport_CoreProject;
+  retrieve $Site from $Report/Statistics.MonthlyReport_SiteProfile;
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where [Statistics.ProjectExt_CoreProject = $Project]
+    first;
+  retrieve $SiteProject from $Site/Training.SiteProfile_Project_Profile;
   return $Report/Status = Statistics.ENUM_ReportStatus.Draft
-    and $Project != empty and $Project/Status = Statistics.ENUM_ProjectStatus.Active
-    and $Site != empty and $Site/IsActive;
+    and $Project != empty and $ProjectExt != empty and $ProjectExt/Status = Statistics.ENUM_ProjectStatus.Active
+    and $Site != empty and $SiteProject = $Project;
 end;
 
 grant execute on microflow Statistics.SUB_Report_CanEdit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

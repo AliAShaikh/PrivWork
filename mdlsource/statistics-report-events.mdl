@@ -6,9 +6,9 @@ mdl 1;
 /**
  * Before commit of a MonthlyReport.
  *
- * Blocks an invalid month, a missing project/site, a month before the project's start month and a second report
- * for the same Site + Year + Month. Sets PeriodStart (first day of the month, UTC) and
- * AutoID = <ProjectCode>-<SiteCode>-<YYYYMM>.
+ * Blocks an invalid month, a missing or mismatched project/site, missing project reporting details,
+ * a month before the project's start month and a second report for the same Site + Year + Month.
+ * Sets PeriodStart (first day of the month, UTC) and AutoID = <Project_Order_No>-<SiteName>-<YYYYMM>.
  *
  * @param $MonthlyReport The report being committed
  * @returns false blocks the commit (the handler raises an error)
@@ -26,24 +26,28 @@ begin
     return false;
   end if;
 
-  retrieve $Project from $MonthlyReport/Statistics."MonthlyReport_Project";
-  retrieve $Site from $MonthlyReport/Statistics."MonthlyReport_Site";
+  retrieve $Project from $MonthlyReport/Statistics."MonthlyReport_CoreProject";
+  retrieve $Site from $MonthlyReport/Statistics."MonthlyReport_SiteProfile";
+  retrieve $SiteProject from $Site/Training.SiteProfile_Project_Profile;
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where [Statistics.ProjectExt_CoreProject = $Project]
+    first;
   @caption 'Project and site set?'
-  if $Project = empty or $Site = empty then
-    log warning node 'Statistics' 'MonthlyReport commit blocked: project or site missing.';
+  if $Project = empty or $Site = empty or $SiteProject != $Project or $ProjectExt = empty then
+    log warning node 'Statistics' 'MonthlyReport commit blocked: project/site relationship or project reporting details are missing.';
     return false;
   end if;
 
   declare $PeriodStart DateTime = parseDateTimeUTC(toString($MonthlyReport/ReportYear) + '-' + toString($MonthlyReport/ReportMonth) + '-01', 'yyyy-M-dd');
-  declare $ProjectStartMonth DateTime = parseDateTimeUTC(formatDateTimeUTC($Project/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
+  declare $ProjectStartMonth DateTime = parseDateTimeUTC(formatDateTimeUTC($ProjectExt/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
   @caption 'Before project start?'
   if $PeriodStart < $ProjectStartMonth then
-    log warning node 'Statistics' 'MonthlyReport commit blocked: month before project start (' + $Project/ProjectCode + ').';
+    log warning node 'Statistics' 'MonthlyReport commit blocked: month before project start (' + $Project/Project_Order_No + ').';
     return false;
   end if;
 
   retrieve $Duplicate from Statistics."MonthlyReport"
-    where [Statistics.MonthlyReport_Site = $Site]
+    where [Statistics.MonthlyReport_SiteProfile = $Site]
       [ReportYear = $MonthlyReport/ReportYear]
       [ReportMonth = $MonthlyReport/ReportMonth]
       [id != $MonthlyReport]
@@ -56,7 +60,7 @@ begin
 
   change $MonthlyReport (
     PeriodStart = $PeriodStart,
-    AutoID = $Project/ProjectCode + '-' + $Site/SiteCode + '-' + formatDateTimeUTC($PeriodStart, 'yyyyMM'));
+    AutoID = $Project/Project_Order_No + '-' + $Site/SiteName + '-' + formatDateTimeUTC($PeriodStart, 'yyyyMM'));
   return true;
 end;
 

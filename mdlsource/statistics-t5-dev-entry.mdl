@@ -38,15 +38,15 @@ folder 'Report/Development'
           dynamictext txtWarning (Content: 'Development testing only', RenderMode: H2)
           combobox cbProject (
             Label: 'Project',
-            Association: ReportSelection_Project,
-            optionsSourceAssociationDataSource: Database Statistics.Project_toswap sort by Name asc,
-            CaptionAttribute: Name
+            Association: ReportSelection_CoreProject,
+            optionsSourceAssociationDataSource: Database Core.Project_Profile sort by Project_Order_No asc,
+            CaptionAttribute: Project_Order_No
           )
           combobox cbSite (
             Label: 'Site',
-            Association: ReportSelection_Site,
-            optionsSourceAssociationDataSource: Database Statistics.Site_toswap sort by Name asc,
-            CaptionAttribute: Name
+            Association: ReportSelection_SiteProfile,
+            optionsSourceAssociationDataSource: Database Training.SiteProfile sort by SiteName asc,
+            CaptionAttribute: SiteName
           )
           textbox txtMonth (Label: 'Month (1-12)', Attribute: ReportMonth)
           textbox txtYear (Label: 'Year', Attribute: ReportYear)

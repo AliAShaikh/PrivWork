@@ -5,18 +5,19 @@
  * @expect $InactiveResult = false
  * @expect $CreatedCount = 0
  */
-retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
-retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
-$Selection = create Statistics.ReportSelection (ReportMonth = 3, ReportYear = 2032, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 3, ReportYear = 2032, ReportSelection_CoreProject = $Project, ReportSelection_SiteProfile = $Site);
 call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
-retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2032][ReportMonth = 3] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2032][ReportMonth = 3] first;
 $Contractor = create Statistics.Contractor (Name = 'Guard test contractor', IsActive = true);
 $MissingCategoryResult = call microflow Statistics.ACT_Contractor_SaveNew(Contractor = $Contractor, Report = $Report);
 change $Contractor (Category = Statistics.ENUM_ContractorCategory.Civil);
 change $Report (Status = Statistics.ENUM_ReportStatus.Submitted);
 $SubmittedResult = call microflow Statistics.ACT_Contractor_SaveNew(Contractor = $Contractor, Report = $Report);
 change $Report (Status = Statistics.ENUM_ReportStatus.Draft);
-change $Project (Status = Statistics.ENUM_ProjectStatus.Inactive);
+retrieve $ProjectExt from Statistics.ProjectExt where [Statistics.ProjectExt_CoreProject = $Project] first;
+change $ProjectExt (Status = Statistics.ENUM_ProjectStatus.Inactive) commit;
 $InactiveResult = call microflow Statistics.ACT_Contractor_SaveNew(Contractor = $Contractor, Report = $Report);
 retrieve $Created from Statistics.Contractor where [Name = 'Guard test contractor'];
 $CreatedCount = count $Created;

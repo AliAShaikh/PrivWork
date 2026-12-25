@@ -1,5 +1,20 @@
 # Findings
 
+## 2026-12-24 host integration: project extension
+- Added `Statistics.ProjectExt` with required non-localized StartDate and Status, linked to `Core.Project_Profile` by `ProjectExt_CoreProject`. The scratch preview showed no Core or Training changes.
+- The association blocks deletion only for Core projects that have an extension. The user requires that no project ever be deleted; host-wide enforcement remains outstanding because Core cannot be modified here.
+- The reference is many-to-one: one-extension-per-project and missing-extension handling are not yet enforced. Reporting still uses placeholders.
+- `mxcli check` passed and the second `exec` was unchanged. Model check reported 0 errors; lint reported 0 errors and 304 warnings; quality score was 10/100. One existing selection-count test passed on an isolated HSQLDB copy with startup disabled (6 assertions); it does not test the extension.
+- The local app was not started against the shared database. The batch is uncommitted because unrelated pre-existing Training changes are present in the worktree.
+
+## 2026-12-24 host integration: site details
+- The user selected `Training.SiteProfile` as the site source, `Core.Project_Profile.Project_Order_No` as the SAP project identifier, and a Statistics-owned EHSMIP name per site. Project status, not site status, controls editability.
+- Added `Statistics.SiteDetails.EHSMIPName` and `SiteDetails_SiteProfile`, without modifying Training. Reports still use the old placeholders; site details are not yet used by reporting. One-details-record-per-site and blocking reports without an EHSMIP must be enforced before integration.
+- Report IDs will use the full site name, remain fixed after creation, and reject blank or duplicate site names within a project. The existing ID length and save logic still need updating.
+- The uncommitted Training model contains `SiteProfile_Account` to `Administration.Account`, a diagram position change, and access-rule entries granting no access to the new association. These pre-existing changes were preserved.
+- `mxcli check` passed and the second `exec` made no changes; `docker check` reported 0 errors. Lint reported 0 errors and 300 warnings; the quality score was 10/100. One existing selection-count test passed on an isolated HSQLDB copy with startup disabled (6 assertions); it does not test the new entity.
+- Two existing model-unit hash mismatches remain. The local app was not started against the shared database, and the changes were not committed because the model also contains unrelated uncommitted changes.
+
 ## 2026-12-22 T2 closing checks
 - Attribute-level comparison of all 24 Statistics entities against docs/02-domain-model.md: no differences (defaults, required/unique rules, access).
 - `mxcli docker check`: 0 errors. `lint` for Statistics: only naming warnings from the mandated `_toswap` names (MPR001), 18 persistent entities (MPR003),
@@ -83,3 +98,9 @@
 - The HSQLDB suite passed 15/15 tests with 57 assertions.
 - The quality report still scores 10/100 because the legacy project contributes most findings; the Statistics lint report contains module-level warnings, while the model consistency check has 0 errors.
 - Browser rendering and category-select interactions still require manual Studio Pro verification.
+
+## 2026-12-25 T14 host integration cleanup verification
+- Monthly reports now link directly to host `Core.Project_Profile` and `Training.SiteProfile`; the existing `Training.SiteProfile_Project_Profile` association supplies the site-to-project mapping. `ProjectExt` and `ProjectSiteContact` retain reporting-specific data in Statistics.
+- Removed the duplicate Statistics project/site entities, the obsolete `_toswap` placeholders, `SiteDetails`, and their superseded associations.
+- The changed MDL checks passed; `mxcli docker check` passed with 0 model errors. The HSQLDB suite passed 15/15 tests with `Statistics.EnableDemoData=true`.
+- Lint reported 0 errors and 278 warnings; the project quality score remains 10/100, largely due to existing project-wide findings. The local test build required selecting the installed JDK 21 and disabling HotSpot C2 after a compiler-daemon JVM crash.

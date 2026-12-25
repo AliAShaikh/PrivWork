@@ -15,13 +15,13 @@ create or modify non-persistent entity Statistics."DashboardSelection" (
   "SelectedSiteCount": Integer
 );
 
-create or modify association Statistics."DashboardSelection_Project"
-  from Statistics."DashboardSelection" to Statistics."Project_toswap"
+create or modify association Statistics."DashboardSelection_CoreProject"
+  from Statistics."DashboardSelection" to Core."Project_Profile"
   type Reference;
 
 /** Multi-site selection: one, several or all sites of the project. All dashboard queries filter on this set. */
-create or modify association Statistics."DashboardSelection_Sites"
-  from Statistics."DashboardSelection" to Statistics."Site_toswap"
+create or modify association Statistics."DashboardSelection_SiteProfiles"
+  from Statistics."DashboardSelection" to Training."SiteProfile"
   type ReferenceSet;
 
 /** Form shell context for a single report. Month and year are empty by default. */
@@ -30,12 +30,12 @@ create or modify non-persistent entity Statistics."ReportSelection" (
   "ReportYear": Integer
 );
 
-create or modify association Statistics."ReportSelection_Project"
-  from Statistics."ReportSelection" to Statistics."Project_toswap"
+create or modify association Statistics."ReportSelection_CoreProject"
+  from Statistics."ReportSelection" to Core."Project_Profile"
   type Reference;
 
-create or modify association Statistics."ReportSelection_Site"
-  from Statistics."ReportSelection" to Statistics."Site_toswap"
+create or modify association Statistics."ReportSelection_SiteProfile"
+  from Statistics."ReportSelection" to Training."SiteProfile"
   type Reference;
 
 /** Context for the Lagging/Leading form, with the live rate rows. */

@@ -11,11 +11,11 @@
  * @expect $ReselectedLagging = true
  * @expect $ReselectedLeading = true
  */
-retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
-retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
-$Selection = create Statistics.ReportSelection (ReportMonth = 2, ReportYear = 2032, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 2, ReportYear = 2032, ReportSelection_CoreProject = $Project, ReportSelection_SiteProfile = $Site);
 call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
-retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2032][ReportMonth = 2] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2032][ReportMonth = 2] first;
 $Contractor = create Statistics.Contractor (Name = 'Workforce sync test contractor', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
 commit $Contractor;
 $Civil = create list of Statistics.Contractor;
@@ -55,11 +55,11 @@ declare $ReselectedLeading Boolean = $ReselectedCategory/ShowInLeading;
  * @expect $Result = false
  * @expect $EntryCount = 0
  */
-retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
-retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
-$Selection = create Statistics.ReportSelection (ReportMonth = 4, ReportYear = 2032, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 4, ReportYear = 2032, ReportSelection_CoreProject = $Project, ReportSelection_SiteProfile = $Site);
 call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
-retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2032][ReportMonth = 4] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2032][ReportMonth = 4] first;
 $Contractor = create Statistics.Contractor (Name = 'Submitted sync test contractor', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
 commit $Contractor;
 $Civil = create list of Statistics.Contractor;
@@ -75,11 +75,11 @@ $EntryCount = count $Entries;
  * @expect $Result = false
  * @expect $WorkforceStatus = Statistics.ENUM_FormStatus.NotStarted
  */
-retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
-retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
-$Selection = create Statistics.ReportSelection (ReportMonth = 5, ReportYear = 2032, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 5, ReportYear = 2032, ReportSelection_CoreProject = $Project, ReportSelection_SiteProfile = $Site);
 call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
-retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2032][ReportMonth = 5] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2032][ReportMonth = 5] first;
 change $Report (Status = Statistics.ENUM_ReportStatus.Submitted);
 $Result = call microflow Statistics.ACT_Workforce_Save(Report = $Report);
 declare $WorkforceStatus Enumeration(Statistics.ENUM_FormStatus) = $Report/WorkforceStatus;
@@ -92,11 +92,11 @@ declare $WorkforceStatus Enumeration(Statistics.ENUM_FormStatus) = $Report/Workf
  * @expect $SavedHours = 35.5
  * @expect $Visibility = false
  */
-retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
-retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
-$Selection = create Statistics.ReportSelection (ReportMonth = 1, ReportYear = 2035, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 1, ReportYear = 2035, ReportSelection_CoreProject = $Project, ReportSelection_SiteProfile = $Site);
 call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
-retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2035][ReportMonth = 1] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2035][ReportMonth = 1] first;
 $Contractor = create Statistics.Contractor (Name = 'Workforce row test contractor', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
 commit $Contractor;
 retrieve $Category from Statistics.ReportCategory where [Statistics.ReportCategory_MonthlyReport = $Report][Category = Statistics.ENUM_ReportingGroup.Civil] first;
@@ -118,11 +118,11 @@ declare $Visibility Boolean = $CurrentCategory/ShowInLagging;
  * @test Contractor row does not create an entry for a submitted report
  * @expect $EntryCount = 0
  */
-retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
-retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
-$Selection = create Statistics.ReportSelection (ReportMonth = 2, ReportYear = 2035, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 2, ReportYear = 2035, ReportSelection_CoreProject = $Project, ReportSelection_SiteProfile = $Site);
 call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
-retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2035][ReportMonth = 2] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2035][ReportMonth = 2] first;
 $Contractor = create Statistics.Contractor (Name = 'Submitted workforce row test', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
 commit $Contractor;
 change $Report (Status = Statistics.ENUM_ReportStatus.Submitted);
@@ -138,11 +138,11 @@ $EntryCount = count $Entries;
  * @expect $SavedHours = 46.5
  * @expect $WorkforceStatus = Statistics.ENUM_FormStatus.Draft
  */
-retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
-retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
-$Selection = create Statistics.ReportSelection (ReportMonth = 1, ReportYear = 2034, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 1, ReportYear = 2034, ReportSelection_CoreProject = $Project, ReportSelection_SiteProfile = $Site);
 call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
-retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2034][ReportMonth = 1] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2034][ReportMonth = 1] first;
 retrieve $Entry from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][ReportGroup = Statistics.ENUM_ReportingGroup.SE] first;
 change $Entry (Headcount = 0, ManHours = 46.5);
 $Entries = create list of Statistics.WorkforceEntry;
@@ -159,11 +159,11 @@ declare $WorkforceStatus Enumeration(Statistics.ENUM_FormStatus) = $Report/Workf
  * @expect $NegativeHours = false
  * @expect $WorkforceStatus = Statistics.ENUM_FormStatus.NotStarted
  */
-retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
-retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
-$Selection = create Statistics.ReportSelection (ReportMonth = 2, ReportYear = 2034, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 2, ReportYear = 2034, ReportSelection_CoreProject = $Project, ReportSelection_SiteProfile = $Site);
 call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
-retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2034][ReportMonth = 2] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2034][ReportMonth = 2] first;
 retrieve $Entry from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][ReportGroup = Statistics.ENUM_ReportingGroup.SE] first;
 $Entries = create list of Statistics.WorkforceEntry;
 add $Entry to $Entries;
@@ -179,11 +179,11 @@ declare $WorkforceStatus Enumeration(Statistics.ENUM_FormStatus) = $Report/Workf
  * @expect $Result = false
  * @expect $WorkforceStatus = Statistics.ENUM_FormStatus.NotStarted
  */
-retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
-retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
-$Selection = create Statistics.ReportSelection (ReportMonth = 3, ReportYear = 2034, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 3, ReportYear = 2034, ReportSelection_CoreProject = $Project, ReportSelection_SiteProfile = $Site);
 call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
-retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2034][ReportMonth = 3] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2034][ReportMonth = 3] first;
 $OtherReport = create Statistics.MonthlyReport;
 $OtherEntry = create Statistics.WorkforceEntry (WorkforceEntry_MonthlyReport = $OtherReport);
 $Entries = create list of Statistics.WorkforceEntry;
@@ -197,11 +197,11 @@ declare $WorkforceStatus Enumeration(Statistics.ENUM_FormStatus) = $Report/Workf
  * @expect $Result = false
  * @expect $WorkforceStatus = Statistics.ENUM_FormStatus.NotStarted
  */
-retrieve $Project from Statistics.Project_toswap where ProjectCode = '67OP-0043' first;
-retrieve $Site from Statistics.Site_toswap where SiteCode = 'ISB01' first;
-$Selection = create Statistics.ReportSelection (ReportMonth = 4, ReportYear = 2034, ReportSelection_Project = $Project, ReportSelection_Site = $Site);
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Selection = create Statistics.ReportSelection (ReportMonth = 4, ReportYear = 2034, ReportSelection_CoreProject = $Project, ReportSelection_SiteProfile = $Site);
 call microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $Selection);
-retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_Site = $Site][ReportYear = 2034][ReportMonth = 4] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2034][ReportMonth = 4] first;
 change $Report (Status = Statistics.ENUM_ReportStatus.Submitted);
 $Entries = create list of Statistics.WorkforceEntry;
 $Result = call microflow Statistics.SUB_Workforce_SaveEntries(Report = $Report, Entries = $Entries);

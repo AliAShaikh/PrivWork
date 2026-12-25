@@ -21,3 +21,4 @@
 -  T11 Admin pages
 -  T12 Export PDF (cards + Detail Report for the selected sites + Highlights for 1 site + single month)
 -  T13 Charts — PHASE 2, BLOCKED until approved (see 07 OPEN)
+-  T14 Host integration: replace project/site placeholders with host entities; retain Statistics reporting extensions and contacts — [done 2026-12-25]

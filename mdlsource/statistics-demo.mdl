@@ -35,20 +35,20 @@ begin
   return Statistics.ENUM_ReportingGroup.Security;
 end;
 
-/** DEV ONLY. Returns the Person_toswap with this name and type, creating it when missing. */
+/** DEV ONLY. Returns a Statistics-owned PM/EHSMIP contact with this name and type. */
 create or modify microflow Statistics."SUB_DEV_Person" (
   $FullName: String,
   $PersonType: enum Statistics."ENUM_PersonType"
 )
-returns Statistics."Person_toswap" as $Person
+returns Statistics."ProjectSiteContact" as $Person
 folder 'Demo'
 begin
-  retrieve $Existing from Statistics."Person_toswap"
+  retrieve $Existing from Statistics."ProjectSiteContact"
     where [FullName = $FullName] [PersonType = $PersonType]
     first;
   @caption 'Missing?'
   if $Existing = empty then
-    $New = create Statistics."Person_toswap" (
+    $New = create Statistics."ProjectSiteContact" (
       FullName = $FullName,
       PersonType = $PersonType
     ) commit;
@@ -57,64 +57,89 @@ begin
   return $Existing;
 end;
 
-/** DEV ONLY. Returns the Project_toswap with this ProjectCode, creating it (with its PM) when missing. */
+/** DEV ONLY. Creates or finds a host project and its Statistics extension/contact. */
+create or modify microflow Statistics."SUB_DEV_ProjectData" (
+  $Project: Core."Project_Profile",
+  $Status: enum Statistics."ENUM_ProjectStatus",
+  $StartDate: DateTime,
+  $PMName: String
+)
+folder 'Demo'
+begin
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where [Statistics.ProjectExt_CoreProject = $Project]
+    first;
+  if $ProjectExt = empty then
+    create Statistics.ProjectExt (
+      StartDate = $StartDate,
+      Status = $Status,
+      Statistics.ProjectExt_CoreProject = $Project
+    ) commit;
+  end if;
+  $PM = call microflow Statistics.SUB_DEV_Person(FullName = $PMName, PersonType = Statistics.ENUM_PersonType.ProjectManager);
+  change $PM (Statistics.ProjectSiteContact_Project = $Project) commit;
+end;
+
 create or modify microflow Statistics."SUB_DEV_Project" (
+  $ProjectId: Long,
   $ProjectCode: String,
   $Name: String,
   $Status: enum Statistics."ENUM_ProjectStatus",
   $StartDate: DateTime,
-  $EndDate: DateTime,
   $PMName: String
 )
-returns Statistics."Project_toswap" as $Project
+returns Core."Project_Profile" as $Project
 folder 'Demo'
 begin
-  retrieve $Existing from Statistics."Project_toswap"
-    where [ProjectCode = $ProjectCode]
+  retrieve $Existing from Core."Project_Profile"
+    where [Project_Order_No = $ProjectCode]
     first;
   @caption 'Missing?'
   if $Existing = empty then
-    $PM = call microflow Statistics.SUB_DEV_Person(FullName = $PMName, PersonType = Statistics.ENUM_PersonType.ProjectManager);
-    $New = create Statistics."Project_toswap" (
-      ProjectCode = $ProjectCode,
-      Name = $Name,
-      Status = $Status,
-      StartDate = $StartDate,
-      EndDate = $EndDate,
-      Statistics.Project_ProjectManager = $PM
+    $New = create Core."Project_Profile" (
+      Project_ID = $ProjectId,
+      Project_Order_No = $ProjectCode,
+      Project_Description = $Name
     ) commit;
+    call microflow Statistics.SUB_DEV_ProjectData(Project = $New, Status = $Status, StartDate = $StartDate, PMName = $PMName);
     return $New;
   end if;
+  call microflow Statistics.SUB_DEV_ProjectData(Project = $Existing, Status = $Status, StartDate = $StartDate, PMName = $PMName);
   return $Existing;
 end;
 
-/** DEV ONLY. Returns the Site_toswap with this SiteCode in the project, creating it (with its EHSMIP) when missing. */
-create or modify microflow Statistics."SUB_DEV_Site" (
-  $Project: Statistics."Project_toswap",
-  $SiteCode: String,
-  $Name: String,
-  $Location: String,
+/** DEV ONLY. Creates or finds a host site and attaches its local EHSMIP contact. */
+create or modify microflow Statistics."SUB_DEV_SiteData" (
+  $Site: Training."SiteProfile",
   $EHSMIPName: String
 )
-returns Statistics."Site_toswap" as $Site
 folder 'Demo'
 begin
-  retrieve $Existing from Statistics."Site_toswap"
-    where [Statistics.Site_Project = $Project] [SiteCode = $SiteCode]
+  $EHSMIP = call microflow Statistics.SUB_DEV_Person(FullName = $EHSMIPName, PersonType = Statistics.ENUM_PersonType.EHSMIP);
+  change $EHSMIP (Statistics.ProjectSiteContact_Site = $Site) commit;
+end;
+
+create or modify microflow Statistics."SUB_DEV_Site" (
+  $Project: Core."Project_Profile",
+  $Name: String,
+  $EHSMIPName: String
+)
+returns Training."SiteProfile" as $Site
+folder 'Demo'
+begin
+  retrieve $Existing from Training."SiteProfile"
+    where [Training.SiteProfile_Project_Profile = $Project] [SiteName = $Name]
     first;
   @caption 'Missing?'
   if $Existing = empty then
-    $EHSMIP = call microflow Statistics.SUB_DEV_Person(FullName = $EHSMIPName, PersonType = Statistics.ENUM_PersonType.EHSMIP);
-    $New = create Statistics."Site_toswap" (
-      SiteCode = $SiteCode,
-      Name = $Name,
-      Location = $Location,
-      IsActive = true,
-      Statistics.Site_Project = $Project,
-      Statistics.Site_EHSMIP = $EHSMIP
+    $New = create Training."SiteProfile" (
+      SiteName = $Name,
+      Training.SiteProfile_Project_Profile = $Project
     ) commit;
+    call microflow Statistics.SUB_DEV_SiteData(Site = $New, EHSMIPName = $EHSMIPName);
     return $New;
   end if;
+  call microflow Statistics.SUB_DEV_SiteData(Site = $Existing, EHSMIPName = $EHSMIPName);
   return $Existing;
 end;
 
@@ -274,7 +299,7 @@ end;
  * @param $Submit True for a Submitted report, false for a Draft
  */
 create or modify microflow Statistics."SUB_DEV_Report" (
-  $Site: Statistics."Site_toswap",
+  $Site: Training."SiteProfile",
   $Year: Integer,
   $Month: Integer,
   $SiteIdx: Integer,
@@ -284,13 +309,19 @@ create or modify microflow Statistics."SUB_DEV_Report" (
 folder 'Demo'
 begin
   retrieve $Existing from Statistics."MonthlyReport"
-    where [Statistics.MonthlyReport_Site = $Site] [ReportYear = $Year] [ReportMonth = $Month]
+    where [Statistics.MonthlyReport_SiteProfile = $Site] [ReportYear = $Year] [ReportMonth = $Month]
     first;
   @caption 'Missing?'
   if $Existing = empty then
-    retrieve $Project from $Site/Statistics."Site_Project";
-    retrieve $PM from $Project/Statistics."Project_ProjectManager";
-    retrieve $EHSMIP from $Site/Statistics."Site_EHSMIP";
+    retrieve $Project from $Site/Training."SiteProfile_Project_Profile";
+    retrieve $PM from Statistics."ProjectSiteContact"
+      where [Statistics.ProjectSiteContact_Project = $Project]
+      [PersonType = Statistics.ENUM_PersonType.ProjectManager]
+      first;
+    retrieve $EHSMIP from Statistics."ProjectSiteContact"
+      where [Statistics.ProjectSiteContact_Site = $Site]
+      [PersonType = Statistics.ENUM_PersonType.EHSMIP]
+      first;
 
     retrieve $CivilList from Statistics."Contractor" where [Category = 'Civil'] [IsActive] sort by Name limit 2;
     retrieve $ETCList from Statistics."Contractor" where [Category = 'ETC'] [IsActive] sort by Name limit 2;
@@ -308,8 +339,8 @@ begin
       HighlightsStatus = Statistics.ENUM_FormStatus.Draft,
       PMNameSnapshot = $PM/FullName,
       EHSMIPNameSnapshot = $EHSMIP/FullName,
-      Statistics.MonthlyReport_Project = $Project,
-      Statistics.MonthlyReport_Site = $Site,
+      Statistics.MonthlyReport_CoreProject = $Project,
+      Statistics.MonthlyReport_SiteProfile = $Site,
       Statistics.MonthlyReport_Civil = $CivilList,
       Statistics.MonthlyReport_ETC = $ETCList,
       Statistics.MonthlyReport_MEP = $MEPList,
@@ -334,19 +365,19 @@ end;
 
 /** DEV ONLY. Creates the demo projects, sites, people and contractors; returns the main project (67OP-0043). */
 create or modify microflow Statistics."SUB_DEV_MasterData" ()
-returns Statistics."Project_toswap" as $Main
+returns Core."Project_Profile" as $Main
 folder 'Demo'
 begin
-  $Main = call microflow Statistics.SUB_DEV_Project(ProjectCode = '67OP-0043', Name = 'Demo Substation Project', Status = Statistics.ENUM_ProjectStatus.Active, StartDate = parseDateTimeUTC('2025-01-01', 'yyyy-MM-dd'), EndDate = empty, PMName = 'Ayesha Khan');
-  $Other = call microflow Statistics.SUB_DEV_Project(ProjectCode = '67OP-0051', Name = 'Demo Wind Farm Project', Status = Statistics.ENUM_ProjectStatus.Active, StartDate = parseDateTimeUTC('2025-03-01', 'yyyy-MM-dd'), EndDate = empty, PMName = 'Bilal Ahmed');
-  $Inactive = call microflow Statistics.SUB_DEV_Project(ProjectCode = '67OP-0012', Name = 'Demo Completed Project', Status = Statistics.ENUM_ProjectStatus.Inactive, StartDate = parseDateTimeUTC('2024-01-01', 'yyyy-MM-dd'), EndDate = parseDateTimeUTC('2024-12-31', 'yyyy-MM-dd'), PMName = 'Sara Malik');
+  $Main = call microflow Statistics.SUB_DEV_Project(ProjectId = 940043, ProjectCode = '67OP-0043', Name = 'Demo Substation Project', Status = Statistics.ENUM_ProjectStatus.Active, StartDate = parseDateTimeUTC('2025-01-01', 'yyyy-MM-dd'), PMName = 'Ayesha Khan');
+  $Other = call microflow Statistics.SUB_DEV_Project(ProjectId = 940051, ProjectCode = '67OP-0051', Name = 'Demo Wind Farm Project', Status = Statistics.ENUM_ProjectStatus.Active, StartDate = parseDateTimeUTC('2025-03-01', 'yyyy-MM-dd'), PMName = 'Bilal Ahmed');
+  $Inactive = call microflow Statistics.SUB_DEV_Project(ProjectId = 940012, ProjectCode = '67OP-0012', Name = 'Demo Completed Project', Status = Statistics.ENUM_ProjectStatus.Inactive, StartDate = parseDateTimeUTC('2024-01-01', 'yyyy-MM-dd'), PMName = 'Sara Malik');
 
-  $SiteKhi = call microflow Statistics.SUB_DEV_Site(Project = $Main, SiteCode = 'KHI01', Name = 'Karachi Site', Location = 'Karachi', EHSMIPName = 'Omar Farooq');
-  $SiteLhr = call microflow Statistics.SUB_DEV_Site(Project = $Main, SiteCode = 'LHR01', Name = 'Lahore Site', Location = 'Lahore', EHSMIPName = 'Hina Raza');
-  $SiteIsb = call microflow Statistics.SUB_DEV_Site(Project = $Main, SiteCode = 'ISB01', Name = 'Islamabad Site', Location = 'Islamabad', EHSMIPName = 'Usman Tariq');
-  $SiteSkr = call microflow Statistics.SUB_DEV_Site(Project = $Other, SiteCode = 'SKR01', Name = 'Sukkur Site', Location = 'Sukkur', EHSMIPName = 'Zain Ali');
-  $SiteHyd = call microflow Statistics.SUB_DEV_Site(Project = $Other, SiteCode = 'HYD01', Name = 'Hyderabad Site', Location = 'Hyderabad', EHSMIPName = 'Nadia Aslam');
-  $SiteOld = call microflow Statistics.SUB_DEV_Site(Project = $Inactive, SiteCode = 'OLD01', Name = 'Old Site', Location = 'Multan', EHSMIPName = 'Faisal Mehmood');
+  $SiteKhi = call microflow Statistics.SUB_DEV_Site(Project = $Main, Name = 'Karachi Site', EHSMIPName = 'Omar Farooq');
+  $SiteLhr = call microflow Statistics.SUB_DEV_Site(Project = $Main, Name = 'Lahore Site', EHSMIPName = 'Hina Raza');
+  $SiteIsb = call microflow Statistics.SUB_DEV_Site(Project = $Main, Name = 'Islamabad Site', EHSMIPName = 'Usman Tariq');
+  $SiteSkr = call microflow Statistics.SUB_DEV_Site(Project = $Other, Name = 'Sukkur Site', EHSMIPName = 'Zain Ali');
+  $SiteHyd = call microflow Statistics.SUB_DEV_Site(Project = $Other, Name = 'Hyderabad Site', EHSMIPName = 'Nadia Aslam');
+  $SiteOld = call microflow Statistics.SUB_DEV_Site(Project = $Inactive, Name = 'Old Site', EHSMIPName = 'Faisal Mehmood');
 
   call microflow Statistics.SUB_DEV_Contractor(Name = 'Alpha Civil Works', Category = Statistics.ENUM_ContractorCategory.Civil);
   call microflow Statistics.SUB_DEV_Contractor(Name = 'Bravo Construction', Category = Statistics.ENUM_ContractorCategory.Civil);
@@ -365,7 +396,7 @@ end;
 
 /** DEV ONLY. Creates the report of one demo month for every main-project site; site 3 has no Aug report. */
 create or modify microflow Statistics."SUB_DEV_ReportMonth" (
-  $MainSites: list of Statistics."Site_toswap",
+  $MainSites: list of Training."SiteProfile",
   $MonthIdx: Integer
 )
 folder 'Demo'
@@ -400,7 +431,7 @@ begin
   log warning node 'Statistics' 'EnableDemoData is true: creating DEV demo data.';
   $Main = call microflow Statistics.SUB_DEV_MasterData();
 
-  retrieve $MainSites from Statistics."Site_toswap" where [Statistics.Site_Project = $Main] sort by SiteCode;
+  retrieve $MainSites from Training."SiteProfile" where [Training.SiteProfile_Project_Profile = $Main] sort by SiteName;
   declare $MonthIdx Integer = 1;
   while $MonthIdx <= 6 begin
     call microflow Statistics.SUB_DEV_ReportMonth(MainSites = $MainSites, MonthIdx = $MonthIdx);

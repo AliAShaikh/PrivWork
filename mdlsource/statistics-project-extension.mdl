@@ -1,0 +1,15 @@
+mdl 1;
+
+/** Statistics reporting settings for a host project. */
+create or modify persistent entity Statistics."ProjectExt" (
+  "StartDate": DateTime not localized not null error message 'Start date is required.',
+  "Status": Enumeration(Statistics."ENUM_ProjectStatus") default Statistics."ENUM_ProjectStatus"."Active"
+);
+
+create or modify association Statistics."ProjectExt_CoreProject"
+  from Statistics."ProjectExt" to Core."Project_Profile"
+  type Reference
+  on delete restrict error message 'This project has Statistics project details and cannot be deleted.';
+
+grant create, delete, read *, write * on entity Statistics."ProjectExt" to Statistics."Admin_toswap";
+grant read * on entity Statistics."ProjectExt" to Statistics."EHSOfficer_toswap";
