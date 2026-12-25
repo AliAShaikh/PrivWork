@@ -1,5 +1,11 @@
 # Findings
 
+## 2026-12-25 T6 recovery and HSQLDB verification
+- The previous T6 cleanup mistakenly deleted nine untracked model-unit files, leaving the committed model unbuildable. With user approval, reconstructed T6 from the parent model and committed script; T6 documents have new internal IDs.
+- Compared all 1,343 existing model units with the reconstruction: none changed. The restored model has 1,352 matching units, no missing units and no hash mismatches; `mxcli docker check` reports 0 errors.
+- The reconstructed model passed the existing HSQLDB suite in an isolated copy: 15 tests, 57 assertions. Host startup was skipped and each copied test used Statistics-only demo seeding. These tests do not cover T6 rates or the Form2 UI.
+- T6 is not complete: missing inputs currently become zero, rate updates are not live, and category visibility controls are absent. The earlier T6 completion and live-rate claims below are incorrect.
+
 ## 2026-12-25 T6 lagging form and rates
 - Added the lagging-value data source, live TRIR/LTIFR recalculation for SE, contractor total and visible categories, lagging save validation, custom-indicator creation and the Form2/Add Indicator pages in `Statistics`.
 - Corrected the initial implementation by attaching `RateRow` objects through the owner side of `IndicatorForm_RateRow`; the prior form-side association use caused CE0854 consistency errors.
