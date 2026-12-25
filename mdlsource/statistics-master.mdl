@@ -54,7 +54,7 @@ create or modify association Statistics."OfficerProjectAccess_Account"
   type Reference
   on delete cascade;
 
-create or modify association Statistics."OfficerProjectAccess_Project"
-  from Statistics."OfficerProjectAccess" to Statistics."Project_toswap"
+create or modify association Statistics."OfficerProjectAccess_CoreProject"
+  from Statistics."OfficerProjectAccess" to Core."Project_Profile"
   type Reference
   on delete cascade;

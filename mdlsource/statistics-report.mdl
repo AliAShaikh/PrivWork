@@ -4,7 +4,7 @@ mdl 1;
 -- Uniqueness, AutoID and PeriodStart are set by BCo_MonthlyReport (see statistics-report-events.mdl).
 
 create or modify persistent entity Statistics."MonthlyReport" (
-  "AutoID": String(60) unique error message 'A report with this ID already exists.',
+  "AutoID": String(500) unique error message 'A report with this ID already exists.',
   "ReportMonth": Integer default 0,
   "ReportYear": Integer default 0,
   "PeriodStart": DateTime not localized,
@@ -16,6 +16,7 @@ create or modify persistent entity Statistics."MonthlyReport" (
   "HighlightsStatus": Enumeration(Statistics."ENUM_FormStatus") default Statistics."ENUM_FormStatus"."NotStarted",
   "PMNameSnapshot": String(200),
   "EHSMIPNameSnapshot": String(200),
+  "CanEdit": Boolean calculated by Statistics."SUB_Report_CanEdit",
   "Owner": AutoOwner,
   "ChangedBy": AutoChangedBy,
   "CreatedDate": AutoCreatedDate,
@@ -23,13 +24,13 @@ create or modify persistent entity Statistics."MonthlyReport" (
 )
 index ("ReportYear", "ReportMonth");
 
-create or modify association Statistics."MonthlyReport_Project"
-  from Statistics."MonthlyReport" to Statistics."Project_toswap"
+create or modify association Statistics."MonthlyReport_CoreProject"
+  from Statistics."MonthlyReport" to Core."Project_Profile"
   type Reference
   on delete restrict error message 'This project has monthly reports and cannot be deleted.';
 
-create or modify association Statistics."MonthlyReport_Site"
-  from Statistics."MonthlyReport" to Statistics."Site_toswap"
+create or modify association Statistics."MonthlyReport_SiteProfile"
+  from Statistics."MonthlyReport" to Training."SiteProfile"
   type Reference
   storage table
   on delete restrict error message 'This site has monthly reports and cannot be deleted.';

@@ -1,0 +1,23 @@
+mdl 1;
+
+drop association if exists Statistics."DashboardSelection_Project";
+drop association if exists Statistics."DashboardSelection_Sites";
+drop association if exists Statistics."MonthlyReport_Project";
+drop association if exists Statistics."MonthlyReport_Site";
+drop association if exists Statistics."OfficerProjectAccess_Project";
+drop association if exists Statistics."ReportSelection_Project";
+drop association if exists Statistics."ReportSelection_Site";
+drop association if exists Statistics."Project_ProjectManager";
+drop association if exists Statistics."Site_EHSMIP";
+drop association if exists Statistics."Site_Project";
+drop association if exists Statistics."Site_Project_Profile";
+drop association if exists Statistics."PM_of";
+drop association if exists Statistics."Project_Profile_PM";
+drop association if exists Statistics."Site_CoreProject";
+drop association if exists Statistics."SiteDetails_SiteProfile";
+drop entity if exists Statistics."Project_toswap";
+drop entity if exists Statistics."Site_toswap";
+drop entity if exists Statistics."Person_toswap";
+drop entity if exists Statistics."SiteDetails";
+drop entity if exists Statistics."Project_Profile";
+drop entity if exists Statistics."Site";

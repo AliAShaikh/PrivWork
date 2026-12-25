@@ -12,11 +12,9 @@ create or modify microflow Statistics.ACT_Workforce_SyncContractors (
 returns boolean
 folder 'Report/Workforce'
 begin
-  retrieve $Project from $Report/Statistics.MonthlyReport_Project;
-  retrieve $Site from $Report/Statistics.MonthlyReport_Site;
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
   @caption 'Report is view-only?'
-  if $Report/Status != Statistics.ENUM_ReportStatus.Draft or $Project = empty or $Site = empty
-    or $Project/Status != Statistics.ENUM_ProjectStatus.Active or not($Site/IsActive) then
+  if not($CanEdit) then
     show message 'This report is view-only.' type Warning;
     return false;
   end if;
@@ -100,11 +98,9 @@ create or modify microflow Statistics.ACT_Contractor_SaveNew (
 returns boolean
 folder 'Report/Workforce'
 begin
-  retrieve $Project from $Report/Statistics.MonthlyReport_Project;
-  retrieve $Site from $Report/Statistics.MonthlyReport_Site;
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
   @caption 'Report is view-only?'
-  if $Report/Status != Statistics.ENUM_ReportStatus.Draft or $Project = empty or $Site = empty
-    or $Project/Status != Statistics.ENUM_ProjectStatus.Active or not($Site/IsActive) then
+  if not($CanEdit) then
     show message 'This report is view-only.' type Warning;
     return false;
   end if;
@@ -347,7 +343,7 @@ folder 'Report/Workforce'
             dynamictext txtAutoID (Content: 'Report ID: {1}', ContentParams: ({1} = AutoID))
           }
           column (DesktopWidth: 6) {
-            dynamictext txtProjectID (Content: 'Project ID: {1}', ContentParams: ({1} = MonthlyReport_Project/ProjectCode))
+            dynamictext txtProjectID (Content: 'Project ID: {1}', ContentParams: ({1} = MonthlyReport_CoreProject/Project_Order_No))
           }
         }
         row {
@@ -360,10 +356,10 @@ folder 'Report/Workforce'
         }
         row {
           column (DesktopWidth: 6) {
-            dynamictext txtProject (Content: 'Project: {1}', ContentParams: ({1} = MonthlyReport_Project/Name))
+            dynamictext txtProject (Content: 'Project: {1}', ContentParams: ({1} = MonthlyReport_CoreProject/Project_Description))
           }
           column (DesktopWidth: 6) {
-            dynamictext txtSite (Content: 'Site: {1}', ContentParams: ({1} = MonthlyReport_Site/Name))
+            dynamictext txtSite (Content: 'Site: {1}', ContentParams: ({1} = MonthlyReport_SiteProfile/SiteName))
           }
         }
         row {

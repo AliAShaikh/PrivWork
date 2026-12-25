@@ -1,19 +1,7 @@
 mdl 1;
 
--- Host placeholders (swap for the host entities later). Every reference to them ends in _toswap
--- or is named after them, so they stay easy to find.
-
-/** Placeholder for the host Project. Country will sit above Project later. */
-create or modify persistent entity Statistics."Project_toswap" (
-  "ProjectCode": String(50) not null error message 'Project code is required.' unique error message 'Project code must be unique.',
-  "Name": String(200),
-  "Status": Enumeration(Statistics."ENUM_ProjectStatus") default Statistics."ENUM_ProjectStatus"."Active",
-  "StartDate": DateTime not localized not null error message 'Start date is required.',
-  "EndDate": DateTime not localized
-);
-
-/** Placeholder for the host Person. Names only; never app users. */
-create or modify persistent entity Statistics."Person_toswap" (
+/** Statistics-owned names for project managers and site EHSMIPs. */
+create or modify persistent entity Statistics."ProjectSiteContact" (
   "FullName": String(200),
   "Email": String(200),
   "PersonType": Enumeration(Statistics."ENUM_PersonType"),
@@ -21,23 +9,10 @@ create or modify persistent entity Statistics."Person_toswap" (
   "LastName": String(200)
 );
 
-/** Placeholder for the host Site. SiteCode is unique within its project. */
-create or modify persistent entity Statistics."Site_toswap" (
-  "SiteCode": String(30) not null error message 'Site code is required.',
-  "Name": String(200),
-  "Location": String(200),
-  "IsActive": Boolean default true
-);
-
-create or modify association Statistics."Project_ProjectManager"
-  from Statistics."Project_toswap" to Statistics."Person_toswap"
+create or modify association Statistics."ProjectSiteContact_Project"
+  from Statistics."ProjectSiteContact" to Core."Project_Profile"
   type Reference;
 
-create or modify association Statistics."Site_Project"
-  from Statistics."Site_toswap" to Statistics."Project_toswap"
-  type Reference
-  on delete restrict error message 'This project still has sites.';
-
-create or modify association Statistics."Site_EHSMIP"
-  from Statistics."Site_toswap" to Statistics."Person_toswap"
+create or modify association Statistics."ProjectSiteContact_Site"
+  from Statistics."ProjectSiteContact" to Training."SiteProfile"
   type Reference;

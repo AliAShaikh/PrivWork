@@ -13,13 +13,13 @@ create or modify microflow Statistics.DS_ReportSelection (
 returns Statistics.ReportSelection
 folder 'Report'
 begin
-  retrieve $Project from $DashboardSelection/Statistics.DashboardSelection_Project;
-  $ReportSelection = create Statistics.ReportSelection (ReportSelection_Project = $Project);
+  retrieve $Project from $DashboardSelection/Statistics.DashboardSelection_CoreProject;
+  $ReportSelection = create Statistics.ReportSelection (ReportSelection_CoreProject = $Project);
   @caption 'Exactly one site?'
   if $DashboardSelection/SelectedSiteCount = 1 then
-    retrieve $Sites from $DashboardSelection/Statistics.DashboardSelection_Sites;
+    retrieve $Sites from $DashboardSelection/Statistics.DashboardSelection_SiteProfiles;
     $OnlySite = head $Sites;
-    change $ReportSelection (ReportSelection_Site = $OnlySite);
+    change $ReportSelection (ReportSelection_SiteProfile = $OnlySite);
   end if;
   return $ReportSelection;
 end;
@@ -36,10 +36,10 @@ create or modify microflow Statistics.SUB_MonthlyReport_Initialize (
 )
 folder 'Report'
 begin
-  retrieve $Site from $Report/Statistics.MonthlyReport_Site;
+  retrieve $Site from $Report/Statistics.MonthlyReport_SiteProfile;
   declare $PeriodStart DateTime = parseDateTimeUTC(toString($Report/ReportYear) + '-' + toString($Report/ReportMonth) + '-01', 'yyyy-M-dd');
   retrieve $Previous from Statistics.MonthlyReport
-    where [Statistics.MonthlyReport_Site = $Site]
+    where [Statistics.MonthlyReport_SiteProfile = $Site]
     [PeriodStart < $PeriodStart]
     [id != $Report]
     sort by PeriodStart desc
@@ -176,8 +176,8 @@ create or modify microflow Statistics.ACT_MonthlyReport_OpenOrCreate (
 )
 folder 'Report'
 begin
-  retrieve $Project from $ReportSelection/Statistics.ReportSelection_Project;
-  retrieve $Site from $ReportSelection/Statistics.ReportSelection_Site;
+  retrieve $Project from $ReportSelection/Statistics.ReportSelection_CoreProject;
+  retrieve $Site from $ReportSelection/Statistics.ReportSelection_SiteProfile;
   @caption 'Project selected?'
   if $Project = empty then
     show message 'Select a project.' type Error;
@@ -188,7 +188,7 @@ begin
     show message 'Select exactly one site.' type Error;
     return;
   end if;
-  retrieve $SiteProject from $Site/Statistics.Site_Project;
+  retrieve $SiteProject from $Site/Training.SiteProfile_Project_Profile;
   @caption 'Site in project?'
   if $SiteProject != $Project then
     show message 'The selected site does not belong to the selected project.' type Error;
@@ -205,7 +205,7 @@ begin
   if $Config != empty and $Config/RestrictAccessByProject then
     retrieve $Grant from Statistics.OfficerProjectAccess
       where [Statistics.OfficerProjectAccess_Account = '[%CurrentUser%]']
-      [Statistics.OfficerProjectAccess_Project = $Project]
+      [Statistics.OfficerProjectAccess_CoreProject = $Project]
       first;
     @caption 'Has access?'
     if $Grant = empty then
@@ -214,7 +214,7 @@ begin
     end if;
   end if;
   retrieve $Existing from Statistics.MonthlyReport
-    where [Statistics.MonthlyReport_Site = $Site]
+    where [Statistics.MonthlyReport_SiteProfile = $Site]
     [ReportYear = $ReportSelection/ReportYear]
     [ReportMonth = $ReportSelection/ReportMonth]
     first;
@@ -223,21 +223,40 @@ begin
     show page Statistics.Form1_Workforce (MonthlyReport = $Existing);
     return;
   end if;
-  @caption 'Project and site active?'
-  if $Project/Status != Statistics.ENUM_ProjectStatus.Active or not($Site/IsActive) then
-    show message 'The project or site is inactive; no new reports can be created.' type Error;
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where [Statistics.ProjectExt_CoreProject = $Project]
+    first;
+  @caption 'Project details available?'
+  if $ProjectExt = empty then
+    show message 'Project reporting details are missing; contact an administrator.' type Error;
+    return;
+  end if;
+  @caption 'Project active?'
+  if $ProjectExt/Status != Statistics.ENUM_ProjectStatus.Active then
+    show message 'The project is inactive; no new reports can be created.' type Error;
     return;
   end if;
   declare $PeriodStart DateTime = parseDateTimeUTC(toString($ReportSelection/ReportYear) + '-' + toString($ReportSelection/ReportMonth) + '-01', 'yyyy-M-dd');
-  declare $ProjectStartMonth DateTime = parseDateTimeUTC(formatDateTimeUTC($Project/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
+  declare $ProjectStartMonth DateTime = parseDateTimeUTC(formatDateTimeUTC($ProjectExt/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
   @caption 'Before project start?'
   if $PeriodStart < $ProjectStartMonth then
-    show message 'The project started in {1}; earlier months cannot be reported.' type Error with ({1} = formatDateTimeUTC($Project/StartDate, 'MMM yyyy'));
+    show message 'The project started in {1}; earlier months cannot be reported.' type Error with ({1} = formatDateTimeUTC($ProjectExt/StartDate, 'MMM yyyy'));
     return;
   end if;
-  retrieve $PM from $Project/Statistics.Project_ProjectManager;
-  retrieve $EHSMIP from $Site/Statistics.Site_EHSMIP;
-  $Report = create Statistics.MonthlyReport (ReportMonth = $ReportSelection/ReportMonth, ReportYear = $ReportSelection/ReportYear, Status = Statistics.ENUM_ReportStatus.Draft, PMNameSnapshot = $PM/FullName, EHSMIPNameSnapshot = $EHSMIP/FullName, MonthlyReport_Project = $Project, MonthlyReport_Site = $Site) commit;
+  retrieve $PM from Statistics.ProjectSiteContact
+    where [Statistics.ProjectSiteContact_Project = $Project]
+    [PersonType = Statistics.ENUM_PersonType.ProjectManager]
+    first;
+  retrieve $EHSMIP from Statistics.ProjectSiteContact
+    where [Statistics.ProjectSiteContact_Site = $Site]
+    [PersonType = Statistics.ENUM_PersonType.EHSMIP]
+    first;
+  @caption 'Site EHSMIP available?'
+  if $EHSMIP = empty then
+    show message 'This site has no EHSMIP assigned; contact an administrator.' type Error;
+    return;
+  end if;
+  $Report = create Statistics.MonthlyReport (ReportMonth = $ReportSelection/ReportMonth, ReportYear = $ReportSelection/ReportYear, Status = Statistics.ENUM_ReportStatus.Draft, PMNameSnapshot = $PM/FullName, EHSMIPNameSnapshot = $EHSMIP/FullName, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site) commit;
   call microflow Statistics.SUB_MonthlyReport_Initialize(Report = $Report);
   show page Statistics.Form1_Workforce (MonthlyReport = $Report);
 end;

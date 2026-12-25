@@ -9,10 +9,8 @@ create or modify module role Statistics."Admin_toswap" description 'Statistics a
 create or modify module role Statistics."EHSOfficer_toswap" description 'EHS officer: enters and submits monthly reports';
 
 -- Admin: full access to every entity.
-grant create, delete, read *, write * on entity Statistics."Project_Profile" to Statistics."Admin_toswap";
-grant create, delete, read *, write * on entity Statistics."Project_toswap" to Statistics."Admin_toswap";
-grant create, delete, read *, write * on entity Statistics."Site_toswap" to Statistics."Admin_toswap";
-grant create, delete, read *, write * on entity Statistics."Person_toswap" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."ProjectSiteContact" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."ProjectExt" to Statistics."Admin_toswap";
 grant create, delete, read *, write * on entity Statistics."Contractor" to Statistics."Admin_toswap";
 grant create, delete, read *, write * on entity Statistics."IndicatorDefinition" to Statistics."Admin_toswap";
 grant create, delete, read *, write * on entity Statistics."HazardType" to Statistics."Admin_toswap";
@@ -35,9 +33,8 @@ grant create, delete, read *, write * on entity Statistics."DeleteConfirm" to St
 grant create, delete, read *, write * on entity Statistics."SubmitWarning" to Statistics."Admin_toswap";
 
 -- EHS officer: read master data and configuration (never the deletion password).
-grant read * on entity Statistics."Project_toswap" to Statistics."EHSOfficer_toswap";
-grant read * on entity Statistics."Site_toswap" to Statistics."EHSOfficer_toswap";
-grant read * on entity Statistics."Person_toswap" to Statistics."EHSOfficer_toswap";
+grant read * on entity Statistics."ProjectSiteContact" to Statistics."EHSOfficer_toswap";
+grant read * on entity Statistics."ProjectExt" to Statistics."EHSOfficer_toswap";
 grant read * on entity Statistics."KPIThreshold" to Statistics."EHSOfficer_toswap";
 grant read ("GuidanceURL", "RestrictAccessByProject", "MaxImages", "MaxImageSizeMB") on entity Statistics."ModuleConfig" to Statistics."EHSOfficer_toswap";
 grant read * on entity Statistics."OfficerProjectAccess" to Statistics."EHSOfficer_toswap";
@@ -48,7 +45,7 @@ grant create, read *, write * on entity Statistics."IndicatorDefinition" to Stat
 grant create, read *, write * on entity Statistics."HazardType" to Statistics."EHSOfficer_toswap";
 
 -- EHS officer: reports. No delete of MonthlyReport; AutoID, PeriodStart, snapshots and status fields are read-only (microflows set them).
-grant create, read *, write ("ReportMonth", "ReportYear", "MonthlyReport_Project", "MonthlyReport_Site",
+grant create, read *, write ("ReportMonth", "ReportYear", "MonthlyReport_CoreProject", "MonthlyReport_SiteProfile",
   "MonthlyReport_Civil", "MonthlyReport_ETC", "MonthlyReport_MEP", "MonthlyReport_SPL", "MonthlyReport_Security")
   on entity Statistics."MonthlyReport" to Statistics."EHSOfficer_toswap";
 grant create, read *, write * on entity Statistics."ReportCategory" to Statistics."EHSOfficer_toswap";
