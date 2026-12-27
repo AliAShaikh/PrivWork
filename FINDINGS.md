@@ -143,4 +143,13 @@
 - Monthly reports now link directly to host `Core.Project_Profile` and `Training.SiteProfile`; the existing `Training.SiteProfile_Project_Profile` association supplies the site-to-project mapping. `ProjectExt` and `ProjectSiteContact` retain reporting-specific data in Statistics.
 - Removed the duplicate Statistics project/site entities, the obsolete `_toswap` placeholders, `SiteDetails`, and their superseded associations.
 - The changed MDL checks passed; `mxcli docker check` passed with 0 model errors. The HSQLDB suite passed 15/15 tests with `Statistics.EnableDemoData=true`.
+
+## 2026-12-27 T8 Form4 highlights and submit
+- Added Form 4 for project highlights, active hazard counts, highlight-image upload/caption, fixed and added incident narratives, and submit/edit/save actions.
+- Added hazard-type and metric popup actions, a submit-warning page, and pre-submit warnings for blank report fields and hazard Total versus OBS mismatches.
+- The T8 script passed syntax/reference validation, was executed twice, and left 22 documents unchanged on the second run.
+- Lint exited with 0 errors. Quality report builds with 0 Mendix consistency errors and scores 9/100; legacy project findings contribute most of the result.
+- `mxcli docker check` reports 0 model errors. The standalone MDL 1 lagging-rates regression passed 4/4 tests with 36 assertions.
+- The full test suite could not start because existing test files mix MDL 0 and MDL 1. No T8-specific test file exists.
+- The HSQLDB app booted and returned HTTP 200 at `http://127.0.0.1:8085/`, then was stopped. Browser interaction and Studio Pro verification remain required.
 - Lint reported 0 errors and 278 warnings; the project quality score remains 10/100, largely due to existing project-wide findings. The local test build required selecting the installed JDK 21 and disabling HotSpot C2 after a compiler-daemon JVM crash.

@@ -1,0 +1,843 @@
+mdl 1;
+
+/**
+ * Ensures this report has one HazardCount row for every active hazard type.
+ *
+ * @param $Report The monthly report
+ */
+create or modify microflow Statistics.SUB_Highlights_EnsureHazards (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Highlights'
+begin
+  $CreatedHazards = create list of Statistics.HazardCount;
+  retrieve $Hazards from Statistics.HazardType
+    where [IsActive = true]
+      [EffectiveFrom <= $Report/PeriodStart];
+  loop $Hazard in $Hazards
+  begin
+    retrieve $Existing from $Report/Statistics.HazardCount_MonthlyReport;
+    declare $Found Boolean = false;
+    loop $ExistingCount in $Existing
+    begin
+      retrieve $ExistingCountHazard from $ExistingCount/Statistics.HazardCount_HazardType;
+      if $ExistingCountHazard = $Hazard then
+        set $Found = true;
+      end if;
+    end loop;
+    if not($Found) then
+      $HazardCountRow = create Statistics.HazardCount (
+        CaseCount = 0,
+        HazardCount_MonthlyReport = $Report,
+        HazardCount_HazardType = $Hazard
+      );
+      add $HazardCountRow to $CreatedHazards;
+    end if;
+  end loop;
+  commit $CreatedHazards without events;
+  return;
+end;
+
+grant execute on microflow Statistics.SUB_Highlights_EnsureHazards to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Returns hazard-count rows for the highlight form.
+ *
+ * @param $Report The monthly report
+ * @returns HazardCount rows
+ */
+create or modify microflow Statistics.DS_Highlight_Hazards (
+  $Report: Statistics.MonthlyReport
+)
+returns List of Statistics.HazardCount
+folder 'Report/Highlights'
+begin
+  call microflow Statistics.SUB_Highlights_EnsureHazards(Report = $Report);
+  retrieve $Counts from $Report/Statistics.HazardCount_MonthlyReport;
+  return $Counts;
+end;
+
+grant execute on microflow Statistics.DS_Highlight_Hazards to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Returns narrative rows for the highlight form.
+ *
+ * @param $Report The monthly report
+ * @returns IncidentNarrative rows
+ */
+create or modify microflow Statistics.DS_Highlight_Narratives (
+  $Report: Statistics.MonthlyReport
+)
+returns List of Statistics.IncidentNarrative
+folder 'Report/Highlights'
+begin
+  retrieve $Narratives from $Report/Statistics.IncidentNarrative_MonthlyReport;
+  return $Narratives;
+end;
+
+grant execute on microflow Statistics.DS_Highlight_Narratives to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Saves the project highlights form.
+ *
+ * @param $Report The monthly report
+ * @param $Highlights The report highlights object
+ * @param $Hazards Hazard-count rows
+ * @param $Narratives Narrative rows
+ * @param $Images Highlight-image rows
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_Highlights_Save (
+  $Report: Statistics.MonthlyReport,
+  $Highlights: Statistics.ReportHighlights,
+  $Hazards: List of Statistics.HazardCount,
+  $Narratives: List of Statistics.IncidentNarrative,
+  $Images: List of Statistics.HighlightImage
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+
+  declare $InvalidHazardCount Boolean = false;
+  loop $Hazard in $Hazards
+  begin
+    if $Hazard/CaseCount != empty and $Hazard/CaseCount < 0 then
+      set $InvalidHazardCount = true;
+    end if;
+  end loop;
+  @caption 'Hazard count valid?' if $InvalidHazardCount then
+    show message 'Hazard counts cannot be negative.' type Error;
+    return false;
+  end if;
+
+  commit $Highlights without events;
+  commit $Hazards without events;
+  commit $Narratives without events;
+  commit $Images without events;
+  change $Report (HighlightsStatus = Statistics.ENUM_FormStatus.Draft);
+  commit $Report;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Highlights_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Saves highlight changes from the Form 4 client context.
+ *
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify nanoflow Statistics.NAV_Highlights_Save (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Highlights'
+begin
+  retrieve $HighlightsList from $Report/Statistics.ReportHighlights_MonthlyReport;
+  loop $Highlights in $HighlightsList
+  begin
+    retrieve $Hazards from $Report/Statistics.HazardCount_MonthlyReport;
+    retrieve $Narratives from $Report/Statistics.IncidentNarrative_MonthlyReport;
+    retrieve $Images from $Report/Statistics.HighlightImage_MonthlyReport;
+    call microflow Statistics.ACT_Highlights_Save(
+      Report = $Report,
+      Highlights = $Highlights,
+      Hazards = $Hazards,
+      Narratives = $Narratives,
+      Images = $Images
+    );
+  end loop;
+end;
+
+grant execute on nanoflow Statistics.NAV_Highlights_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Opens a popup for a new hazard type and initializes its report count.
+ *
+ * @param $Report The monthly report
+ */
+create or modify microflow Statistics.ACT_HazardType_AddNew (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return;
+  end if;
+  $Hazard = create Statistics.HazardType (
+    IsActive = true,
+    EffectiveFrom = $Report/PeriodStart
+  );
+  show page Statistics.HazardType_NewEdit(HazardType = $Hazard, MonthlyReport = $Report);
+  return;
+end;
+
+grant execute on microflow Statistics.ACT_HazardType_AddNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Saves a new global hazard type and adds a zero count to this report.
+ *
+ * @param $Hazard The hazard type
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_HazardType_SaveNew (
+  $Hazard: Statistics.HazardType,
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  declare $Name String = trim($Hazard/Name);
+  if $Name = '' then
+    show message 'Enter a hazard type name.' type Error;
+    return false;
+  end if;
+  retrieve $Duplicate from Statistics.HazardType
+    where [Name = $Name]
+    [id != $Hazard]
+    first;
+  if $Duplicate != empty then
+    show message 'A hazard type with this name already exists.' type Error;
+    return false;
+  end if;
+  retrieve $All from Statistics.HazardType;
+  $Count = count $All;
+  change $Hazard (Name = $Name, SortOrder = $Count + 1);
+  commit $Hazard;
+  $HazardCount = create Statistics.HazardCount (
+    CaseCount = 0,
+    HazardCount_MonthlyReport = $Report,
+    HazardCount_HazardType = $Hazard
+  );
+  commit $HazardCount;
+  close page;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_HazardType_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Returns active indicators that are not already used by this report's narratives.
+ *
+ * @param $Report The monthly report
+ * @returns Candidate indicator definitions
+ */
+create or modify microflow Statistics.DS_Narrative_MetricChoices (
+  $Report: Statistics.MonthlyReport
+)
+returns List of Statistics.IndicatorDefinition
+folder 'Report/Highlights'
+begin
+  retrieve $Narratives from $Report/Statistics.IncidentNarrative_MonthlyReport;
+  retrieve $Indicators from Statistics.IndicatorDefinition
+    where [IsActive = true];
+  $Choices = create list of Statistics.IndicatorDefinition;
+  loop $Indicator in $Indicators
+  begin
+    declare $Used Boolean = false;
+    loop $Narrative in $Narratives
+    begin
+      retrieve $NarrativeIndicator from $Narrative/Statistics.IncidentNarrative_IndicatorDefinition;
+      if $NarrativeIndicator = $Indicator then
+        set $Used = true;
+      end if;
+    end loop;
+    if not($Used) then
+      add $Indicator to $Choices;
+    end if;
+  end loop;
+  return $Choices;
+end;
+
+grant execute on microflow Statistics.DS_Narrative_MetricChoices to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Opens the metric picker for a highlight narrative.
+ *
+ * @param $Report The monthly report
+ */
+create or modify microflow Statistics.ACT_Narrative_OpenMetricPicker (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return;
+  end if;
+  show page Statistics.Narrative_MetricPicker(MonthlyReport = $Report);
+  return;
+end;
+
+grant execute on microflow Statistics.ACT_Narrative_OpenMetricPicker to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Adds an indicator narrative if it is not already present.
+ *
+ * @param $Report The monthly report
+ * @param $Indicator The indicator definition
+ * @returns Whether the narrative was added
+ */
+create or modify microflow Statistics.ACT_Narrative_AddMetric (
+  $Report: Statistics.MonthlyReport,
+  $Indicator: Statistics.IndicatorDefinition
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  declare $AlreadyUsed Boolean = false;
+  retrieve $Narratives from $Report/Statistics.IncidentNarrative_MonthlyReport;
+  loop $ExistingNarrative in $Narratives
+  begin
+    retrieve $ExistingIndicator from $ExistingNarrative/Statistics.IncidentNarrative_IndicatorDefinition;
+    if $ExistingIndicator = $Indicator then
+      set $AlreadyUsed = true;
+    end if;
+  end loop;
+  if $AlreadyUsed then
+    show message 'This metric is already included.' type Warning;
+    return false;
+  end if;
+  retrieve $Existing from Statistics.IncidentNarrative;
+  $Count = count $Existing;
+  $Narrative = create Statistics.IncidentNarrative (
+    Title = $Indicator/Name,
+    IsDefault = false,
+    SortOrder = $Count + 1,
+    IncidentNarrative_MonthlyReport = $Report,
+    IncidentNarrative_IndicatorDefinition = $Indicator
+  );
+  commit $Narrative;
+  close page;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Narrative_AddMetric to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Creates an empty highlight image and opens its upload/caption popup.
+ *
+ * @param $Report The monthly report
+ */
+create or modify microflow Statistics.ACT_HighlightImage_Add (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return;
+  end if;
+  retrieve $ExistingImages from $Report/Statistics.HighlightImage_MonthlyReport;
+  $Count = count $ExistingImages;
+  if $Count >= 10 then
+    show message 'A report can contain no more than 10 highlight images.' type Warning;
+    return;
+  end if;
+  $Image = create Statistics.HighlightImage (
+    SortOrder = $Count + 1,
+    HighlightImage_MonthlyReport = $Report
+  );
+  show page Statistics.HighlightImage_NewEdit(HighlightImage = $Image, MonthlyReport = $Report);
+  return;
+end;
+
+grant execute on microflow Statistics.ACT_HighlightImage_Add to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Removes an added highlight image.
+ *
+ * @param $Image The highlight image
+ * @param $Report The monthly report
+ * @returns Whether the image was removed
+ */
+create or modify microflow Statistics.ACT_HighlightImage_Remove (
+  $Image: Statistics.HighlightImage,
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  delete $Image;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_HighlightImage_Remove to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Reopens a submitted report for correction.
+ *
+ * @param $Report The monthly report
+ * @returns Whether the report was reopened
+ */
+create or modify microflow Statistics.ACT_Report_Edit (
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  change $Report (
+    Status = Statistics.ENUM_ReportStatus.Draft,
+    SubmittedDate = empty
+  );
+  commit $Report;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Report_Edit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Builds the one submit warning for empty fields and hazard/OBS mismatch.
+ *
+ * @param $Report The monthly report
+ * @returns The warning text
+ */
+create or modify microflow Statistics.VAL_Report_BeforeSubmit (
+  $Report: Statistics.MonthlyReport
+)
+returns String
+folder 'Report/Highlights'
+begin
+  declare $Warnings String = '';
+
+  retrieve $Workforce from $Report/Statistics.WorkforceEntry_MonthlyReport;
+  loop $Entry in $Workforce
+  begin
+    if $Entry/Headcount = empty or $Entry/ManHours = empty then
+      set $Warnings = $Warnings + 'Workforce data has blank headcount or man-hours.&#10;';
+    end if;
+  end loop;
+
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  declare $OBSValue Decimal = 0.0;
+  declare $OBSSeen Boolean = false;
+  declare $HazardTotal Integer = 0;
+  loop $Value in $Values
+  begin
+    retrieve $Definition from $Value/Statistics.IndicatorValue_IndicatorDefinition;
+    if $Definition != empty and ($Value/SE = empty or $Value/Civil = empty or $Value/ETC = empty or $Value/MEP = empty or $Value/SPL = empty or $Value/Security = empty) then
+      set $Warnings = $Warnings + 'At least one indicator field is blank: ' + $Definition/Name + '.&#10;';
+    end if;
+    if $Definition != empty and $Definition/Code = 'OBS' then
+      set $OBSSeen = true;
+      if $Value/SE != empty then set $OBSValue = $OBSValue + $Value/SE; end if;
+      if $Value/Civil != empty then set $OBSValue = $OBSValue + $Value/Civil; end if;
+      if $Value/ETC != empty then set $OBSValue = $OBSValue + $Value/ETC; end if;
+      if $Value/MEP != empty then set $OBSValue = $OBSValue + $Value/MEP; end if;
+      if $Value/SPL != empty then set $OBSValue = $OBSValue + $Value/SPL; end if;
+      if $Value/Security != empty then set $OBSValue = $OBSValue + $Value/Security; end if;
+    end if;
+  end loop;
+
+  retrieve $Hazards from $Report/Statistics.HazardCount_MonthlyReport;
+  loop $Hazard in $Hazards
+  begin
+    retrieve $HazardType from $Hazard/Statistics.HazardCount_HazardType;
+    if $HazardType != empty and $Hazard/CaseCount != empty then
+      set $HazardTotal = $HazardTotal + $Hazard/CaseCount;
+    end if;
+  end loop;
+  if $OBSSeen and $HazardTotal != round($OBSValue) then
+    set $Warnings = $Warnings + 'Hazard-type Total differs from the OBS indicator value.&#10;';
+  end if;
+
+  declare $HighlightsMissing Boolean = true;
+  retrieve $HighlightsList from $Report/Statistics.ReportHighlights_MonthlyReport;
+  loop $Highlights in $HighlightsList
+  begin
+    set $HighlightsMissing = $Highlights/HighlightsText = empty;
+  end loop;
+  if $HighlightsMissing then
+    set $Warnings = $Warnings + 'Project Highlights is blank.&#10;';
+  end if;
+
+  if $Warnings = '' then
+    return 'No submit warnings.';
+  end if;
+  return $Warnings;
+end;
+
+grant execute on microflow Statistics.VAL_Report_BeforeSubmit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Opens the submit warning confirmation page or submits directly when clean.
+ *
+ * @param $Report The monthly report
+ * @returns Whether the submit action completed
+ */
+create or modify microflow Statistics.ACT_Report_Submit (
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+
+  retrieve $HighlightsList from $Report/Statistics.ReportHighlights_MonthlyReport;
+  retrieve $Hazards from $Report/Statistics.HazardCount_MonthlyReport;
+  retrieve $Narratives from $Report/Statistics.IncidentNarrative_MonthlyReport;
+  retrieve $Images from $Report/Statistics.HighlightImage_MonthlyReport;
+  loop $Highlights in $HighlightsList
+  begin
+    call microflow Statistics.ACT_Highlights_Save(
+      Report = $Report,
+      Highlights = $Highlights,
+      Hazards = $Hazards,
+      Narratives = $Narratives,
+      Images = $Images
+    );
+  end loop;
+
+  $Message = call microflow Statistics.VAL_Report_BeforeSubmit(Report = $Report);
+  if $Message != 'No submit warnings.' then
+    $Warning = create Statistics.SubmitWarning (
+      Message = $Message,
+      SubmitWarning_MonthlyReport = $Report
+    );
+    commit $Warning;
+    show page Statistics.SubmitWarning_Confirm(SubmitWarning = $Warning, MonthlyReport = $Report);
+  else
+    $Confirmed = call microflow Statistics.ACT_Report_SubmitConfirm(Report = $Report);
+    return $Confirmed;
+  end if;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Report_Submit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Confirms submission of the complete monthly report.
+ *
+ * @param $Report The monthly report
+ * @returns Whether submission succeeded
+ */
+create or modify microflow Statistics.ACT_Report_SubmitConfirm (
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  change $Report (
+    Status = Statistics.ENUM_ReportStatus.Submitted,
+    SubmittedDate = [%CurrentDateTime%],
+    HighlightsStatus = Statistics.ENUM_FormStatus.Draft
+  );
+  commit $Report;
+  close page;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Report_SubmitConfirm to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Data source for the Form 4 highlights context.
+ *
+ * @param $Report The monthly report
+ * @returns The report highlights object
+ */
+create or modify microflow Statistics.DS_Form4_Highlights (
+  $Report: Statistics.MonthlyReport
+)
+returns Statistics.ReportHighlights
+folder 'Report/Highlights'
+begin
+  call microflow Statistics.SUB_Highlights_EnsureHazards(Report = $Report);
+  retrieve $Highlight from Statistics.ReportHighlights
+    where [Statistics.ReportHighlights_MonthlyReport = $Report]
+    first;
+  return $Highlight;
+end;
+
+grant execute on microflow Statistics.DS_Form4_Highlights to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Form 4: project highlights, hazard counts, images and incident narratives.
+ */
+create or modify page Statistics.Form4_Highlights
+folder 'Report/Highlights'
+(
+  Title: 'Form 4 - Highlights',
+  Layout: Atlas_Core.Atlas_Default,
+  Params: ( $MonthlyReport: Statistics.MonthlyReport )
+) {
+  layoutgrid lgHighlights (Width: FullWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvHighlights (DataSource: microflow Statistics.DS_Form4_Highlights(Report = $MonthlyReport)) {
+          dynamictext txtTitle (Content: 'Form 4 - Project Highlights', RenderMode: H2)
+          snippetcall scFormShell (Snippet: Statistics.SNIPP_FormShell, Params: (MonthlyReport = $MonthlyReport))
+
+          textarea txtProjectHighlights (
+            Label: 'Project Highlights',
+            Attribute: HighlightsText,
+            Editable: $MonthlyReport/CanEdit
+          )
+
+          dynamictext txtHazardsHeading (Content: 'Hazard observations', RenderMode: H3)
+          listview lvHazards (
+            DataSource: microflow Statistics.DS_Highlight_Hazards(Report = $MonthlyReport),
+            Editable: true
+          ) {
+            dynamictext txtHazardName (
+              Content: '{1}',
+              ContentParams: ({1} = HazardCount_HazardType/Name)
+            )
+            textbox txtHazardCount (
+              Label: 'No. of Cases',
+              Attribute: CaseCount,
+              Editable: $MonthlyReport/CanEdit,
+              DecimalPrecision: 0,
+              GroupDigits: false
+            )
+          }
+          actionbutton btnAddHazardType (
+            Caption: 'Add Hazard Type',
+            Action: Call Microflow Statistics.ACT_HazardType_AddNew(Report = $MonthlyReport),
+            ButtonStyle: Default,
+            Visible: $MonthlyReport/CanEdit
+          )
+
+          dynamictext txtImagesHeading (Content: 'Highlight images', RenderMode: H3)
+          listview lvImages (
+            DataSource: $MonthlyReport/Statistics.HighlightImage_MonthlyReport,
+            Editable: true
+          ) {
+            image imgHighlight (
+              Image: $currentObject,
+              WidthUnit: pixels,
+              Width: 192,
+              HeightUnit: pixels,
+              Height: 192
+            )
+            textbox txtImageCaption (
+              Label: 'Caption',
+              Attribute: Caption,
+              Editable: $MonthlyReport/CanEdit
+            )
+            actionbutton btnRemoveImage (
+              Caption: 'Remove',
+              Action: Call Microflow Statistics.ACT_HighlightImage_Remove(Image = $currentObject, Report = $MonthlyReport),
+              ButtonStyle: Danger,
+              Visible: $MonthlyReport/CanEdit
+            )
+          }
+          actionbutton btnAddImage (
+            Caption: 'Add Highlight Image',
+            Action: Call Microflow Statistics.ACT_HighlightImage_Add(Report = $MonthlyReport),
+            ButtonStyle: Default,
+            Visible: $MonthlyReport/CanEdit
+          )
+
+          dynamictext txtNarrativesHeading (Content: 'Descriptions and corrective actions', RenderMode: H3)
+          listview lvNarratives (
+            DataSource: microflow Statistics.DS_Highlight_Narratives(Report = $MonthlyReport),
+            Editable: true
+          ) {
+            dynamictext txtNarrativeTitle (
+              Content: '{1}',
+              ContentParams: ({1} = Title),
+              RenderMode: H4
+            )
+            textarea txtNarrativeDescription (
+              Label: 'Description',
+              Attribute: Description,
+              Editable: $MonthlyReport/CanEdit
+            )
+            textarea txtNarrativeCorrective (
+              Label: 'Corrective Actions',
+              Attribute: CorrectiveActions,
+              Editable: $MonthlyReport/CanEdit
+            )
+          }
+          actionbutton btnAddMetric (
+            Caption: 'Add Metric',
+            Action: Call Microflow Statistics.ACT_Narrative_OpenMetricPicker(Report = $MonthlyReport),
+            ButtonStyle: Default,
+            Visible: $MonthlyReport/CanEdit
+          )
+
+          footer {
+            actionbutton btnEditHighlights (
+              Caption: 'Edit',
+              Action: Call Microflow Statistics.ACT_Report_Edit(Report = $MonthlyReport),
+              ButtonStyle: Default,
+              Visible: $MonthlyReport/Status = Statistics.ENUM_ReportStatus.Submitted
+            )
+            actionbutton btnSaveHighlights (
+              Caption: 'Save',
+              Action: Call Nanoflow Statistics.NAV_Highlights_Save(Report = $MonthlyReport),
+              ButtonStyle: Primary,
+              Visible: $MonthlyReport/CanEdit
+            )
+            actionbutton btnSubmitHighlights (
+              Caption: 'Submit',
+              Action: Call Microflow Statistics.ACT_Report_Submit(Report = $MonthlyReport),
+              ButtonStyle: Success,
+              Visible: $MonthlyReport/CanEdit
+            )
+          }
+        }
+      }
+    }
+  }
+};
+
+create or modify page Statistics.HazardType_NewEdit
+folder 'Report/Highlights'
+(
+  Title: 'Add Hazard Type',
+  Layout: Atlas_Core.Atlas_Default,
+  Params: ( $HazardType: Statistics.HazardType, $MonthlyReport: Statistics.MonthlyReport )
+) {
+  layoutgrid lgHazardPopup (Width: FixedWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvHazard (DataSource: $HazardType) {
+          textbox txtHazardName (Label: 'Hazard Type', Attribute: Name)
+          footer {
+            actionbutton btnSaveHazard (
+              Caption: 'Add',
+              Action: Call Microflow Statistics.ACT_HazardType_SaveNew(Hazard = $HazardType, Report = $MonthlyReport),
+              ButtonStyle: Primary
+            )
+            actionbutton btnCancelHazard (Caption: 'Cancel', Action: Close Page, ButtonStyle: Default)
+          }
+        }
+      }
+    }
+  }
+};
+
+create or modify page Statistics.Narrative_MetricPicker
+folder 'Report/Highlights'
+(
+  Title: 'Add Metric',
+  Layout: Atlas_Core.Atlas_Default,
+  Params: ( $MonthlyReport: Statistics.MonthlyReport )
+) {
+  layoutgrid lgMetricPicker (Width: FixedWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvMetricPicker (DataSource: $MonthlyReport) {
+          listview lvMetricChoices (
+            DataSource: microflow Statistics.DS_Narrative_MetricChoices(Report = $MonthlyReport)
+          ) {
+            dynamictext txtMetricName (Content: '{1}', ContentParams: ({1} = Name))
+            actionbutton btnSelectMetric (
+              Caption: 'Add',
+              Action: Call Microflow Statistics.ACT_Narrative_AddMetric(Report = $MonthlyReport, Indicator = $currentObject),
+              ButtonStyle: Primary
+            )
+          }
+        }
+      }
+    }
+  }
+};
+
+create or modify page Statistics.HighlightImage_NewEdit
+folder 'Report/Highlights'
+(
+  Title: 'Add Highlight Image',
+  Layout: Atlas_Core.Atlas_Default,
+  Params: ( $HighlightImage: Statistics.HighlightImage, $MonthlyReport: Statistics.MonthlyReport )
+) {
+  layoutgrid lgImagePopup (Width: FixedWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvHighlightImage (DataSource: $HighlightImage) {
+          filemanager fmHighlightImage (
+            Label: 'JPG or PNG',
+            Type: Upload,
+            MaxFileSize: 5,
+            AllowedExtensions: '.jpg,.png'
+          )
+          textbox txtHighlightCaption (Label: 'Caption', Attribute: Caption)
+          footer {
+            actionbutton btnCloseImage (Caption: 'Done', Action: Close Page, ButtonStyle: Primary)
+            actionbutton btnCancelImage (
+              Caption: 'Remove',
+              Action: Call Microflow Statistics.ACT_HighlightImage_Remove(Image = $HighlightImage, Report = $MonthlyReport),
+              ButtonStyle: Danger
+            )
+          }
+        }
+      }
+    }
+  }
+};
+
+create or modify page Statistics.SubmitWarning_Confirm
+folder 'Report/Highlights'
+(
+  Title: 'Submit warning',
+  Layout: Atlas_Core.Atlas_Default,
+  Params: ( $SubmitWarning: Statistics.SubmitWarning, $MonthlyReport: Statistics.MonthlyReport )
+) {
+  layoutgrid lgSubmitWarning (Width: FixedWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvSubmitWarning (DataSource: $SubmitWarning) {
+          dynamictext txtWarningHeading (Content: 'Please review before submitting', RenderMode: H3)
+          textarea txtWarningMessage (
+            Label: 'Warnings',
+            Attribute: Message,
+            Editable: Never
+          )
+          footer {
+            actionbutton btnConfirmSubmit (
+              Caption: 'Confirm Submit',
+              Action: Call Microflow Statistics.ACT_Report_SubmitConfirm(Report = $MonthlyReport),
+              ButtonStyle: Success
+            )
+            actionbutton btnCancelSubmit (Caption: 'Cancel', Action: Close Page, ButtonStyle: Default)
+          }
+        }
+      }
+    }
+  }
+};
+
+grant view on page Statistics.Form4_Highlights to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant view on page Statistics.HazardType_NewEdit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant view on page Statistics.Narrative_MetricPicker to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant view on page Statistics.HighlightImage_NewEdit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant view on page Statistics.SubmitWarning_Confirm to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
