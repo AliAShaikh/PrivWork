@@ -141,3 +141,86 @@ $MissingEntry = find $MissingEntryRows where $currentObject/IsContractorTotal;
 declare $MissingEntryTRIR Decimal = $MissingEntry/TRIR;
 declare $MissingEntryLTIFR Decimal = $MissingEntry/LTIFR;
 /
+
+/**
+ * @test Unsaved indicator and visibility changes recalculate without discarding hidden values
+ * @expect $BeforeTRIR = 2.0
+ * @expect $AfterTRIR = 8.0
+ * @expect $VisibleBefore = true
+ * @expect $VisibleAfter = false
+ * @expect $CountBefore = 5
+ * @expect $CountAfter = 4
+ * @expect $HiddenAfter = 1
+ * @expect $HiddenCivilValue = 7.0
+ * @expect $CivilRowAfter = empty
+ * @expect $SaveSucceeded = true
+ * @expect $SavedSE = 4.0
+ * @expect $SavedCivil = 7.0
+ * @expect $SavedVisibility = false
+ */
+retrieve $Site from Training.SiteProfile where [SiteName = 'Islamabad Site'] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2026][ReportMonth = 6] first;
+retrieve $SEEntry from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][ReportGroup = Statistics.ENUM_ReportingGroup.SE] first;
+retrieve $FDef from Statistics.IndicatorDefinition where [Code = 'F'] first;
+retrieve $LTCDef from Statistics.IndicatorDefinition where [Code = 'LTC'] first;
+retrieve $RWCDef from Statistics.IndicatorDefinition where [Code = 'RWC'] first;
+retrieve $MTCDef from Statistics.IndicatorDefinition where [Code = 'MTC'] first;
+retrieve $F from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $FDef] first;
+retrieve $LTC from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $LTCDef] first;
+retrieve $RWC from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $RWCDef] first;
+retrieve $MTC from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $MTCDef] first;
+retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+$CivilCategory = find $Categories where $currentObject/Category = Statistics.ENUM_ReportingGroup.Civil;
+$InputF = find $Values where $currentObject = $F;
+$InputLTC = find $Values where $currentObject = $LTC;
+$InputRWC = find $Values where $currentObject = $RWC;
+$InputMTC = find $Values where $currentObject = $MTC;
+change $Report (Status = Statistics.ENUM_ReportStatus.Draft) commit without events;
+change $SEEntry (ManHours = 100000.0) commit without events;
+change $InputF (SE = 1.0, Civil = 7.0);
+change $InputLTC (SE = 0.0);
+change $InputRWC (SE = 0.0);
+change $InputMTC (SE = 0.0);
+$Form = create Statistics.IndicatorForm (IndicatorType = Statistics.ENUM_IndicatorType.Lagging, IndicatorForm_MonthlyReport = $Report);
+call microflow Statistics.SUB_RecalculateRatesFromValues(Report = $Report, Form = $Form, Values = $Values, Categories = $Categories);
+retrieve $BeforeRows from $Form/Statistics.IndicatorForm_RateRow;
+$BeforeSE = find $BeforeRows where $currentObject/ReportGroup = Statistics.ENUM_ReportingGroup.SE and not($currentObject/IsContractorTotal);
+declare $BeforeTRIR Decimal = $BeforeSE/TRIR;
+declare $VisibleBefore Boolean = $Form/ShowCivil;
+declare $CountBefore Integer = $Form/VisibleCategoryCount;
+change $InputF (SE = 4.0);
+change $CivilCategory (ShowInLagging = false);
+call microflow Statistics.SUB_RecalculateRatesFromValues(Report = $Report, Form = $Form, Values = $Values, Categories = $Categories);
+retrieve $AfterRows from $Form/Statistics.IndicatorForm_RateRow;
+$AfterSE = find $AfterRows where $currentObject/ReportGroup = Statistics.ENUM_ReportingGroup.SE and not($currentObject/IsContractorTotal);
+$CivilRowAfter = find $AfterRows where $currentObject/ReportGroup = Statistics.ENUM_ReportingGroup.Civil and not($currentObject/IsContractorTotal);
+declare $AfterTRIR Decimal = $AfterSE/TRIR;
+declare $VisibleAfter Boolean = $Form/ShowCivil;
+declare $CountAfter Integer = $Form/VisibleCategoryCount;
+declare $HiddenAfter Integer = $Form/HiddenCategoryCount;
+declare $HiddenCivilValue Decimal = $InputF/Civil;
+$SaveSucceeded = call microflow Statistics.SUB_Lagging_SaveValues(Report = $Report, Values = $Values, Categories = $Categories);
+retrieve $SavedF from Statistics.IndicatorValue where [id = $InputF] first;
+retrieve $SavedCategory from Statistics.ReportCategory where [id = $CivilCategory] first;
+declare $SavedSE Decimal = $SavedF/SE;
+declare $SavedCivil Decimal = $SavedF/Civil;
+declare $SavedVisibility Boolean = $SavedCategory/ShowInLagging;
+/
+
+/**
+ * @test Submitted reports reject adding indicators and saving lagging changes
+ * @expect $NewDefinition = empty
+ * @expect $IndicatorSaved = false
+ * @expect $LaggingSaved = false
+ */
+retrieve $Site from Training.SiteProfile where [SiteName = 'Islamabad Site'] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2026][ReportMonth = 6] first;
+change $Report (Status = Statistics.ENUM_ReportStatus.Submitted) commit without events;
+retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+$NewDefinition = call microflow Statistics.ACT_Indicator_AddNew(Report = $Report, IndicatorType = Statistics.ENUM_IndicatorType.Lagging);
+$Definition = create Statistics.IndicatorDefinition (Name = 'View-only indicator test', IndicatorType = Statistics.ENUM_IndicatorType.Lagging);
+$IndicatorSaved = call microflow Statistics.ACT_Indicator_SaveNew(Definition = $Definition, Report = $Report);
+$LaggingSaved = call microflow Statistics.SUB_Lagging_SaveValues(Report = $Report, Values = $Values, Categories = $Categories);
+/

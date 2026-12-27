@@ -1,5 +1,11 @@
 # Findings
 
+## 2026-12-27 T6 Form2 controls
+- Added rate recalculation bindings, per-rate awaiting-input text, category visibility controls and view-only guards. Draft inputs and visibility choices are passed to calculation without committing them; Save persists them together.
+- The isolated HSQLDB suite passed 19/19 tests (93 assertions), with host startup skipped and Statistics demo seeding. Microflow tests do not verify client-side events, rendering or interaction.
+- MDL checks passed; the second script execution was unchanged; model-unit hashes match. Mendix check: 0 errors. Lint: 0 errors, 292 warnings; quality score: 9/100.
+- A standalone app was not started. Studio Pro/browser verification of live updates, category controls, save/reopen and submitted/inactive view-only behavior remains required; PostgreSQL verification remains outstanding.
+
 ## 2026-12-27 T6 rate calculation
 - Rates remain empty when their required incident inputs or hours are missing, or when total hours are zero. Explicit zero incident values produce zero rates; selected contractors with missing workforce entries or hours prevent contractor rates.
 - The focused HSQLDB tests passed 2/2 (20 assertions); the isolated regression suite passed 17/17 (77 assertions). Host startup was skipped and Statistics demo seeding was used for each test.

@@ -31,9 +31,11 @@ end;
  * @param $Form The lagging/leading indicator form context
  * @returns Whether recalculation succeeded
  */
-create or modify microflow Statistics.SUB_RecalculateRates (
+create or modify microflow Statistics.SUB_RecalculateRatesFromValues (
   $Report: Statistics.MonthlyReport,
-  $Form: Statistics.IndicatorForm
+  $Form: Statistics.IndicatorForm,
+  $Values: list of Statistics.IndicatorValue,
+  $Categories: list of Statistics.ReportCategory
 )
 returns boolean
 folder 'Report/Lagging'
@@ -68,7 +70,6 @@ begin
     end if;
   end loop;
 
-  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
   loop $ValueSE in $Values
   begin
     retrieve $SEDfn from $ValueSE/Statistics.IndicatorValue_IndicatorDefinition;
@@ -171,10 +172,22 @@ begin
   );
   add $ConRow to $Form/Statistics.IndicatorForm_RateRow;
 
-  retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+  declare $ShowCivil Boolean = false;
+  declare $ShowETC Boolean = false;
+  declare $ShowMEP Boolean = false;
+  declare $ShowSPL Boolean = false;
+  declare $ShowSecurity Boolean = false;
+  declare $VisibleCategoryCount Integer = 0;
+  declare $HiddenCategoryCount Integer = 0;
   loop $Category in $Categories
   begin
-    if $Category/ShowInLagging then
+    if $Category/HasContractors and $Category/ShowInLagging then
+      set $VisibleCategoryCount = $VisibleCategoryCount + 1;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.Civil then set $ShowCivil = true; end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.ETC then set $ShowETC = true; end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.MEP then set $ShowMEP = true; end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.SPL then set $ShowSPL = true; end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.Security then set $ShowSecurity = true; end if;
       declare $CategoryHW Decimal = 0.0;
       declare $CategoryEntryCount Integer = 0;
       declare $CategorySelectedCount Integer = 0;
@@ -237,11 +250,59 @@ begin
         LTIFR = $CategoryLTIFR
       );
       add $CategoryRow to $Form/Statistics.IndicatorForm_RateRow;
+    else
+      set $HiddenCategoryCount = $HiddenCategoryCount + 1;
     end if;
   end loop;
 
-  commit $Form without events;
+  change $Form (
+    ShowCivil = $ShowCivil,
+    ShowETC = $ShowETC,
+    ShowMEP = $ShowMEP,
+    ShowSPL = $ShowSPL,
+    ShowSecurity = $ShowSecurity,
+    VisibleCategoryCount = $VisibleCategoryCount,
+    HiddenCategoryCount = $HiddenCategoryCount
+  ) refresh;
+  commit $Form without events refresh;
   return true;
+end;
+
+/**
+ * Loads the report data and calculates its initial rate rows.
+ *
+ * @param $Report The monthly report
+ * @param $Form The indicator form context
+ * @returns Whether recalculation succeeded
+ */
+create or modify microflow Statistics.SUB_RecalculateRates (
+  $Report: Statistics.MonthlyReport,
+  $Form: Statistics.IndicatorForm
+)
+returns boolean
+folder 'Report/Lagging'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+  $Success = call microflow Statistics.SUB_RecalculateRatesFromValues(Report = $Report, Form = $Form, Values = $Values, Categories = $Categories);
+  return $Success;
+end;
+
+/**
+ * Recalculates rates from the values and category choices currently on the client.
+ *
+ * @param $Report The monthly report
+ * @param $Form The indicator form context
+ */
+create or modify nanoflow Statistics.NAV_Lagging_Recalculate (
+  $Report: Statistics.MonthlyReport,
+  $Form: Statistics.IndicatorForm
+)
+folder 'Report/Lagging'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+  call microflow Statistics.SUB_RecalculateRatesFromValues(Report = $Report, Form = $Form, Values = $Values, Categories = $Categories);
 end;
 
 /**
@@ -275,8 +336,10 @@ end;
  * @param $Report The monthly report
  * @returns Whether the save succeeded
  */
-create or modify microflow Statistics.ACT_Lagging_Save (
-  $Report: Statistics.MonthlyReport
+create or modify microflow Statistics.SUB_Lagging_SaveValues (
+  $Report: Statistics.MonthlyReport,
+  $Values: list of Statistics.IndicatorValue,
+  $Categories: list of Statistics.ReportCategory
 )
 returns boolean
 folder 'Report/Lagging'
@@ -287,7 +350,35 @@ begin
     return false;
   end if;
 
-  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $ReportValues from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $ReportCategories from $Report/Statistics.ReportCategory_MonthlyReport;
+  $ValueCount = count $Values;
+  $ReportValueCount = count $ReportValues;
+  $CategoryCount = count $Categories;
+  $ReportCategoryCount = count $ReportCategories;
+  if $ValueCount != $ReportValueCount or $CategoryCount != $ReportCategoryCount then
+    show message 'The report data changed. Reopen the form and try again.' type Error;
+    return false;
+  end if;
+  declare $InvalidReportData Boolean = false;
+  loop $PassedValue in $Values
+  begin
+    $BelongsToReport = contains $PassedValue in $ReportValues;
+    if not($BelongsToReport) then
+      set $InvalidReportData = true;
+    end if;
+  end loop;
+  loop $PassedCategory in $Categories
+  begin
+    $CategoryBelongsToReport = contains $PassedCategory in $ReportCategories;
+    if not($CategoryBelongsToReport) or (not($PassedCategory/HasContractors) and $PassedCategory/ShowInLagging) then
+      set $InvalidReportData = true;
+    end if;
+  end loop;
+  if $InvalidReportData then
+    show message 'The report data changed. Reopen the form and try again.' type Error;
+    return false;
+  end if;
   declare $InvalidLaggingValue boolean = false;
   loop $Value in $Values
   begin
@@ -309,9 +400,43 @@ begin
     return false;
   end if;
   commit $Values without events;
+  commit $Categories without events;
   change $Report (LaggingStatus = Statistics.ENUM_FormStatus.Draft);
   commit $Report without events;
   return true;
+end;
+
+/**
+ * Saves the report's current lagging values.
+ *
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_Lagging_Save (
+  $Report: Statistics.MonthlyReport
+)
+returns boolean
+folder 'Report/Lagging'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+  $Success = call microflow Statistics.SUB_Lagging_SaveValues(Report = $Report, Values = $Values, Categories = $Categories);
+  return $Success;
+end;
+
+/**
+ * Saves the lagging values and category choices currently on the client.
+ *
+ * @param $Report The monthly report
+ */
+create or modify nanoflow Statistics.NAV_Lagging_Save (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Lagging'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+  call microflow Statistics.SUB_Lagging_SaveValues(Report = $Report, Values = $Values, Categories = $Categories);
 end;
 
 /**
@@ -327,6 +452,11 @@ create or modify microflow Statistics.ACT_Indicator_AddNew (
 returns Statistics.IndicatorDefinition
 folder 'Report/Lagging'
 begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return empty;
+  end if;
   $Definition = create Statistics.IndicatorDefinition (
     IndicatorType = $IndicatorType,
     EffectiveFrom = $Report/PeriodStart,
@@ -351,6 +481,11 @@ create or modify microflow Statistics.ACT_Indicator_SaveNew (
 returns boolean
 folder 'Report/Lagging'
 begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
   declare $Name String = trim($Definition/Name);
   if $Name = '' then
     show message 'Enter an indicator name.' type Error;
@@ -397,40 +532,56 @@ folder 'Report/Lagging'
         dataview dvLaggingForm (DataSource: $IndicatorForm) {
           dynamictext txtTitle (Content: 'Form 2 - Lagging Indicators', RenderMode: H2)
           snippetcall scFormShell (Snippet: Statistics.SNIPP_FormShell, Params: (MonthlyReport = $MonthlyReport))
-          dynamictext txtCategoryChips (Content: 'Category visibility: selected contractor categories are visible; categories with no contractors are hidden.')
+          dynamictext txtCategoryChips (
+            Content: 'Category visibility: {1} visible - {2} hidden',
+            ContentParams: ({1} = VisibleCategoryCount, {2} = HiddenCategoryCount)
+          )
+          listview lvCategories (DataSource: $MonthlyReport/Statistics.ReportCategory_MonthlyReport, Editable: true) {
+            dynamictext txtCategoryName (Content: '{1}', ContentParams: ({1} = Category))
+            checkbox cbShowCategory (
+              Label: 'Show category',
+              Attribute: ShowInLagging,
+              Editable: $currentObject/HasContractors and $MonthlyReport/CanEdit,
+              OnChange: Call Nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm)
+            )
+          }
           listview lvLaggingValues (DataSource: microflow Statistics.DS_Lagging_Values(Report = $MonthlyReport), Editable: true) {
             dynamictext txtIndicatorName (Content: '{1}', ContentParams: ({1} = IndicatorValue_IndicatorDefinition/Name))
             layoutgrid lgValues (Width: FullWidth) {
               row {
-                column (DesktopWidth: 2) { textbox txtSE (Label: 'SE', Attribute: SE, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
-                column (DesktopWidth: 2) { textbox txtCivil (Label: 'Civil', Attribute: Civil, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
-                column (DesktopWidth: 2) { textbox txtETC (Label: 'ETC', Attribute: ETC, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
-                column (DesktopWidth: 2) { textbox txtMEP (Label: 'MEP', Attribute: MEP, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
-                column (DesktopWidth: 2) { textbox txtSPL (Label: 'SPL', Attribute: SPL, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
-                column (DesktopWidth: 2) { textbox txtSecurity (Label: 'Security', Attribute: Security, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false) }
+                column (DesktopWidth: 2) { textbox txtSE (Label: 'SE', Attribute: SE, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false, OnChange: Call Nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm)) }
+                column (DesktopWidth: 2) { textbox txtCivil (Label: 'Civil', Attribute: Civil, Visible: $IndicatorForm/ShowCivil, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false, OnChange: Call Nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm)) }
+                column (DesktopWidth: 2) { textbox txtETC (Label: 'ETC', Attribute: ETC, Visible: $IndicatorForm/ShowETC, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false, OnChange: Call Nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm)) }
+                column (DesktopWidth: 2) { textbox txtMEP (Label: 'MEP', Attribute: MEP, Visible: $IndicatorForm/ShowMEP, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false, OnChange: Call Nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm)) }
+                column (DesktopWidth: 2) { textbox txtSPL (Label: 'SPL', Attribute: SPL, Visible: $IndicatorForm/ShowSPL, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false, OnChange: Call Nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm)) }
+                column (DesktopWidth: 2) { textbox txtSecurity (Label: 'Security', Attribute: Security, Visible: $IndicatorForm/ShowSecurity, Editable: $MonthlyReport/CanEdit, DecimalPrecision: 2, GroupDigits: false, OnChange: Call Nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm)) }
               }
             }
           }
 
           dynamictext txtRatesHeading (Content: 'Calculated rates', RenderMode: H3)
           listview lvRates (DataSource: $IndicatorForm/Statistics.IndicatorForm_RateRow) {
-            dynamictext txtRateLabel (
-              Content: '{1} | TRIR: {2} | LTIFR: {3}',
-              ContentParams: ({1} = ReportGroup, {2} = TRIR, {3} = LTIFR)
-            )
+            dynamictext txtRateLabel (Content: '{1}', ContentParams: ({1} = ReportGroup), Visible: not($currentObject/IsContractorTotal))
+            dynamictext txtContractorRateLabel (Content: 'Contractor total', Visible: $currentObject/IsContractorTotal)
+            dynamictext txtTRIRPending (Content: 'TRIR: Awaiting inputs', Visible: $currentObject/TRIR = empty)
+            textbox txtTRIR (Label: 'TRIR', Attribute: TRIR, Editable: Never, ReadOnlyStyle: Text, DecimalPrecision: 2, Visible: $currentObject/TRIR != empty)
+            dynamictext txtLTIFRPending (Content: 'LTIFR: Awaiting inputs', Visible: $currentObject/LTIFR = empty)
+            textbox txtLTIFR (Label: 'LTIFR', Attribute: LTIFR, Editable: Never, ReadOnlyStyle: Text, DecimalPrecision: 2, Visible: $currentObject/LTIFR != empty)
           }
           dynamictext txtFormula (Content: 'TRIR = (F + LTC + RWC + MTC) x 200,000 / man-hours | LTIFR = LTC x 200,000 / man-hours')
 
           footer {
             actionbutton btnSaveLagging (
               Caption: 'Save',
-              Action: Call Microflow Statistics.ACT_Lagging_Save(Report = $MonthlyReport),
-              ButtonStyle: Primary
+              Action: Call Nanoflow Statistics.NAV_Lagging_Save(Report = $MonthlyReport),
+              ButtonStyle: Primary,
+              Visible: $MonthlyReport/CanEdit
             )
             actionbutton btnAddLagging (
               Caption: 'Add Lagging Indicator',
               Action: Call Microflow Statistics.ACT_Indicator_AddNew(Report = $MonthlyReport, IndicatorType = Statistics.ENUM_IndicatorType.Lagging),
-              ButtonStyle: Default
+              ButtonStyle: Default,
+              Visible: $MonthlyReport/CanEdit
             )
           }
         }
@@ -472,8 +623,12 @@ folder 'Report/Lagging'
 
 grant execute on microflow Statistics.DS_Lagging_Values to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
 grant execute on microflow Statistics.SUB_RecalculateRates to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.SUB_RecalculateRatesFromValues to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on nanoflow Statistics.NAV_Lagging_Recalculate to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
 grant execute on microflow Statistics.ACT_IndicatorForm_Open to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
 grant execute on microflow Statistics.ACT_Lagging_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on microflow Statistics.SUB_Lagging_SaveValues to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+grant execute on nanoflow Statistics.NAV_Lagging_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
 grant execute on microflow Statistics.ACT_Indicator_AddNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
 grant execute on microflow Statistics.ACT_Indicator_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
 grant view on page Statistics.Form2_Lagging to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

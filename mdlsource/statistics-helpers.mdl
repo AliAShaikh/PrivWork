@@ -40,7 +40,14 @@ create or modify association Statistics."ReportSelection_SiteProfile"
 
 /** Context for the Lagging/Leading form, with the live rate rows. */
 create or modify non-persistent entity Statistics."IndicatorForm" (
-  "IndicatorType": Enumeration(Statistics."ENUM_IndicatorType")
+  "IndicatorType": Enumeration(Statistics."ENUM_IndicatorType"),
+  "ShowCivil": Boolean default false,
+  "ShowETC": Boolean default false,
+  "ShowMEP": Boolean default false,
+  "ShowSPL": Boolean default false,
+  "ShowSecurity": Boolean default false,
+  "VisibleCategoryCount": Integer,
+  "HiddenCategoryCount": Integer
 );
 
 create or modify association Statistics."IndicatorForm_MonthlyReport"
