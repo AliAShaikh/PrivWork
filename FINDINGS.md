@@ -1,5 +1,13 @@
 # Findings
 
+## 2026-12-27 T7 leading form
+- Added the Form 3 leading-indicator grid, leading-category visibility controls, save validation, add-indicator action and lagging-to-leading navigation.
+- Leading values require non-negative values and whole numbers unless the indicator allows decimals. Category selections and entered values are saved together only for editable reports.
+- The script passed syntax/reference validation and was executed twice; the second execution left all documents unchanged. Mendix model check reports 0 errors.
+- Final lint: 0 errors and 298 warnings. The quality report builds with 0 consistency errors and scores 9/100, with legacy project findings contributing most warnings.
+- The existing test suite could not run as one suite because its MDL test files mix mdl 0 and mdl 1. Run or upgrade the test files into a single MDL version before using them as a regression gate.
+- Studio Pro/browser verification remains required for Form 3 rendering, category visibility, save/reopen behavior and Lagging Next navigation.
+
 ## 2026-12-27 T6 Form2 controls
 - Added rate recalculation bindings, per-rate awaiting-input text, category visibility controls and view-only guards. Draft inputs and visibility choices are passed to calculation without committing them; Save persists them together.
 - The isolated HSQLDB suite passed 19/19 tests (93 assertions), with host startup skipped and Statistics demo seeding. Microflow tests do not verify client-side events, rendering or interaction.
