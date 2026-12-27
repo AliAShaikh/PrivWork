@@ -116,6 +116,12 @@
 - The user approved a non-persistent UI-only count object. Its entity and access rules passed reference and Mendix model checks (0 errors); project-wide lint reported 292 warnings. It is not yet connected to the form.
 - Initial count calculation passed an isolated HSQLDB test covering empty and multiple category selections (1 test, 6 assertions); the Mendix model check reported 0 errors. Live client updates and rendering are not yet implemented.
 
+## 2026-12-27 T6 Form 2 navigation
+- Form 1 has a Next button that saves editable workforce data before opening Form 2; view-only reports open without saving.
+- Both scripts passed reference checks and were unchanged on their second execution. The Mendix model check reported 0 errors; project-wide lint reported 0 errors and 292 warnings, and the quality score was 9/100.
+- The isolated HSQLDB suite passed 19 tests with 93 assertions. The user subsequently confirmed UI testing of Form 2.
+- Existing local Form 2 layout and category-style changes were preserved and intentionally not reconciled into the T6 page script at the user's direction.
+
 ## 2026-12-24 T5 closing repair
 - Connected the WorkforceSelectionCounts data view to Form 1 and added live selected-count labels for Civil, ETC, MEP, SPL and Security.
 - Added OnChange synchronization to all five category reference-set selectors and refreshes the report context after contractor synchronization.

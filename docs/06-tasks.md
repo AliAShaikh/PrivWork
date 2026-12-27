@@ -14,9 +14,9 @@
       SUB_MonthlyReport_Initialize, SUB_Report_EnsureRows, ACT_MonthlyReport_OpenOrCreate). Studio Pro manual checks passed for creation,
       reopening, initialization counts, contractor carryover and date validation; both automated tests passed on an isolated HSQLDB copy.
 - T5 Form shell snippet + Form1 + contractor sync/new (category dropdown) — [done 2026-12-24]
-- T6 Form2 + rates — [in progress]
+- T6 Form2 + rates — [done 2026-12-27]
       Script: mdlsource/statistics-t6-lagging.mdl. Rate calculations, live-update bindings, awaiting-input
-      display and category visibility controls implemented; Form2 browser/Studio Pro verification remains.
+      display and category visibility controls implemented; Form1 Next navigation opens Form2. User confirmed UI testing.
 -  T7 Form3   -  T8 Form4
 -  T9 Save/Next/Submit (warning list)/Edit (back to Draft)/Delete (password)
 -  T10 Dashboard: project + multi-site checkbox dropdown, KPIs + Detail Report (single/range/PTD; submitted only; aggregated over the

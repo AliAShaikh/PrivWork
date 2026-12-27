@@ -566,6 +566,11 @@ folder 'Report/Workforce'
               ButtonStyle: Primary,
               Visible: $currentObject/CanEdit
             )
+            actionbutton btnNext (
+              Caption: 'Next',
+              Action: Call Nanoflow Statistics.NAV_Workforce_Next(Report = $MonthlyReport),
+              ButtonStyle: Primary
+            )
           }
         }
       }

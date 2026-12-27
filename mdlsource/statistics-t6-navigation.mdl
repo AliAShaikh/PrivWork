@@ -1,0 +1,25 @@
+mdl 1;
+
+/**
+ * Saves editable workforce data and opens the lagging indicator form.
+ *
+ * @param $Report The monthly report
+ */
+create or modify nanoflow Statistics."NAV_Workforce_Next" (
+  $Report: Statistics."MonthlyReport"
+)
+folder 'Report/Workforce'
+begin
+  if $Report/CanEdit then
+    $Saved = call nanoflow Statistics."NAV_Workforce_Save"(Report = $Report);
+    if not($Saved) then
+      return;
+    end if;
+  end if;
+  call microflow Statistics."ACT_IndicatorForm_Open"(
+    Report = $Report,
+    IndicatorType = Statistics.ENUM_IndicatorType.Lagging
+  );
+end;
+
+grant execute on nanoflow Statistics."NAV_Workforce_Next" to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";
