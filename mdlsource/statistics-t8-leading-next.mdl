@@ -1,0 +1,30 @@
+mdl 1;
+
+/**
+ * Saves client-edited leading values before opening highlights.
+ *
+ * @param $Report The monthly report
+ */
+create or modify nanoflow Statistics."NAV_Leading_Next" (
+  $Report: Statistics."MonthlyReport"
+)
+folder 'Report/Leading'
+begin
+  if $Report/CanEdit then
+    retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+    retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+    $Saved = call microflow Statistics."SUB_Leading_SaveValues"(
+      Report = $Report,
+      Values = $Values,
+      Categories = $Categories
+    );
+    if not($Saved) then
+      return;
+    end if;
+  end if;
+  show page Statistics."Form4_Highlights"(MonthlyReport = $Report);
+  return;
+end;
+
+grant execute on nanoflow Statistics."NAV_Leading_Next"
+  to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";

@@ -1,0 +1,67 @@
+mdl 1;
+
+alter page Statistics."Form4_Highlights" {
+  replace txtProjectHighlights with {
+    richtext txtProjectHighlights (
+      Label: 'Project Highlights',
+      stringAttribute: HighlightsText,
+      Editable: $MonthlyReport/CanEdit,
+      imageSource: $MonthlyReport/Statistics.HighlightImage_MonthlyReport,
+      enableDefaultUpload: false,
+      preset: 'custom',
+      toolbarConfig: 'advanced'
+    ) {
+      advancedconfig undo (ctItemType: 'undo')
+      advancedconfig redo (ctItemType: 'redo')
+      advancedconfig bold (ctItemType: 'bold')
+      advancedconfig italic (ctItemType: 'italic')
+      advancedconfig underline (ctItemType: 'underline')
+      advancedconfig size (ctItemType: 'size')
+      advancedconfig color (ctItemType: 'color')
+      advancedconfig bullets (ctItemType: 'bulletList')
+      advancedconfig numbers (ctItemType: 'orderedList')
+    }
+  };
+  replace txtNarrativeDescription with {
+    richtext txtNarrativeDescription (
+      Label: 'Description',
+      stringAttribute: Description,
+      Editable: $MonthlyReport/CanEdit,
+      imageSource: $MonthlyReport/Statistics.HighlightImage_MonthlyReport,
+      enableDefaultUpload: false,
+      preset: 'custom',
+      toolbarConfig: 'advanced'
+    ) {
+      advancedconfig undo (ctItemType: 'undo')
+      advancedconfig redo (ctItemType: 'redo')
+      advancedconfig bold (ctItemType: 'bold')
+      advancedconfig italic (ctItemType: 'italic')
+      advancedconfig underline (ctItemType: 'underline')
+      advancedconfig size (ctItemType: 'size')
+      advancedconfig color (ctItemType: 'color')
+      advancedconfig bullets (ctItemType: 'bulletList')
+      advancedconfig numbers (ctItemType: 'orderedList')
+    }
+  };
+  replace txtNarrativeCorrective with {
+    richtext txtNarrativeCorrective (
+      Label: 'Corrective Actions',
+      stringAttribute: CorrectiveActions,
+      Editable: $MonthlyReport/CanEdit,
+      imageSource: $MonthlyReport/Statistics.HighlightImage_MonthlyReport,
+      enableDefaultUpload: false,
+      preset: 'custom',
+      toolbarConfig: 'advanced'
+    ) {
+      advancedconfig undo (ctItemType: 'undo')
+      advancedconfig redo (ctItemType: 'redo')
+      advancedconfig bold (ctItemType: 'bold')
+      advancedconfig italic (ctItemType: 'italic')
+      advancedconfig underline (ctItemType: 'underline')
+      advancedconfig size (ctItemType: 'size')
+      advancedconfig color (ctItemType: 'color')
+      advancedconfig bullets (ctItemType: 'bulletList')
+      advancedconfig numbers (ctItemType: 'orderedList')
+    }
+  };
+};

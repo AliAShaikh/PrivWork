@@ -1,0 +1,31 @@
+mdl 1;
+
+/**
+ * Saves the highlights object and associated client-edited report rows.
+ *
+ * @param $Report The monthly report
+ * @param $Highlights The current highlights object
+ * @returns Whether saving succeeded
+ */
+create or modify nanoflow Statistics."NAV_Highlights_SaveCurrent" (
+  $Report: Statistics."MonthlyReport",
+  $Highlights: Statistics."ReportHighlights"
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  retrieve $Hazards from $Report/Statistics.HazardCount_MonthlyReport;
+  retrieve $Narratives from $Report/Statistics.IncidentNarrative_MonthlyReport;
+  retrieve $Images from $Report/Statistics.HighlightImage_MonthlyReport;
+  $Saved = call microflow Statistics."ACT_Highlights_Save"(
+    Report = $Report,
+    Highlights = $Highlights,
+    Hazards = $Hazards,
+    Narratives = $Narratives,
+    Images = $Images
+  );
+  return $Saved;
+end;
+
+grant execute on nanoflow Statistics."NAV_Highlights_SaveCurrent"
+  to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";

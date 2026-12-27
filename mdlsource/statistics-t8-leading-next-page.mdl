@@ -1,0 +1,11 @@
+mdl 1;
+
+alter page Statistics."Form3_Leading" {
+  insert after btnSaveLeading {
+    actionbutton btnNextLeading (
+      Caption: 'Next',
+      Action: call nanoflow Statistics."NAV_Leading_Next"(Report = $MonthlyReport),
+      ButtonStyle: Primary
+    )
+  };
+};

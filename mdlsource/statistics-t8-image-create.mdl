@@ -1,0 +1,35 @@
+mdl 1;
+
+/**
+ * Creates a pending image for an editable report.
+ *
+ * @param $Report The monthly report
+ * @returns The image, or empty when no image can be created
+ */
+create or modify microflow Statistics."ACT_HighlightImage_CreateUpload" (
+  $Report: Statistics."MonthlyReport"
+)
+returns Statistics."HighlightImage"
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics."SUB_Report_CanEdit"(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return empty;
+  end if;
+  retrieve $Images from $Report/Statistics.HighlightImage_MonthlyReport;
+  $ImageCount = count $Images;
+  if $ImageCount >= 10 then
+    show message 'A report can contain no more than 10 highlight images.' type Warning;
+    return empty;
+  end if;
+  $Image = create Statistics."HighlightImage" (
+    SortOrder = $ImageCount + 1,
+    HighlightImage_MonthlyReport = $Report
+  );
+  commit $Image refresh;
+  return $Image;
+end;
+
+grant execute on microflow Statistics."ACT_HighlightImage_CreateUpload"
+  to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";

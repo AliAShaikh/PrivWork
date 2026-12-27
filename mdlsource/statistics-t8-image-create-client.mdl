@@ -1,0 +1,18 @@
+mdl 1;
+
+/**
+ * Requests a new image for the uploader.
+ *
+ * @param $Report The monthly report
+ */
+create or modify nanoflow Statistics."NAV_HighlightImage_CreateUpload" (
+  $Report: Statistics."MonthlyReport"
+)
+folder 'Report/Highlights'
+begin
+  call microflow Statistics."ACT_HighlightImage_CreateUpload"(Report = $Report);
+  return;
+end;
+
+grant execute on nanoflow Statistics."NAV_HighlightImage_CreateUpload"
+  to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";

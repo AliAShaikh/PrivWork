@@ -1,0 +1,27 @@
+mdl 1;
+
+/**
+ * Saves the client-edited highlights before starting submission.
+ *
+ * @param $Report The monthly report
+ * @param $Highlights The current highlights object
+ */
+create or modify nanoflow Statistics."NAV_Highlights_Submit" (
+  $Report: Statistics."MonthlyReport",
+  $Highlights: Statistics."ReportHighlights"
+)
+folder 'Report/Highlights'
+begin
+  $Saved = call nanoflow Statistics."NAV_Highlights_SaveCurrent"(
+    Report = $Report,
+    Highlights = $Highlights
+  );
+  if not($Saved) then
+    return;
+  end if;
+  call microflow Statistics."ACT_Report_Submit"(Report = $Report);
+  return;
+end;
+
+grant execute on nanoflow Statistics."NAV_Highlights_Submit"
+  to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";

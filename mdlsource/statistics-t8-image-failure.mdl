@@ -1,0 +1,28 @@
+mdl 1;
+
+/**
+ * Removes an image whose upload failed.
+ *
+ * @param $Image The image created for the failed upload
+ */
+create or modify microflow Statistics."ACT_HighlightImage_UploadFailed" (
+  $Image: Statistics."HighlightImage"
+)
+folder 'Report/Highlights'
+begin
+  retrieve $Report from $Image/Statistics.HighlightImage_MonthlyReport;
+  if $Report = empty then
+    delete $Image refresh;
+    return;
+  end if;
+  $CanEdit = call microflow Statistics."SUB_Report_CanEdit"(Report = $Report);
+  if not($CanEdit) then
+    show message 'The failed image could not be removed because this report is view-only.' type Warning;
+    return;
+  end if;
+  delete $Image refresh;
+  return;
+end;
+
+grant execute on microflow Statistics."ACT_HighlightImage_UploadFailed"
+  to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";

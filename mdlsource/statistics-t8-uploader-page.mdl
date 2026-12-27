@@ -1,0 +1,22 @@
+mdl 1;
+
+alter page Statistics."Form4_Highlights" {
+  replace btnAddImage with {
+    dataview btnAddImage (
+      DataSource: $MonthlyReport,
+      Visible: $MonthlyReport/CanEdit
+    ) {
+      fileuploader fuHighlights (
+        uploadMode: 'images',
+        associatedImages: $MonthlyReport/Statistics.HighlightImage_MonthlyReport,
+        createImageAction: nanoflow Statistics."NAV_HighlightImage_CreateUpload",
+        onUploadSuccessImage: microflow Statistics."ACT_HighlightImage_FinishUpload",
+        onUploadFailureImage: microflow Statistics."ACT_HighlightImage_UploadFailed",
+        maxFileSize: 5,
+        dropzoneIdleMessage: 'Drop JPG or PNG images here, or click to select files.',
+        uploadSuccessMessage: 'Upload received; validating image.'
+      )
+    }
+  };
+  move btnAddImage after txtImagesHeading;
+};

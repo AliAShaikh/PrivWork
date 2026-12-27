@@ -1,0 +1,43 @@
+mdl 1;
+
+/**
+ * Validates and resizes an uploaded image, removing invalid uploads.
+ *
+ * @param $Image The uploaded image
+ * @returns Whether the image was accepted
+ */
+create or modify microflow Statistics."ACT_HighlightImage_FinishUpload" (
+  $Image: Statistics."HighlightImage"
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  retrieve $Report from $Image/Statistics.HighlightImage_MonthlyReport;
+  if $Report = empty then
+    delete $Image refresh;
+    show message 'The image has no report and was removed.' type Error;
+    return false;
+  end if;
+  $CanEdit = call microflow Statistics."SUB_Report_CanEdit"(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  $ErrorText = call java action Statistics."JA_ProcessHighlightImage"(Image = $Image)
+    on error without rollback begin
+      log error node 'Statistics' 'Unable to process the uploaded highlight image.' with stacktrace;
+      delete $Image refresh;
+      show message 'The image could not be processed and was removed.' type Error;
+      return false;
+    end error;
+  if $ErrorText != '' then
+    delete $Image refresh;
+    show message $ErrorText type Error;
+    return false;
+  end if;
+  commit $Image refresh;
+  return true;
+end;
+
+grant execute on microflow Statistics."ACT_HighlightImage_FinishUpload"
+  to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";

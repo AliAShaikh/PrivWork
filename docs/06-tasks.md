@@ -19,7 +19,7 @@
       display and category visibility controls implemented; Form1 Next navigation opens Form2. User confirmed UI testing.
 - T7 Form3 - [done 2026-12-27]
   Script: mdlsource/statistics-t7-leading.mdl. Form3 leading grid, category visibility, add-indicator action, save validation and lagging-to-leading navigation implemented.
--  T8 Form4 — [done 2026-12-27]
+-  T8 Form4 — [in progress]
 -  T9 Save/Next/Submit (warning list)/Edit (back to Draft)/Delete (password)
 -  T10 Dashboard: project + multi-site checkbox dropdown, KPIs + Detail Report (single/range/PTD; submitted only; aggregated over the
        selected sites), per-site progress, Highlights only for 1 site + single month

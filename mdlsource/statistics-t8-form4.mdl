@@ -10,6 +10,10 @@ create or modify microflow Statistics.SUB_Highlights_EnsureHazards (
 )
 folder 'Report/Highlights'
 begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    return;
+  end if;
   $CreatedHazards = create list of Statistics.HazardCount;
   retrieve $Hazards from Statistics.HazardType
     where [IsActive = true]
@@ -112,6 +116,45 @@ begin
   end loop;
   @caption 'Hazard count valid?' if $InvalidHazardCount then
     show message 'Hazard counts cannot be negative.' type Error;
+    return false;
+  end if;
+
+  if contains(toLowerCase($Highlights/HighlightsText), '<img') then
+    show message 'Add images in the highlight image section, not in rich text.' type Error;
+    return false;
+  end if;
+  declare $NarrativeHasImage Boolean = false;
+  loop $Narrative in $Narratives
+  begin
+    if contains(toLowerCase($Narrative/Description), '<img')
+      or contains(toLowerCase($Narrative/CorrectiveActions), '<img') then
+      set $NarrativeHasImage = true;
+    end if;
+  end loop;
+  if $NarrativeHasImage then
+    show message 'Add images in the highlight image section, not in rich text.' type Error;
+    return false;
+  end if;
+
+  $ImageCount = count $Images;
+  if $ImageCount > 10 then
+    show message 'A report can contain no more than 10 highlight images.' type Error;
+    return false;
+  end if;
+  declare $ImageValidationError String = '';
+  loop $Image in $Images
+  begin
+    if $ImageValidationError = '' then
+      if not($Image/HasContents) then
+        set $ImageValidationError = 'Wait for image uploads to finish before saving.';
+      else
+        $ImageError = call java action Statistics."JA_ProcessHighlightImage"(Image = $Image);
+        set $ImageValidationError = $ImageError;
+      end if;
+    end if;
+  end loop;
+  if $ImageValidationError != '' then
+    show message $ImageValidationError type Error;
     return false;
   end if;
 
@@ -605,11 +648,25 @@ folder 'Report/Highlights'
           dynamictext txtTitle (Content: 'Form 4 - Project Highlights', RenderMode: H2)
           snippetcall scFormShell (Snippet: Statistics.SNIPP_FormShell, Params: (MonthlyReport = $MonthlyReport))
 
-          textarea txtProjectHighlights (
+          richtext txtProjectHighlights (
             Label: 'Project Highlights',
-            Attribute: HighlightsText,
-            Editable: $MonthlyReport/CanEdit
-          )
+            stringAttribute: HighlightsText,
+            Editable: $MonthlyReport/CanEdit,
+            imageSource: $MonthlyReport/Statistics.HighlightImage_MonthlyReport,
+            enableDefaultUpload: false,
+            preset: 'custom',
+            toolbarConfig: 'advanced'
+          ) {
+            advancedconfig undo (ctItemType: 'undo')
+            advancedconfig redo (ctItemType: 'redo')
+            advancedconfig bold (ctItemType: 'bold')
+            advancedconfig italic (ctItemType: 'italic')
+            advancedconfig underline (ctItemType: 'underline')
+            advancedconfig size (ctItemType: 'size')
+            advancedconfig color (ctItemType: 'color')
+            advancedconfig bullets (ctItemType: 'bulletList')
+            advancedconfig numbers (ctItemType: 'orderedList')
+          }
 
           dynamictext txtHazardsHeading (Content: 'Hazard observations', RenderMode: H3)
           listview lvHazards (
@@ -636,6 +693,21 @@ folder 'Report/Highlights'
           )
 
           dynamictext txtImagesHeading (Content: 'Highlight images', RenderMode: H3)
+          dataview btnAddImage (
+            DataSource: $MonthlyReport,
+            Visible: $MonthlyReport/CanEdit
+          ) {
+            fileuploader fuHighlights (
+              uploadMode: 'images',
+              associatedImages: $MonthlyReport/Statistics.HighlightImage_MonthlyReport,
+              createImageAction: nanoflow Statistics."NAV_HighlightImage_CreateUpload",
+              onUploadSuccessImage: microflow Statistics."ACT_HighlightImage_FinishUpload",
+              onUploadFailureImage: microflow Statistics."ACT_HighlightImage_UploadFailed",
+              maxFileSize: 5,
+              dropzoneIdleMessage: 'Drop JPG or PNG images here, or click to select files.',
+              uploadSuccessMessage: 'Upload received; validating image.'
+            )
+          }
           listview lvImages (
             DataSource: $MonthlyReport/Statistics.HighlightImage_MonthlyReport,
             Editable: true
@@ -659,13 +731,6 @@ folder 'Report/Highlights'
               Visible: $MonthlyReport/CanEdit
             )
           }
-          actionbutton btnAddImage (
-            Caption: 'Add Highlight Image',
-            Action: Call Microflow Statistics.ACT_HighlightImage_Add(Report = $MonthlyReport),
-            ButtonStyle: Default,
-            Visible: $MonthlyReport/CanEdit
-          )
-
           dynamictext txtNarrativesHeading (Content: 'Descriptions and corrective actions', RenderMode: H3)
           listview lvNarratives (
             DataSource: microflow Statistics.DS_Highlight_Narratives(Report = $MonthlyReport),
@@ -676,16 +741,44 @@ folder 'Report/Highlights'
               ContentParams: ({1} = Title),
               RenderMode: H4
             )
-            textarea txtNarrativeDescription (
+            richtext txtNarrativeDescription (
               Label: 'Description',
-              Attribute: Description,
-              Editable: $MonthlyReport/CanEdit
-            )
-            textarea txtNarrativeCorrective (
+              stringAttribute: Description,
+              Editable: $MonthlyReport/CanEdit,
+              imageSource: $MonthlyReport/Statistics.HighlightImage_MonthlyReport,
+              enableDefaultUpload: false,
+              preset: 'custom',
+              toolbarConfig: 'advanced'
+            ) {
+              advancedconfig undo (ctItemType: 'undo')
+              advancedconfig redo (ctItemType: 'redo')
+              advancedconfig bold (ctItemType: 'bold')
+              advancedconfig italic (ctItemType: 'italic')
+              advancedconfig underline (ctItemType: 'underline')
+              advancedconfig size (ctItemType: 'size')
+              advancedconfig color (ctItemType: 'color')
+              advancedconfig bullets (ctItemType: 'bulletList')
+              advancedconfig numbers (ctItemType: 'orderedList')
+            }
+            richtext txtNarrativeCorrective (
               Label: 'Corrective Actions',
-              Attribute: CorrectiveActions,
-              Editable: $MonthlyReport/CanEdit
-            )
+              stringAttribute: CorrectiveActions,
+              Editable: $MonthlyReport/CanEdit,
+              imageSource: $MonthlyReport/Statistics.HighlightImage_MonthlyReport,
+              enableDefaultUpload: false,
+              preset: 'custom',
+              toolbarConfig: 'advanced'
+            ) {
+              advancedconfig undo (ctItemType: 'undo')
+              advancedconfig redo (ctItemType: 'redo')
+              advancedconfig bold (ctItemType: 'bold')
+              advancedconfig italic (ctItemType: 'italic')
+              advancedconfig underline (ctItemType: 'underline')
+              advancedconfig size (ctItemType: 'size')
+              advancedconfig color (ctItemType: 'color')
+              advancedconfig bullets (ctItemType: 'bulletList')
+              advancedconfig numbers (ctItemType: 'orderedList')
+            }
           }
           actionbutton btnAddMetric (
             Caption: 'Add Metric',
@@ -703,13 +796,13 @@ folder 'Report/Highlights'
             )
             actionbutton btnSaveHighlights (
               Caption: 'Save',
-              Action: Call Nanoflow Statistics.NAV_Highlights_Save(Report = $MonthlyReport),
+              Action: Call Nanoflow Statistics.NAV_Highlights_SaveCurrent(Report = $MonthlyReport, Highlights = $currentObject),
               ButtonStyle: Primary,
               Visible: $MonthlyReport/CanEdit
             )
             actionbutton btnSubmitHighlights (
               Caption: 'Submit',
-              Action: Call Microflow Statistics.ACT_Report_Submit(Report = $MonthlyReport),
+              Action: Call Nanoflow Statistics.NAV_Highlights_Submit(Report = $MonthlyReport, Highlights = $currentObject),
               ButtonStyle: Success,
               Visible: $MonthlyReport/CanEdit
             )

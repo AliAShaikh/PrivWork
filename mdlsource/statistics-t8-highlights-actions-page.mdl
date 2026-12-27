@@ -1,0 +1,12 @@
+mdl 1;
+
+alter page Statistics."Form4_Highlights" {
+  set (Action: call nanoflow Statistics."NAV_Highlights_SaveCurrent"(
+    Report = $MonthlyReport,
+    Highlights = $currentObject
+  )) on btnSaveHighlights;
+  set (Action: call nanoflow Statistics."NAV_Highlights_Submit"(
+    Report = $MonthlyReport,
+    Highlights = $currentObject
+  )) on btnSubmitHighlights;
+};

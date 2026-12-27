@@ -153,3 +153,12 @@
 - The full test suite could not start because existing test files mix MDL 0 and MDL 1. No T8-specific test file exists.
 - The HSQLDB app booted and returned HTTP 200 at `http://127.0.0.1:8085/`, then was stopped. Browser interaction and Studio Pro verification remain required.
 - Lint reported 0 errors and 278 warnings; the project quality score remains 10/100, largely due to existing project-wide findings. The local test build required selecting the installed JDK 21 and disabling HotSpot C2 after a compiler-daemon JVM crash.
+
+## T8 repair in progress
+- Form 3 has a Next button and a client-side save-before-navigation flow. The page insertion script is a one-time alteration, not idempotent; client-edited value preservation and navigation still require interaction testing.
+- Hazard initialization now exits for view-only reports. Its script passed reference checking and a second execution was unchanged; Mendix model check reported 0 errors. Runtime behavior remains untested.
+- Form 4 now uses Rich Text editors and a File Uploader with a drop area, upload list, and adjacent image preview/caption/removal list. Default rich-text image uploads are disabled, and saving rejects embedded images.
+- Image upload actions and a Java processor implement JPG/PNG content validation, a 5 MB limit, a 1,920 px maximum dimension, and failure cleanup. Save checks the 10-image limit and incomplete or invalid uploads. Java compilation, processing, callbacks and concurrent upload/submission behavior have not been verified.
+- Save and Submit use the current client highlights object. Save/reopen, submit, removal, view-only behavior and Form 3 navigation still require interaction testing in Studio Pro.
+- T8 is not complete. A prior test invocation removed the existing `setso_ehs_test` HSQLDB file database before recreating it; a prior local app was also started without disabling scheduled events. Future tests must use an isolated copy with scheduled events disabled.
+- Current project lint reported 0 errors, 367 warnings and 978 informational findings. The quality report scored 9/100 and reported 0 consistency errors, 79 consistency warnings and 4 deprecations; rule DESIGN002 could not run.
