@@ -432,7 +432,7 @@ end;
 grant execute on microflow Statistics.ACT_HighlightImage_Remove to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
 
 /**
- * Reopens a submitted report for correction.
+ * Reopens a submitted report for correction on an active project.
  *
  * @param $Report The monthly report
  * @returns Whether the report was reopened
@@ -443,16 +443,29 @@ create or modify microflow Statistics.ACT_Report_Edit (
 returns Boolean
 folder 'Report'
 begin
-  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
-  if not($CanEdit) then
+  if $Report/Status != Statistics.ENUM_ReportStatus.Submitted then
+    show message 'Only submitted reports can be reopened.' type Warning;
+    return false;
+  end if;
+
+  retrieve $Project from $Report/Statistics.MonthlyReport_CoreProject;
+  retrieve $Site from $Report/Statistics.MonthlyReport_SiteProfile;
+  if $Project = empty or $Site = empty then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where [Statistics.ProjectExt_CoreProject = $Project] first;
+  retrieve $SiteProject from $Site/Training.SiteProfile_Project_Profile;
+  if $ProjectExt = empty or $ProjectExt/Status != Statistics.ENUM_ProjectStatus.Active or $SiteProject != $Project then
     show message 'This report is view-only.' type Warning;
     return false;
   end if;
   change $Report (
     Status = Statistics.ENUM_ReportStatus.Draft,
     SubmittedDate = empty
-  );
-  commit $Report;
+  ) commit refresh;
   return true;
 end;
 

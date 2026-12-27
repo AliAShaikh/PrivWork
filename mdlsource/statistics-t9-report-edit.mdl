@@ -1,0 +1,43 @@
+mdl 1;
+
+/**
+ * Reopens a submitted report for correction on an active project.
+ *
+ * @param $Report The monthly report
+ * @returns Whether the report was reopened
+ */
+create or modify microflow Statistics."ACT_Report_Edit" (
+  $Report: Statistics."MonthlyReport"
+)
+returns Boolean
+folder 'Report'
+begin
+  if $Report/Status != Statistics."ENUM_ReportStatus".Submitted then
+    show message 'Only submitted reports can be reopened.' type Warning;
+    return false;
+  end if;
+
+  retrieve $Project from $Report/Statistics."MonthlyReport_CoreProject";
+  retrieve $Site from $Report/Statistics."MonthlyReport_SiteProfile";
+  if $Project = empty or $Site = empty then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+
+  retrieve $ProjectExt from Statistics."ProjectExt"
+    where [Statistics."ProjectExt_CoreProject" = $Project] first;
+  retrieve $SiteProject from $Site/Training."SiteProfile_Project_Profile";
+  if $ProjectExt = empty or $ProjectExt/Status != Statistics."ENUM_ProjectStatus".Active or $SiteProject != $Project then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+
+  change $Report (
+    Status = Statistics."ENUM_ReportStatus".Draft,
+    SubmittedDate = empty
+  ) commit refresh;
+  return true;
+end;
+
+grant execute on microflow Statistics."ACT_Report_Edit"
+  to Statistics."EHSOfficer_toswap", Statistics."Admin_toswap";

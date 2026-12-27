@@ -1,0 +1,12 @@
+mdl 1;
+
+-- One-time patch: do not run again after btnEditReport exists.
+alter page Statistics."Form3_Leading" {
+  insert before btnSaveLeading {
+    actionbutton btnEditReport (
+      Caption: 'Edit',
+      Action: call microflow Statistics."ACT_Report_Edit"(Report = $MonthlyReport),
+      Visible: $MonthlyReport/Status = Statistics."ENUM_ReportStatus".Submitted
+    )
+  };
+};

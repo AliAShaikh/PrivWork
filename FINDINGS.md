@@ -1,5 +1,11 @@
 # Findings
 
+## 2026-12-28 T9 report reopening
+- Added Edit to Forms 1-3 and fixed the existing Form 4 action to reopen submitted reports on active projects, refreshing the report after the status change. Inactive projects and mismatched project/site associations remain view-only.
+- Four reopening tests and the existing editability test passed on an isolated HSQLDB copy with host startup skipped. Model checks reported 0 errors; project lint reported 369 warnings.
+- The three page insertion scripts are one-time patches: re-executing the workforce patch fails with a duplicate widget name rather than leaving the page unchanged. Do not re-run them on pages that already have the button.
+- Studio Pro verification of all four forms and refresh behavior remains outstanding. Delete remains skipped and T9 is still in progress.
+
 ## 2026-12-27 T7 leading form
 - Added the Form 3 leading-indicator grid, leading-category visibility controls, save validation, add-indicator action and lagging-to-leading navigation.
 - Leading values require non-negative values and whole numbers unless the indicator allows decimals. Category selections and entered values are saved together only for editable reports.

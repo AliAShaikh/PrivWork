@@ -1,0 +1,51 @@
+mdl 1;
+
+/**
+ * @test A submitted report on an active project reopens as an editable draft
+ * @expect $Reopened = true
+ * @expect $Report/Status = Statistics.ENUM_ReportStatus.Draft
+ * @expect $Report/SubmittedDate = empty
+ * @expect $Editable = true
+ */
+$Project = create Core.Project_Profile (Project_ID = 940201, Project_Order_No = 'T-REOPEN') commit;
+$ProjectExt = create Statistics.ProjectExt (StartDate = parseDateTimeUTC('2020-01-01', 'yyyy-MM-dd'), Status = Statistics.ENUM_ProjectStatus.Active, Statistics.ProjectExt_CoreProject = $Project) commit;
+$Site = create Training.SiteProfile (SiteName = 'Reopen Site', Training.SiteProfile_Project_Profile = $Project) commit;
+$Report = create Statistics.MonthlyReport (ReportMonth = 1, ReportYear = 2020, Status = Statistics.ENUM_ReportStatus.Submitted, SubmittedDate = [%CurrentDateTime%], MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site) commit;
+$Reopened = call microflow Statistics.ACT_Report_Edit(Report = $Report);
+$Editable = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+/
+
+/**
+ * @test A submitted report on an inactive project remains submitted
+ * @expect $Reopened = false
+ * @expect $Report/Status = Statistics.ENUM_ReportStatus.Submitted
+ * @expect $Report/SubmittedDate != empty
+ */
+$Project = create Core.Project_Profile (Project_ID = 940202, Project_Order_No = 'T-REOPEN-INACTIVE') commit;
+$ProjectExt = create Statistics.ProjectExt (StartDate = parseDateTimeUTC('2020-01-01', 'yyyy-MM-dd'), Status = Statistics.ENUM_ProjectStatus.Inactive, Statistics.ProjectExt_CoreProject = $Project) commit;
+$Site = create Training.SiteProfile (SiteName = 'Inactive Reopen Site', Training.SiteProfile_Project_Profile = $Project) commit;
+$Report = create Statistics.MonthlyReport (ReportMonth = 1, ReportYear = 2020, Status = Statistics.ENUM_ReportStatus.Submitted, SubmittedDate = [%CurrentDateTime%], MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site) commit;
+$Reopened = call microflow Statistics.ACT_Report_Edit(Report = $Report);
+/
+
+/**
+ * @test A submitted report whose site belongs to another project stays submitted
+ * @expect $Reopened = false
+ * @expect $Report/Status = Statistics.ENUM_ReportStatus.Submitted
+ */
+$Project = create Core.Project_Profile (Project_ID = 940203, Project_Order_No = 'T-REOPEN-MISMATCH') commit;
+$ProjectExt = create Statistics.ProjectExt (StartDate = parseDateTimeUTC('2020-01-01', 'yyyy-MM-dd'), Status = Statistics.ENUM_ProjectStatus.Active, Statistics.ProjectExt_CoreProject = $Project) commit;
+$OtherProject = create Core.Project_Profile (Project_ID = 940204, Project_Order_No = 'T-REOPEN-OTHER') commit;
+$Site = create Training.SiteProfile (SiteName = 'Other Project Site', Training.SiteProfile_Project_Profile = $OtherProject) commit;
+$Report = create Statistics.MonthlyReport (Status = Statistics.ENUM_ReportStatus.Submitted, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site);
+$Reopened = call microflow Statistics.ACT_Report_Edit(Report = $Report);
+/
+
+/**
+ * @test A draft report cannot be reopened again
+ * @expect $Reopened = false
+ * @expect $Report/Status = Statistics.ENUM_ReportStatus.Draft
+ */
+$Report = create Statistics.MonthlyReport (Status = Statistics.ENUM_ReportStatus.Draft);
+$Reopened = call microflow Statistics.ACT_Report_Edit(Report = $Report);
+/
