@@ -1,0 +1,435 @@
+mdl 1;
+
+/**
+ * Returns the leading indicator rows for a monthly report.
+ *
+ * @param $Report The monthly report
+ * @returns Leading IndicatorValue rows
+ */
+create or modify microflow Statistics.DS_Leading_Values (
+  $Report: Statistics.MonthlyReport
+)
+returns List of Statistics.IndicatorValue
+folder 'Report/Leading'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  $Leading = create list of Statistics.IndicatorValue;
+  loop $Value in $Values
+  begin
+    retrieve $Definition from $Value/Statistics.IndicatorValue_IndicatorDefinition;
+    @merge(660, 130)
+    if $Definition != empty and $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Leading then
+      add $Value to $Leading;
+    end if;
+  end loop;
+  return $Leading;
+end;
+
+grant execute on microflow Statistics.DS_Leading_Values to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Updates the leading-form category visibility settings.
+ *
+ * @param $Report The monthly report
+ * @param $Form The leading indicator form
+ */
+create or modify microflow Statistics.SUB_Leading_Visibility (
+  $Report: Statistics.MonthlyReport,
+  $Form: Statistics.IndicatorForm
+)
+folder 'Report/Leading'
+begin
+  retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+  declare $ShowCivil Boolean = false;
+  declare $ShowETC Boolean = false;
+  declare $ShowMEP Boolean = false;
+  declare $ShowSPL Boolean = false;
+  declare $ShowSecurity Boolean = false;
+  declare $VisibleCategoryCount Integer = 0;
+  declare $HiddenCategoryCount Integer = 0;
+  loop $Category in $Categories
+  begin
+    if $Category/HasContractors and $Category/ShowInLeading then
+      set $VisibleCategoryCount = $VisibleCategoryCount + 1;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.Civil then
+        set $ShowCivil = true;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.ETC then
+        set $ShowETC = true;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.MEP then
+        set $ShowMEP = true;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.SPL then
+        set $ShowSPL = true;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.Security then
+        set $ShowSecurity = true;
+      end if;
+    else
+      set $HiddenCategoryCount = $HiddenCategoryCount + 1;
+    end if;
+  end loop;
+  change $Form (
+    ShowCivil = $ShowCivil,
+    ShowETC = $ShowETC,
+    ShowMEP = $ShowMEP,
+    ShowSPL = $ShowSPL,
+    ShowSecurity = $ShowSecurity,
+    VisibleCategoryCount = $VisibleCategoryCount,
+    HiddenCategoryCount = $HiddenCategoryCount
+  ) refresh;
+  commit $Form without events refresh;
+end;
+
+grant execute on microflow Statistics.SUB_Leading_Visibility to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Refreshes leading-form category visibility after a client-side checkbox change.
+ *
+ * @param $Report The monthly report
+ * @param $Form The leading indicator form
+ */
+create or modify nanoflow Statistics.NAV_Leading_Visibility (
+  $Report: Statistics.MonthlyReport,
+  $Form: Statistics.IndicatorForm
+)
+folder 'Report/Leading'
+begin
+  retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+  commit $Categories;
+  call microflow Statistics.SUB_Leading_Visibility(Report = $Report, Form = $Form);
+end;
+
+grant execute on nanoflow Statistics.NAV_Leading_Visibility to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Validates and saves leading indicator values.
+ *
+ * @param $Report The monthly report
+ * @param $Values Leading IndicatorValue rows
+ * @param $Categories Report category choices
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.SUB_Leading_SaveValues (
+  $Report: Statistics.MonthlyReport,
+  $Values: List of Statistics.IndicatorValue,
+  $Categories: List of Statistics.ReportCategory
+)
+returns Boolean
+folder 'Report/Leading'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  retrieve $ReportValues from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $ReportCategories from $Report/Statistics.ReportCategory_MonthlyReport;
+  $ValueCount = count $Values;
+  $ReportValueCount = count $ReportValues;
+  $CategoryCount = count $Categories;
+  $ReportCategoryCount = count $ReportCategories;
+  if $ValueCount != $ReportValueCount or $CategoryCount != $ReportCategoryCount then
+    show message 'The report data changed. Reopen the form and try again.' type Error;
+    return false;
+  end if;
+  declare $InvalidData Boolean = false;
+  loop $PassedValue in $Values
+  begin
+    $ValueBelongsToReport = contains $PassedValue in $ReportValues;
+    @merge(660, 130)
+    if not($ValueBelongsToReport) then
+      set $InvalidData = true;
+    end if;
+  end loop;
+  loop $PassedCategory in $Categories
+  begin
+    $CategoryBelongsToReport = contains $PassedCategory in $ReportCategories;
+    @merge(660, 130)
+    if not($CategoryBelongsToReport) or (not($PassedCategory/HasContractors) and $PassedCategory/ShowInLeading) then
+      set $InvalidData = true;
+    end if;
+  end loop;
+  if $InvalidData then
+    show message 'The report data changed. Reopen the form and try again.' type Error;
+    return false;
+  end if;
+  declare $InvalidLeadingValue Boolean = false;
+  loop $Value in $Values
+  begin
+    retrieve $Definition from $Value/Statistics.IndicatorValue_IndicatorDefinition;
+    @merge(910, 180)
+    if $Definition != empty and $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Leading then
+      if ($Value/SE != empty and ($Value/SE < 0.0 or (not($Definition/AllowDecimals) and round($Value/SE) != $Value/SE)))
+        or ($Value/Civil != empty and ($Value/Civil < 0.0 or (not($Definition/AllowDecimals) and round($Value/Civil) != $Value/Civil)))
+        or ($Value/ETC != empty and ($Value/ETC < 0.0 or (not($Definition/AllowDecimals) and round($Value/ETC) != $Value/ETC)))
+        or ($Value/MEP != empty and ($Value/MEP < 0.0 or (not($Definition/AllowDecimals) and round($Value/MEP) != $Value/MEP)))
+        or ($Value/SPL != empty and ($Value/SPL < 0.0 or (not($Definition/AllowDecimals) and round($Value/SPL) != $Value/SPL)))
+        or ($Value/Security != empty and ($Value/Security < 0.0 or (not($Definition/AllowDecimals) and round($Value/Security) != $Value/Security))) then
+        set $InvalidLeadingValue = true;
+      end if;
+    end if;
+  end loop;
+  if $InvalidLeadingValue then
+    show message 'Leading values must be non-negative whole numbers unless the indicator allows decimals.' type Error;
+    return false;
+  end if;
+  commit $Values without events;
+  commit $Categories without events;
+  change $Report (LeadingStatus = Statistics.ENUM_FormStatus.Draft);
+  commit $Report without events;
+  return true;
+end;
+
+grant execute on microflow Statistics.SUB_Leading_SaveValues to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Saves the report's leading indicator values.
+ *
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_Leading_Save (
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Leading'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+  $Success = call microflow Statistics.SUB_Leading_SaveValues(Report = $Report, Values = $Values, Categories = $Categories);
+  return $Success;
+end;
+
+grant execute on microflow Statistics.ACT_Leading_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Saves leading values and returns to the nanoflow caller.
+ *
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify nanoflow Statistics.NAV_Leading_Save (
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Leading'
+begin
+  $Saved = call microflow Statistics.ACT_Leading_Save(Report = $Report);
+  return $Saved;
+end;
+
+grant execute on nanoflow Statistics.NAV_Leading_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Saves the lagging values and reports whether the save succeeded.
+ *
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify nanoflow Statistics.NAV_Lagging_Save (
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Lagging'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+  $Saved = call microflow Statistics.SUB_Lagging_SaveValues(Report = $Report, Values = $Values, Categories = $Categories);
+  return $Saved;
+end;
+
+grant execute on nanoflow Statistics.NAV_Lagging_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Opens the Form 3 leading indicator grid.
+ *
+ * @param $Report The monthly report
+ * @param $Form The leading indicator form context
+ */
+create or modify page Statistics.Form3_Leading folder 'Report/Leading' (
+  Title: 'Form 3 - Leading',
+  Layout: WalkNTalk.PrintLayout,
+  Params: ( $IndicatorForm: Statistics.IndicatorForm, $MonthlyReport: Statistics.MonthlyReport )
+) {
+  layoutgrid lgLeading {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvLeadingForm (DataSource: $IndicatorForm, ReadOnlyStyle: Control) {
+          dynamictext txtTitle (Content: 'Form 3 - Leading Indicators', RenderMode: H2)
+          snippetcall scFormShell (Snippet: Statistics.SNIPP_FormShell, Params: (MonthlyReport = $MonthlyReport))
+          dynamictext txtCategoryChips (
+            Content: 'Category visibility: {1} visible - {2} hidden',
+            ContentParams: ({1} = VisibleCategoryCount, {2} = HiddenCategoryCount)
+          )
+          listview lvLeadingCategories (
+            DataSource: $MonthlyReport/Statistics.ReportCategory_MonthlyReport,
+            Editable: true,
+            Class: 'listview-horizontal'
+          ) {
+            dynamictext txtLeadingCategoryName (Content: '{1}', ContentParams: ({1} = Category))
+            checkbox cbShowLeadingCategory (
+              Label: 'Show category',
+              Attribute: ShowInLeading,
+              OnChange: call nanoflow Statistics.NAV_Leading_Visibility(Report = $MonthlyReport, Form = $IndicatorForm),
+              Editable: $currentObject/HasContractors and $MonthlyReport/CanEdit
+            )
+          }
+          listview lvLeadingValues (
+            DataSource: microflow Statistics.DS_Leading_Values(Report = $MonthlyReport),
+            Editable: true
+          ) {
+            dynamictext txtLeadingSection (
+              Content: '{1}',
+              ContentParams: ({1} = $currentObject/Statistics.IndicatorValue_IndicatorDefinition/Section),
+              RenderMode: H3
+            )
+            dynamictext txtLeadingIndicatorName (
+              Content: '{1}',
+              ContentParams: ({1} = $currentObject/Statistics.IndicatorValue_IndicatorDefinition/Name)
+            )
+            layoutgrid lgLeadingValues {
+              row {
+                column (DesktopWidth: 2) {
+                  textbox txtLeadingSE (
+                    Label: 'SE',
+                    Attribute: SE,
+                    Editable: $MonthlyReport/CanEdit
+                  )
+                }
+                column (DesktopWidth: 2) {
+                  textbox txtLeadingCivil (
+                    Label: 'Civil',
+                    Attribute: Civil,
+                    Visible: $IndicatorForm/ShowCivil,
+                    Editable: $MonthlyReport/CanEdit
+                  )
+                }
+                column (DesktopWidth: 2) {
+                  textbox txtLeadingETC (
+                    Label: 'ETC',
+                    Attribute: ETC,
+                    Visible: $IndicatorForm/ShowETC,
+                    Editable: $MonthlyReport/CanEdit
+                  )
+                }
+                column (DesktopWidth: 2) {
+                  textbox txtLeadingMEP (
+                    Label: 'MEP',
+                    Attribute: MEP,
+                    Visible: $IndicatorForm/ShowMEP,
+                    Editable: $MonthlyReport/CanEdit
+                  )
+                }
+                column (DesktopWidth: 2) {
+                  textbox txtLeadingSPL (
+                    Label: 'SPL',
+                    Attribute: SPL,
+                    Visible: $IndicatorForm/ShowSPL,
+                    Editable: $MonthlyReport/CanEdit
+                  )
+                }
+                column (DesktopWidth: 2) {
+                  textbox txtLeadingSecurity (
+                    Label: 'Security',
+                    Attribute: Security,
+                    Visible: $IndicatorForm/ShowSecurity,
+                    Editable: $MonthlyReport/CanEdit
+                  )
+                }
+              }
+            }
+          }
+          footer {
+            actionbutton btnSaveLeading (
+              Caption: 'Save',
+              Action: call nanoflow Statistics.NAV_Leading_Save(Report = $MonthlyReport),
+              ButtonStyle: Primary,
+              Visible: $MonthlyReport/CanEdit
+            )
+            actionbutton btnAddLeading (
+              Caption: 'Add Leading Indicator',
+              Action: call microflow Statistics.ACT_Indicator_AddNew(Report = $MonthlyReport, IndicatorType = Statistics.ENUM_IndicatorType.Leading),
+              Visible: $MonthlyReport/CanEdit
+            )
+          }
+        }
+      }
+    }
+  }
+};
+
+grant view on page Statistics.Form3_Leading to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Opens Form 2 or Form 3 for the requested indicator type.
+ *
+ * @param $Report The monthly report
+ * @returns The indicator form context
+ */
+create or modify microflow Statistics.ACT_IndicatorForm_Open (
+  $Report: Statistics.MonthlyReport,
+  $IndicatorType: enum Statistics.ENUM_IndicatorType
+)
+returns Statistics.IndicatorForm
+folder 'Report'
+begin
+  $Form = create Statistics.IndicatorForm (IndicatorType = $IndicatorType, IndicatorForm_MonthlyReport = $Report);
+  if $IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+    call microflow Statistics.SUB_RecalculateRates(Report = $Report, Form = $Form);
+    show page Statistics.Form2_Lagging(IndicatorForm = $Form, MonthlyReport = $Report);
+  else
+    call microflow Statistics.SUB_Leading_Visibility(Report = $Report, Form = $Form);
+    show page Statistics.Form3_Leading(IndicatorForm = $Form, MonthlyReport = $Report);
+  end if;
+  return $Form;
+end;
+
+grant execute on microflow Statistics.ACT_IndicatorForm_Open to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Opens the leading indicator form from the lagging form.
+ *
+ * @param $Report The monthly report
+ */
+create or modify nanoflow Statistics.NAV_Lagging_Next (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Lagging'
+begin
+  if $Report/CanEdit then
+    $Saved = call nanoflow Statistics.NAV_Lagging_Save(Report = $Report);
+    if not($Saved) then
+      return;
+    end if;
+  end if;
+  call microflow Statistics.ACT_IndicatorForm_Open(Report = $Report, IndicatorType = Statistics.ENUM_IndicatorType.Leading);
+  return;
+end;
+
+grant execute on nanoflow Statistics.NAV_Lagging_Next to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+alter page Statistics.Form2_Lagging {
+  replace dvLaggingForm.footer with {
+    footer {
+      actionbutton btnSaveLagging (
+        Caption: 'Save',
+        Action: call nanoflow Statistics.NAV_Lagging_Save(Report = $MonthlyReport),
+        ButtonStyle: Primary,
+        Visible: $MonthlyReport/CanEdit
+      )
+      actionbutton btnNextLeading (
+        Caption: 'Next',
+        Action: call nanoflow Statistics.NAV_Lagging_Next(Report = $MonthlyReport),
+        ButtonStyle: Primary,
+        Visible: $MonthlyReport/CanEdit
+      )
+      actionbutton btnAddLagging (
+        Caption: 'Add Lagging Indicator',
+        Action: call microflow Statistics.ACT_Indicator_AddNew(Report = $MonthlyReport, IndicatorType = Statistics.ENUM_IndicatorType.Lagging),
+        Visible: $MonthlyReport/CanEdit
+      )
+    }
+  };
+};
