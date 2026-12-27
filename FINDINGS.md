@@ -1,10 +1,14 @@
 # Findings
 
+## 2026-12-28 T9 completion
+- User confirmed Studio Pro verification and elected to finish T9 without report deletion, deferring submit-warning gaps for blank hazards and narratives and deselected contractor rows.
+- Final Mendix consistency check: 0 errors; lint: 0 errors and 369 warnings; quality score: 9/100. The full test suite could not be listed as one run because its test files mix MDL versions; earlier isolated reopening/editability tests passed 5/5.
+
 ## 2026-12-28 T9 report reopening
 - Added Edit to Forms 1-3 and fixed the existing Form 4 action to reopen submitted reports on active projects, refreshing the report after the status change. Inactive projects and mismatched project/site associations remain view-only.
 - Four reopening tests and the existing editability test passed on an isolated HSQLDB copy with host startup skipped. Model checks reported 0 errors; project lint reported 369 warnings.
 - The three page insertion scripts are one-time patches: re-executing the workforce patch fails with a duplicate widget name rather than leaving the page unchanged. Do not re-run them on pages that already have the button.
-- Studio Pro verification of all four forms and refresh behavior remains outstanding. Delete remains skipped and T9 is still in progress.
+- Subsequent user confirmation: Studio Pro verification is done; deletion remains skipped.
 
 ## 2026-12-27 T7 leading form
 - Added the Form 3 leading-indicator grid, leading-category visibility controls, save validation, add-indicator action and lagging-to-leading navigation.

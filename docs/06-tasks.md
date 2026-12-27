@@ -20,8 +20,8 @@
 - T7 Form3 - [done 2026-12-27]
   Script: mdlsource/statistics-t7-leading.mdl. Form3 leading grid, category visibility, add-indicator action, save validation and lagging-to-leading navigation implemented.
 -  T8 Form4 — [done 2026-12-27]
--  T9 Save/Next/Submit (warning list)/Edit (back to Draft)/Delete (password) — [in progress]
-      Delete report skipped by user; Edit correction remains pending Studio Pro verification.
+-  T9 Save/Next/Submit (warning list)/Edit (back to Draft)/Delete (password) — [done 2026-12-28]
+      Delete skipped; submit-warning gaps deferred by user (see 07-decisions.md). Studio Pro verification confirmed by user.
 -  T10 Dashboard: project + multi-site checkbox dropdown, KPIs + Detail Report (single/range/PTD; submitted only; aggregated over the
        selected sites), per-site progress, Highlights only for 1 site + single month
 -  T11 Admin pages
