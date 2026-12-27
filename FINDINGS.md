@@ -1,5 +1,11 @@
 # Findings
 
+## 2026-12-27 T6 rate calculation
+- Rates remain empty when their required incident inputs or hours are missing, or when total hours are zero. Explicit zero incident values produce zero rates; selected contractors with missing workforce entries or hours prevent contractor rates.
+- The focused HSQLDB tests passed 2/2 (20 assertions); the isolated regression suite passed 17/17 (77 assertions). Host startup was skipped and Statistics demo seeding was used for each test.
+- Script/reference check and second execution passed; model-unit hashes match. Mendix model check reported 0 errors; project lint reported 0 errors and 293 warnings; the quality report scored 9/100 with 0 consistency errors.
+- The rate table's awaiting-input presentation, live updates and category visibility controls remain unverified and unfinished. A standalone app was not started.
+
 ## 2026-12-25 T6 recovery and HSQLDB verification
 - The previous T6 cleanup mistakenly deleted nine untracked model-unit files, leaving the committed model unbuildable. With user approval, reconstructed T6 from the parent model and committed script; T6 documents have new internal IDs.
 - Compared all 1,343 existing model units with the reconstruction: none changed. The restored model has 1,352 matching units, no missing units and no hash mismatches; `mxcli docker check` reports 0 errors.

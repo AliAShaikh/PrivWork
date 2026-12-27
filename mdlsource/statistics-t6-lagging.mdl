@@ -56,10 +56,10 @@ begin
   $Selected = union $WithSPL with $Security;
 
   declare $SEHW Decimal = 0.0;
-  declare $SEF Decimal = 0.0;
-  declare $SELTC Decimal = 0.0;
-  declare $SERWC Decimal = 0.0;
-  declare $SEMTC Decimal = 0.0;
+  declare $SEF Decimal = empty;
+  declare $SELTC Decimal = empty;
+  declare $SERWC Decimal = empty;
+  declare $SEMTC Decimal = empty;
   loop $EntrySE in $Entries
   begin
     retrieve $SEEntryContractor from $EntrySE/Statistics.WorkforceEntry_Contractor;
@@ -73,17 +73,19 @@ begin
   begin
     retrieve $SEDfn from $ValueSE/Statistics.IndicatorValue_IndicatorDefinition;
     if $SEDfn != empty and $SEDfn/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
-      if $SEDfn/Code = 'F' and $ValueSE/SE != empty then set $SEF = $SEF + $ValueSE/SE; end if;
-      if $SEDfn/Code = 'LTC' and $ValueSE/SE != empty then set $SELTC = $SELTC + $ValueSE/SE; end if;
-      if $SEDfn/Code = 'RWC' and $ValueSE/SE != empty then set $SERWC = $SERWC + $ValueSE/SE; end if;
-      if $SEDfn/Code = 'MTC' and $ValueSE/SE != empty then set $SEMTC = $SEMTC + $ValueSE/SE; end if;
+      if $SEDfn/Code = 'F' then set $SEF = $ValueSE/SE; end if;
+      if $SEDfn/Code = 'LTC' then set $SELTC = $ValueSE/SE; end if;
+      if $SEDfn/Code = 'RWC' then set $SERWC = $ValueSE/SE; end if;
+      if $SEDfn/Code = 'MTC' then set $SEMTC = $ValueSE/SE; end if;
     end if;
   end loop;
 
-  declare $SETRIR Decimal = 0.0;
-  declare $SELTIFR Decimal = 0.0;
-  if $SEHW > 0.0 then
+  declare $SETRIR Decimal = empty;
+  declare $SELTIFR Decimal = empty;
+  if $SEHW > 0.0 and $SEF != empty and $SELTC != empty and $SERWC != empty and $SEMTC != empty then
     set $SETRIR = (($SEF + $SELTC + $SERWC + $SEMTC) * 200000.0) div $SEHW;
+  end if;
+  if $SEHW > 0.0 and $SELTC != empty then
     set $SELTIFR = ($SELTC * 200000.0) div $SEHW;
   end if;
   $SERow = create Statistics.RateRow (
@@ -95,19 +97,29 @@ begin
   add $SERow to $Form/Statistics.IndicatorForm_RateRow;
 
   declare $ConHW Decimal = 0.0;
+  declare $ConEntryCount Integer = 0;
+  declare $ConHoursComplete Boolean = true;
   loop $EntryCon in $Entries
   begin
     retrieve $ConEntryContractor from $EntryCon/Statistics.WorkforceEntry_Contractor;
-    if $ConEntryContractor != empty and $EntryCon/ManHours != empty then
+    if $ConEntryContractor != empty then
       $SelectedConEntry = contains $ConEntryContractor in $Selected;
-      if $SelectedConEntry then set $ConHW = $ConHW + $EntryCon/ManHours; end if;
+      if $SelectedConEntry then
+        set $ConEntryCount = $ConEntryCount + 1;
+        if $EntryCon/ManHours = empty then
+          set $ConHoursComplete = false;
+        else
+          set $ConHW = $ConHW + $EntryCon/ManHours;
+        end if;
+      end if;
     end if;
   end loop;
 
-  declare $ConF Decimal = 0.0;
-  declare $ConLTC Decimal = 0.0;
-  declare $ConRWC Decimal = 0.0;
-  declare $ConMTC Decimal = 0.0;
+  declare $ConF Decimal = empty;
+  declare $ConLTC Decimal = empty;
+  declare $ConRWC Decimal = empty;
+  declare $ConMTC Decimal = empty;
+  $SelectedCount = count $Selected;
   $CivilCount = count $Civil;
   $ETCCount = count $ETC;
   $MEPCount = count $MEP;
@@ -118,22 +130,37 @@ begin
     retrieve $ConDfn from $ValueCon/Statistics.IndicatorValue_IndicatorDefinition;
     if $ConDfn != empty and $ConDfn/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
       declare $ConValue Decimal = 0.0;
-    if $CivilCount > 0 and $ValueCon/Civil != empty then set $ConValue = $ConValue + $ValueCon/Civil; end if;
-    if $ETCCount > 0 and $ValueCon/ETC != empty then set $ConValue = $ConValue + $ValueCon/ETC; end if;
-    if $MEPCount > 0 and $ValueCon/MEP != empty then set $ConValue = $ConValue + $ValueCon/MEP; end if;
-    if $SPLCount > 0 and $ValueCon/SPL != empty then set $ConValue = $ConValue + $ValueCon/SPL; end if;
-    if $SecurityCount > 0 and $ValueCon/Security != empty then set $ConValue = $ConValue + $ValueCon/Security; end if;
-      if $ConDfn/Code = 'F' then set $ConF = $ConF + $ConValue; end if;
-      if $ConDfn/Code = 'LTC' then set $ConLTC = $ConLTC + $ConValue; end if;
-      if $ConDfn/Code = 'RWC' then set $ConRWC = $ConRWC + $ConValue; end if;
-      if $ConDfn/Code = 'MTC' then set $ConMTC = $ConMTC + $ConValue; end if;
+      declare $ConValueComplete Boolean = $SelectedCount > 0;
+      if $CivilCount > 0 then
+        if $ValueCon/Civil = empty then set $ConValueComplete = false; else set $ConValue = $ConValue + $ValueCon/Civil; end if;
+      end if;
+      if $ETCCount > 0 then
+        if $ValueCon/ETC = empty then set $ConValueComplete = false; else set $ConValue = $ConValue + $ValueCon/ETC; end if;
+      end if;
+      if $MEPCount > 0 then
+        if $ValueCon/MEP = empty then set $ConValueComplete = false; else set $ConValue = $ConValue + $ValueCon/MEP; end if;
+      end if;
+      if $SPLCount > 0 then
+        if $ValueCon/SPL = empty then set $ConValueComplete = false; else set $ConValue = $ConValue + $ValueCon/SPL; end if;
+      end if;
+      if $SecurityCount > 0 then
+        if $ValueCon/Security = empty then set $ConValueComplete = false; else set $ConValue = $ConValue + $ValueCon/Security; end if;
+      end if;
+      if $ConValueComplete then
+        if $ConDfn/Code = 'F' then set $ConF = $ConValue; end if;
+        if $ConDfn/Code = 'LTC' then set $ConLTC = $ConValue; end if;
+        if $ConDfn/Code = 'RWC' then set $ConRWC = $ConValue; end if;
+        if $ConDfn/Code = 'MTC' then set $ConMTC = $ConValue; end if;
+      end if;
     end if;
   end loop;
 
-  declare $ConTRIR Decimal = 0.0;
-  declare $ConLTIFR Decimal = 0.0;
-  if $ConHW > 0.0 then
+  declare $ConTRIR Decimal = empty;
+  declare $ConLTIFR Decimal = empty;
+  if $ConHoursComplete and $ConEntryCount = $SelectedCount and $ConHW > 0.0 and $ConF != empty and $ConLTC != empty and $ConRWC != empty and $ConMTC != empty then
     set $ConTRIR = (($ConF + $ConLTC + $ConRWC + $ConMTC) * 200000.0) div $ConHW;
+  end if;
+  if $ConHoursComplete and $ConEntryCount = $SelectedCount and $ConHW > 0.0 and $ConLTC != empty then
     set $ConLTIFR = ($ConLTC * 200000.0) div $ConHW;
   end if;
   $ConRow = create Statistics.RateRow (
@@ -149,43 +176,58 @@ begin
   begin
     if $Category/ShowInLagging then
       declare $CategoryHW Decimal = 0.0;
+      declare $CategoryEntryCount Integer = 0;
+      declare $CategorySelectedCount Integer = 0;
+      declare $CategoryHoursComplete Boolean = true;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.Civil then set $CategorySelectedCount = $CivilCount; end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.ETC then set $CategorySelectedCount = $ETCCount; end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.MEP then set $CategorySelectedCount = $MEPCount; end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.SPL then set $CategorySelectedCount = $SPLCount; end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.Security then set $CategorySelectedCount = $SecurityCount; end if;
       loop $EntryCategory in $Entries
       begin
         retrieve $CategoryEntryContractor from $EntryCategory/Statistics.WorkforceEntry_Contractor;
         if $CategoryEntryContractor != empty then
           $SelectedCategoryEntry = contains $CategoryEntryContractor in $Selected;
           $EntryCategoryGroup = call microflow Statistics.SUB_CategoryToGroup(Category = $CategoryEntryContractor/Category);
-          if $SelectedCategoryEntry and $EntryCategoryGroup = $Category/Category and $EntryCategory/ManHours != empty then
-            set $CategoryHW = $CategoryHW + $EntryCategory/ManHours;
+          if $SelectedCategoryEntry and $EntryCategoryGroup = $Category/Category then
+            set $CategoryEntryCount = $CategoryEntryCount + 1;
+            if $EntryCategory/ManHours = empty then
+              set $CategoryHoursComplete = false;
+            else
+              set $CategoryHW = $CategoryHW + $EntryCategory/ManHours;
+            end if;
           end if;
         end if;
       end loop;
 
-      declare $CategoryF Decimal = 0.0;
-      declare $CategoryLTC Decimal = 0.0;
-      declare $CategoryRWC Decimal = 0.0;
-      declare $CategoryMTC Decimal = 0.0;
+      declare $CategoryF Decimal = empty;
+      declare $CategoryLTC Decimal = empty;
+      declare $CategoryRWC Decimal = empty;
+      declare $CategoryMTC Decimal = empty;
       loop $ValueCategory in $Values
       begin
         retrieve $CategoryDfn from $ValueCategory/Statistics.IndicatorValue_IndicatorDefinition;
         if $CategoryDfn != empty and $CategoryDfn/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
-          declare $CategoryValue Decimal = 0.0;
-          if $Category/Category = Statistics.ENUM_ReportingGroup.Civil and $ValueCategory/Civil != empty then set $CategoryValue = $ValueCategory/Civil; end if;
-          if $Category/Category = Statistics.ENUM_ReportingGroup.ETC and $ValueCategory/ETC != empty then set $CategoryValue = $ValueCategory/ETC; end if;
-          if $Category/Category = Statistics.ENUM_ReportingGroup.MEP and $ValueCategory/MEP != empty then set $CategoryValue = $ValueCategory/MEP; end if;
-          if $Category/Category = Statistics.ENUM_ReportingGroup.SPL and $ValueCategory/SPL != empty then set $CategoryValue = $ValueCategory/SPL; end if;
-          if $Category/Category = Statistics.ENUM_ReportingGroup.Security and $ValueCategory/Security != empty then set $CategoryValue = $ValueCategory/Security; end if;
-          if $CategoryDfn/Code = 'F' then set $CategoryF = $CategoryF + $CategoryValue; end if;
-          if $CategoryDfn/Code = 'LTC' then set $CategoryLTC = $CategoryLTC + $CategoryValue; end if;
-          if $CategoryDfn/Code = 'RWC' then set $CategoryRWC = $CategoryRWC + $CategoryValue; end if;
-          if $CategoryDfn/Code = 'MTC' then set $CategoryMTC = $CategoryMTC + $CategoryValue; end if;
+          declare $CategoryValue Decimal = empty;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.Civil then set $CategoryValue = $ValueCategory/Civil; end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.ETC then set $CategoryValue = $ValueCategory/ETC; end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.MEP then set $CategoryValue = $ValueCategory/MEP; end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.SPL then set $CategoryValue = $ValueCategory/SPL; end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.Security then set $CategoryValue = $ValueCategory/Security; end if;
+          if $CategoryDfn/Code = 'F' then set $CategoryF = $CategoryValue; end if;
+          if $CategoryDfn/Code = 'LTC' then set $CategoryLTC = $CategoryValue; end if;
+          if $CategoryDfn/Code = 'RWC' then set $CategoryRWC = $CategoryValue; end if;
+          if $CategoryDfn/Code = 'MTC' then set $CategoryMTC = $CategoryValue; end if;
         end if;
       end loop;
 
-      declare $CategoryTRIR Decimal = 0.0;
-      declare $CategoryLTIFR Decimal = 0.0;
-      if $CategoryHW > 0.0 then
+      declare $CategoryTRIR Decimal = empty;
+      declare $CategoryLTIFR Decimal = empty;
+      if $CategoryHoursComplete and $CategoryEntryCount = $CategorySelectedCount and $CategoryHW > 0.0 and $CategoryF != empty and $CategoryLTC != empty and $CategoryRWC != empty and $CategoryMTC != empty then
         set $CategoryTRIR = (($CategoryF + $CategoryLTC + $CategoryRWC + $CategoryMTC) * 200000.0) div $CategoryHW;
+      end if;
+      if $CategoryHoursComplete and $CategoryEntryCount = $CategorySelectedCount and $CategoryHW > 0.0 and $CategoryLTC != empty then
         set $CategoryLTIFR = ($CategoryLTC * 200000.0) div $CategoryHW;
       end if;
       $CategoryRow = create Statistics.RateRow (

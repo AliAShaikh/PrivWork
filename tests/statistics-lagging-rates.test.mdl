@@ -1,0 +1,143 @@
+mdl 1;
+
+/**
+ * @setup Statistics.ASU_Statistics
+ */
+
+/**
+ * @test SE rates distinguish missing inputs, explicit zeros and zero hours
+ * @expect $InitialTRIR = 20.0
+ * @expect $InitialLTIFR = 4.0
+ * @expect $MissingTRIR = empty
+ * @expect $AvailableLTIFR = 4.0
+ * @expect $ZeroTRIR = 0.0
+ * @expect $ZeroLTIFR = 0.0
+ * @expect $NoHoursTRIR = empty
+ * @expect $NoHoursLTIFR = empty
+ */
+retrieve $Site from Training.SiteProfile where [SiteName = 'Islamabad Site'] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2026][ReportMonth = 6] first;
+retrieve $SEEntry from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][ReportGroup = Statistics.ENUM_ReportingGroup.SE] first;
+retrieve $FDef from Statistics.IndicatorDefinition where [Code = 'F'] first;
+retrieve $LTCDef from Statistics.IndicatorDefinition where [Code = 'LTC'] first;
+retrieve $RWCDef from Statistics.IndicatorDefinition where [Code = 'RWC'] first;
+retrieve $MTCDef from Statistics.IndicatorDefinition where [Code = 'MTC'] first;
+retrieve $F from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $FDef] first;
+retrieve $LTC from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $LTCDef] first;
+retrieve $RWC from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $RWCDef] first;
+retrieve $MTC from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $MTCDef] first;
+change $SEEntry (ManHours = 100000.0) commit without events;
+change $F (SE = 1.0) commit without events;
+change $LTC (SE = 2.0) commit without events;
+change $RWC (SE = 3.0) commit without events;
+change $MTC (SE = 4.0) commit without events;
+$Form = create Statistics.IndicatorForm (IndicatorType = Statistics.ENUM_IndicatorType.Lagging, IndicatorForm_MonthlyReport = $Report);
+call microflow Statistics.SUB_RecalculateRates(Report = $Report, Form = $Form);
+retrieve $Rows from $Form/Statistics.IndicatorForm_RateRow;
+$SE = find $Rows where $currentObject/ReportGroup = Statistics.ENUM_ReportingGroup.SE and not($currentObject/IsContractorTotal);
+declare $InitialTRIR Decimal = $SE/TRIR;
+declare $InitialLTIFR Decimal = $SE/LTIFR;
+change $F (SE = empty) commit without events;
+call microflow Statistics.SUB_RecalculateRates(Report = $Report, Form = $Form);
+retrieve $MissingRows from $Form/Statistics.IndicatorForm_RateRow;
+$MissingSE = find $MissingRows where $currentObject/ReportGroup = Statistics.ENUM_ReportingGroup.SE and not($currentObject/IsContractorTotal);
+declare $MissingTRIR Decimal = $MissingSE/TRIR;
+declare $AvailableLTIFR Decimal = $MissingSE/LTIFR;
+change $F (SE = 0.0) commit without events;
+change $LTC (SE = 0.0) commit without events;
+change $RWC (SE = 0.0) commit without events;
+change $MTC (SE = 0.0) commit without events;
+call microflow Statistics.SUB_RecalculateRates(Report = $Report, Form = $Form);
+retrieve $ZeroRows from $Form/Statistics.IndicatorForm_RateRow;
+$ZeroSE = find $ZeroRows where $currentObject/ReportGroup = Statistics.ENUM_ReportingGroup.SE and not($currentObject/IsContractorTotal);
+declare $ZeroTRIR Decimal = $ZeroSE/TRIR;
+declare $ZeroLTIFR Decimal = $ZeroSE/LTIFR;
+change $SEEntry (ManHours = 0.0) commit without events;
+call microflow Statistics.SUB_RecalculateRates(Report = $Report, Form = $Form);
+retrieve $NoHoursRows from $Form/Statistics.IndicatorForm_RateRow;
+$NoHoursSE = find $NoHoursRows where $currentObject/ReportGroup = Statistics.ENUM_ReportingGroup.SE and not($currentObject/IsContractorTotal);
+declare $NoHoursTRIR Decimal = $NoHoursSE/TRIR;
+declare $NoHoursLTIFR Decimal = $NoHoursSE/LTIFR;
+/
+
+/**
+ * @test Contractor rates use selected categories and require complete inputs
+ * @expect $TotalTRIR = 5.0
+ * @expect $TotalLTIFR = 1.0
+ * @expect $CivilTRIR = 4.0
+ * @expect $CivilLTIFR = 2.0
+ * @expect $PartialTRIR = empty
+ * @expect $PartialLTIFR = 1.0
+ * @expect $MissingHoursTRIR = empty
+ * @expect $MissingHoursLTIFR = empty
+ * @expect $RemainingTRIR = 4.0
+ * @expect $RemainingLTIFR = 2.0
+ * @expect $MissingEntryTRIR = empty
+ * @expect $MissingEntryLTIFR = empty
+ */
+retrieve $Site from Training.SiteProfile where [SiteName = 'Islamabad Site'] first;
+retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2026][ReportMonth = 6] first;
+retrieve $CivilExisting from $Report/Statistics.MonthlyReport_Civil;
+retrieve $ETCExisting from $Report/Statistics.MonthlyReport_ETC;
+$CivilContractor = head $CivilExisting;
+$ETCContractor = head $ETCExisting;
+$CivilSelection = create list of Statistics.Contractor;
+$ETCSelection = create list of Statistics.Contractor;
+$None = create list of Statistics.Contractor;
+add $CivilContractor to $CivilSelection;
+add $ETCContractor to $ETCSelection;
+change $Report (MonthlyReport_Civil = $CivilSelection, MonthlyReport_ETC = $ETCSelection, MonthlyReport_MEP = $None, MonthlyReport_SPL = $None, MonthlyReport_Security = $None) commit without events;
+retrieve $CivilEntry from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][Statistics.WorkforceEntry_Contractor = $CivilContractor] first;
+retrieve $ETCEntry from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][Statistics.WorkforceEntry_Contractor = $ETCContractor] first;
+retrieve $CivilCategory from Statistics.ReportCategory where [Statistics.ReportCategory_MonthlyReport = $Report][Category = Statistics.ENUM_ReportingGroup.Civil] first;
+change $CivilCategory (ShowInLagging = true) commit without events;
+change $CivilEntry (ManHours = 100000.0) commit without events;
+change $ETCEntry (ManHours = 100000.0) commit without events;
+retrieve $FDef from Statistics.IndicatorDefinition where [Code = 'F'] first;
+retrieve $LTCDef from Statistics.IndicatorDefinition where [Code = 'LTC'] first;
+retrieve $RWCDef from Statistics.IndicatorDefinition where [Code = 'RWC'] first;
+retrieve $MTCDef from Statistics.IndicatorDefinition where [Code = 'MTC'] first;
+retrieve $F from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $FDef] first;
+retrieve $LTC from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $LTCDef] first;
+retrieve $RWC from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $RWCDef] first;
+retrieve $MTC from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $MTCDef] first;
+change $F (Civil = 1.0, ETC = 2.0) commit without events;
+change $LTC (Civil = 1.0, ETC = 0.0) commit without events;
+change $RWC (Civil = 0.0, ETC = 1.0) commit without events;
+change $MTC (Civil = 0.0, ETC = 0.0) commit without events;
+$Form = create Statistics.IndicatorForm (IndicatorType = Statistics.ENUM_IndicatorType.Lagging, IndicatorForm_MonthlyReport = $Report);
+call microflow Statistics.SUB_RecalculateRates(Report = $Report, Form = $Form);
+retrieve $Rows from $Form/Statistics.IndicatorForm_RateRow;
+$Total = find $Rows where $currentObject/IsContractorTotal;
+$Civil = find $Rows where $currentObject/ReportGroup = Statistics.ENUM_ReportingGroup.Civil and not($currentObject/IsContractorTotal);
+declare $TotalTRIR Decimal = $Total/TRIR;
+declare $TotalLTIFR Decimal = $Total/LTIFR;
+declare $CivilTRIR Decimal = $Civil/TRIR;
+declare $CivilLTIFR Decimal = $Civil/LTIFR;
+change $MTC (ETC = empty) commit without events;
+call microflow Statistics.SUB_RecalculateRates(Report = $Report, Form = $Form);
+retrieve $PartialRows from $Form/Statistics.IndicatorForm_RateRow;
+$Partial = find $PartialRows where $currentObject/IsContractorTotal;
+declare $PartialTRIR Decimal = $Partial/TRIR;
+declare $PartialLTIFR Decimal = $Partial/LTIFR;
+change $ETCEntry (ManHours = empty) commit without events;
+call microflow Statistics.SUB_RecalculateRates(Report = $Report, Form = $Form);
+retrieve $MissingHoursRows from $Form/Statistics.IndicatorForm_RateRow;
+$MissingHours = find $MissingHoursRows where $currentObject/IsContractorTotal;
+declare $MissingHoursTRIR Decimal = $MissingHours/TRIR;
+declare $MissingHoursLTIFR Decimal = $MissingHours/LTIFR;
+change $Report (MonthlyReport_ETC = $None) commit without events;
+call microflow Statistics.SUB_RecalculateRates(Report = $Report, Form = $Form);
+retrieve $RemainingRows from $Form/Statistics.IndicatorForm_RateRow;
+$Remaining = find $RemainingRows where $currentObject/IsContractorTotal;
+declare $RemainingTRIR Decimal = $Remaining/TRIR;
+declare $RemainingLTIFR Decimal = $Remaining/LTIFR;
+$NewContractor = create Statistics.Contractor (Name = 'Rate test missing entry', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true) commit;
+add $NewContractor to $CivilSelection;
+change $Report (MonthlyReport_Civil = $CivilSelection) commit without events;
+call microflow Statistics.SUB_RecalculateRates(Report = $Report, Form = $Form);
+retrieve $MissingEntryRows from $Form/Statistics.IndicatorForm_RateRow;
+$MissingEntry = find $MissingEntryRows where $currentObject/IsContractorTotal;
+declare $MissingEntryTRIR Decimal = $MissingEntry/TRIR;
+declare $MissingEntryLTIFR Decimal = $MissingEntry/LTIFR;
+/
