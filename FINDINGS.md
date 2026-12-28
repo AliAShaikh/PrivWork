@@ -1,5 +1,11 @@
 # Findings
 
+## 2026-12-28 T10 dashboard detail data source
+- Added `DS_Dashboard_DetailRows` for submitted reports in the selected project, period and sites, including hours/headcount, category indicator values and weighted period/PTD rates. Indicator values are retrieved in one project/date-scoped query rather than one query per report.
+- Added a regression test with a selected submitted report; it verifies period and PTD hours, headcount and a leading-indicator value. All 29 tests passed when the MDL 1 and MDL 0 test files were run as separate suites; a single `tests/` invocation is rejected because the repository mixes MDL versions.
+- The flow passed syntax/reference checks, and `mxcli diff` reported 0 new, modified or removed documents after the script was applied and the flow was laid out. `mxcli docker check` reported 0 errors.
+- Lint reports 0 errors, 416 warnings and 999 info; the new flow's two loop-placement warnings were cleared by laying out only this flow with `true-right-false-down`. The project quality report remains 9/100 and flags this 109-activity, complexity-94 data source for possible decomposition. No page was wired in this batch; Studio Pro/browser verification is pending.
+
 ## 2026-12-28 T10 dashboard selection refresh
 - Added change actions to the month and range inputs and client refreshes for period and site selection. Project changes already invoke the period handler.
 - Both MDL scripts passed reference checks, and their second execution left the model unchanged. `mxcli docker check` reported 0 errors.

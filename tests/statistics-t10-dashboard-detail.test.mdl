@@ -1,0 +1,72 @@
+mdl 1;
+
+/**
+ * @test Selected submitted report values appear in detail and PTD rows
+ * @expect $HoursRow/SE = 150.0
+ * @expect $HoursRow/PTDTotal = 150.0
+ * @expect $HeadcountRow/SE = 20.0
+ * @expect $HeadcountRow/PTDTotal = 20.0
+ * @expect $IndicatorRow/SE = 7.0
+ * @expect $IndicatorRow/PTDTotal = 7.0
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+if $ProjectExt = empty then
+  $NewProjectExt = create Statistics.ProjectExt (
+    StartDate = parseDateTimeUTC('2045-01-01', 'yyyy-MM-dd'),
+    ProjectExt_CoreProject = $Project
+  );
+  commit $NewProjectExt without events;
+else
+  change $ProjectExt (StartDate = parseDateTimeUTC('2045-01-01', 'yyyy-MM-dd'));
+  commit $ProjectExt without events;
+end if;
+
+$Report = create Statistics.MonthlyReport (
+  ReportMonth = 1,
+  ReportYear = 2045,
+  PeriodStart = parseDateTimeUTC('2045-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project,
+  MonthlyReport_SiteProfile = $Site
+);
+commit $Report without events;
+$Entry = create Statistics.WorkforceEntry (
+  ReportGroup = Statistics.ENUM_ReportingGroup.SE,
+  Headcount = 20,
+  ManHours = 150.0,
+  WorkforceEntry_MonthlyReport = $Report
+);
+commit $Entry without events;
+$Definition = create Statistics.IndicatorDefinition (
+  Code = 'T10TEST-204501',
+  Name = 'T10 test indicator',
+  IndicatorType = Statistics.ENUM_IndicatorType.Leading,
+  Section = 'Environment',
+  SortOrder = 9999,
+  EffectiveFrom = parseDateTimeUTC('2045-01-01', 'yyyy-MM-dd')
+);
+commit $Definition without events;
+$IndicatorValue = create Statistics.IndicatorValue (
+  SE = 7.0,
+  IndicatorValue_MonthlyReport = $Report,
+  IndicatorValue_IndicatorDefinition = $Definition
+);
+commit $IndicatorValue without events;
+
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 1,
+  ReportYear = 2045,
+  DashboardSelection_CoreProject = $Project,
+  DashboardSelection_SiteProfiles = $Sites
+);
+$Rows = call microflow Statistics.DS_Dashboard_DetailRows(Selection = $Selection);
+$HoursRow = find $Rows by RowLabel = 'Hours Worked';
+$HeadcountRow = find $Rows by RowLabel = 'Headcount';
+$IndicatorRow = find $Rows by RowLabel = 'T10 test indicator';
+/
