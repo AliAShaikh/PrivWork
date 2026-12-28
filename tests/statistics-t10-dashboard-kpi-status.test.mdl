@@ -1,0 +1,36 @@
+mdl 1;
+
+/**
+ * @test KPI status uses configured limits and reports missing configuration first
+ * @expect $NoThreshold = 'Not configured'
+ * @expect $LowerOnTarget = 'On target'
+ * @expect $LowerReview = 'Review'
+ * @expect $LowerAttention = 'Immediate attention'
+ * @expect $HigherOnTarget = 'On target'
+ * @expect $HigherReview = 'Review'
+ * @expect $HigherAttention = 'Immediate attention'
+ * @expect $MissingValue = 'Awaiting inputs'
+ */
+$NoThreshold = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'T10 KPI Missing', Value = empty);
+$LowerThreshold = create Statistics.KPIThreshold (
+  KPIName = 'T10 KPI Lower',
+  GreenLimit = 5.0,
+  AmberLimit = 10.0,
+  HigherIsBetter = false
+);
+commit $LowerThreshold without events;
+$LowerOnTarget = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'T10 KPI Lower', Value = 4.0);
+$LowerReview = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'T10 KPI Lower', Value = 7.0);
+$LowerAttention = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'T10 KPI Lower', Value = 11.0);
+$HigherThreshold = create Statistics.KPIThreshold (
+  KPIName = 'T10 KPI Higher',
+  GreenLimit = 10.0,
+  AmberLimit = 5.0,
+  HigherIsBetter = true
+);
+commit $HigherThreshold without events;
+$HigherOnTarget = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'T10 KPI Higher', Value = 11.0);
+$HigherReview = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'T10 KPI Higher', Value = 7.0);
+$HigherAttention = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'T10 KPI Higher', Value = 4.0);
+$MissingValue = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'T10 KPI Lower', Value = empty);
+/

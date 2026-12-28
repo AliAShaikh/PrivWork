@@ -169,3 +169,12 @@
 - The project lint after the follow-up reported 0 errors, 367 warnings and 978 informational findings. The quality report scored 9/100, with 0 consistency errors, 79 consistency warnings and 4 deprecations; rule DESIGN002 could not run.
 - Form 4 implementation is complete. Browser/Studio Pro interaction checks for uploads, save/reopen, submit, view-only behavior, and Form 3 navigation remain outstanding. Java compilation, upload processing/callbacks, and concurrent upload/submission behavior have not been verified.
 - A prior test invocation removed the existing `setso_ehs_test` HSQLDB file database before recreating it, and a prior local app was started without disabling scheduled events. Future tests must use an isolated copy with scheduled events disabled.
+
+## 2026-12-28 T10 dashboard progress
+- Connected the dashboard project/site selectors to access-filtered option sources, added project/contact/status labels, and replaced report-only progress with per-site progress rows and form-opening actions.
+- Added PTD period initialization from project start through the previous calendar month, with editable range controls for non-PTD ranges.
+- In range mode, per-site report progress now follows the range's end month.
+- Added the rate-threshold status helper and a focused regression test covering lower-/higher-is-better thresholds, all status bands, missing thresholds and missing values.
+- The affected MDL scripts passed `mxcli check`; repeat execution reported unchanged documents. The focused KPI test passed 1/1 with 8 assertions in an isolated HSQLDB copy. `mxcli docker check` passed with 0 errors after `mxcli fix widgets` repaired stale Combo box definitions.
+- The final project lint reported 0 errors, 404 warnings and 996 info findings; the quality report scored 9/100 with no Mendix consistency errors. DESIGN002 could not run because this mxcli build does not support its expected layout field.
+- KPI cards and Detail Report aggregation remain pending; browser and Studio Pro interaction checks remain outstanding.

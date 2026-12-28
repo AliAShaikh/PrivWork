@@ -1,0 +1,47 @@
+mdl 1;
+
+/**
+ * Sets the dashboard range to project start through the previous calendar month when PTD is enabled.
+ */
+create or modify microflow Statistics.ACT_Dashboard_PeriodChanged (
+  $Selection: Statistics.DashboardSelection
+)
+returns boolean
+folder 'Dashboard'
+begin
+  if not($Selection/UsePTD) then
+    return true;
+  end if;
+
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  if $Project = empty then
+    change $Selection (UsePTD = false);
+    show message 'Select a project before using PTD.' type Warning;
+    return false;
+  end if;
+
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where [Statistics.ProjectExt_CoreProject = $Project]
+    first;
+  if $ProjectExt = empty then
+    change $Selection (UsePTD = false);
+    show message 'Project start date is not configured; PTD cannot be calculated.' type Warning;
+    return false;
+  end if;
+
+  declare $PreviousMonth DateTime = addMonthsUTC(trimToMonthsUTC([%CurrentDateTime%]), -1);
+  declare $FromMonth Integer = parseInteger(formatDateTimeUTC($ProjectExt/StartDate, 'M'));
+  declare $FromYear Integer = parseInteger(formatDateTimeUTC($ProjectExt/StartDate, 'yyyy'));
+  declare $ToMonth Integer = parseInteger(formatDateTimeUTC($PreviousMonth, 'M'));
+  declare $ToYear Integer = parseInteger(formatDateTimeUTC($PreviousMonth, 'yyyy'));
+  change $Selection (
+    IsRangeMode = true,
+    FromMonth = $FromMonth,
+    FromYear = $FromYear,
+    ToMonth = $ToMonth,
+    ToYear = $ToYear
+  );
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Dashboard_PeriodChanged to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;

@@ -24,6 +24,7 @@
       Delete skipped; submit-warning gaps deferred by user (see 07-decisions.md). Studio Pro verification confirmed by user.
 -  T10 Dashboard: project + multi-site checkbox dropdown, KPIs + Detail Report (single/range/PTD; submitted only; aggregated over the
        selected sites), per-site progress, Highlights only for 1 site + single month
+       — [in progress]
 -  T11 Admin pages
 -  T12 Export PDF (cards + Detail Report for the selected sites + Highlights for 1 site + single month)
 -  T13 Charts — PHASE 2, BLOCKED until approved (see 07 OPEN)

@@ -1,0 +1,82 @@
+mdl 1;
+
+/**
+ * Returns one progress row per selected site for the selected month, including missing reports.
+ */
+create or modify microflow Statistics.DS_Dashboard_ProgressRows (
+  $Selection: Statistics.DashboardSelection
+)
+returns list of Statistics.DashboardProgress
+folder 'Dashboard'
+begin
+  $Rows = create list of Statistics.DashboardProgress;
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  retrieve $Sites from $Selection/Statistics.DashboardSelection_SiteProfiles;
+  declare $ProgressMonth Integer = $Selection/ReportMonth;
+  declare $ProgressYear Integer = $Selection/ReportYear;
+  if $Selection/IsRangeMode then
+    set $ProgressMonth = $Selection/ToMonth;
+    set $ProgressYear = $Selection/ToYear;
+  end if;
+  @caption 'Selection complete?'
+  if $Project = empty or $Sites = empty
+    or $ProgressMonth = empty or $ProgressYear = empty then
+    return $Rows;
+  end if;
+
+  retrieve $Reports from Statistics.MonthlyReport
+    where [Statistics.MonthlyReport_CoreProject = $Project]
+    [ReportMonth = $ProgressMonth]
+    [ReportYear = $ProgressYear];
+
+  loop $Site in $Sites
+  begin
+    $Report = find $Reports where $currentObject/Statistics.MonthlyReport_SiteProfile = $Site;
+    declare $ReportStatus String = 'No report';
+    declare $WorkforceStatus String = 'Not started';
+    declare $LaggingStatus String = 'Not started';
+    declare $LeadingStatus String = 'Not started';
+    declare $HighlightsStatus String = 'Not started';
+
+    if $Report != empty then
+      @caption 'Report submitted?'
+      if $Report/Status = Statistics.ENUM_ReportStatus.Submitted then
+        set $ReportStatus = 'Submitted';
+      else
+        set $ReportStatus = 'Draft';
+      end if;
+      @caption 'Workforce form has a draft?'
+      if $Report/WorkforceStatus = Statistics.ENUM_FormStatus.Draft then
+        set $WorkforceStatus = 'Draft';
+      end if;
+      @caption 'Lagging form has a draft?'
+      if $Report/LaggingStatus = Statistics.ENUM_FormStatus.Draft then
+        set $LaggingStatus = 'Draft';
+      end if;
+      @caption 'Leading form has a draft?'
+      if $Report/LeadingStatus = Statistics.ENUM_FormStatus.Draft then
+        set $LeadingStatus = 'Draft';
+      end if;
+      @caption 'Highlights form has a draft?'
+      if $Report/HighlightsStatus = Statistics.ENUM_FormStatus.Draft then
+        set $HighlightsStatus = 'Draft';
+      end if;
+    end if;
+
+    $Row = create Statistics.DashboardProgress (
+      SiteName = $Site/SiteName,
+      ReportStatus = $ReportStatus,
+      WorkforceStatus = $WorkforceStatus,
+      LaggingStatus = $LaggingStatus,
+      LeadingStatus = $LeadingStatus,
+      HighlightsStatus = $HighlightsStatus,
+      HasReport = $Report != empty,
+      DashboardProgress_SiteProfile = $Site,
+      DashboardProgress_MonthlyReport = $Report
+    );
+    add $Row to $Rows;
+  end loop;
+  return $Rows;
+end;
+
+grant execute on microflow Statistics.DS_Dashboard_ProgressRows to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
