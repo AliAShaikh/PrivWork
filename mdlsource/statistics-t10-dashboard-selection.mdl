@@ -285,9 +285,34 @@ folder 'Dashboard'
       }
       row {
         column (DesktopWidth: 12) {
-          dynamictext txtAtGlance (Content: 'At a Glance', RenderMode: H3)
-          dynamictext txtKPIPlaceholder (
-            Content: 'Submitted-report KPI calculation is pending the T10 aggregation batch.',
+          dynamictext txtAtGlance (Content: 'At a Glance | selected period', RenderMode: H3)
+          listview lvDashboardSummaries (
+            DataSource: microflow Statistics.DS_Dashboard_Summaries(Selection = $currentObject)
+          ) {
+            dynamictext txtSummaryHeading (
+              Content: '{1} | {2}',
+              ContentParams: ({1} = ScopeLabel, {2} = PeriodLabel),
+              RenderMode: H4
+            )
+            dynamictext txtSummaryMetrics (
+              Content: 'Man hours: {1} | Headcount: {2} | TRIR: {3} ({4}) | LTIFR: {5} ({6})',
+              ContentParams: (
+                {1} = ManHours,
+                {2} = Headcount,
+                {3} = TRIR,
+                {4} = TRIRStatus,
+                {5} = LTIFR,
+                {6} = LTIFRStatus
+              )
+            )
+            dynamictext txtSummaryHeadcountIncomplete (
+              Content: 'Headcount: incomplete — at least one month lacks submitted headcount for the selected sites.',
+              Visible: $currentObject/HeadcountIncomplete,
+              RenderMode: H4
+            )
+          }
+          dynamictext txtCumulativePTDTodo (
+            Content: 'Project Cumulative PTD: TODO — data scope is still open; values intentionally omitted.',
             RenderMode: P
           )
         }

@@ -1,5 +1,12 @@
 # Findings
 
+## 2026-12-28 T10 dashboard summary edge cases
+- PTD/single-month headcount completeness now follows the final month only; range completeness still requires every month to have submitted headcount for the selected sites. Man-hours remain empty when no submitted reports exist.
+- Added four focused summary tests covering range averaging, a missing range month, latest-month PTD headcount, and an empty report set. All 4 passed on an isolated project copy with HSQLDB and demo data enabled (10 assertions).
+- The summary script passed syntax/reference checks; its second execution reported both documents unchanged. The check correctly noted that the new decision inside the helper's loop required a full microflow rebuild.
+- `mxcli lint`: 0 errors, 413 warnings and 996 info. `mxcli report`: 0 consistency errors, 88 consistency warnings, 4 deprecations and an overall score of 9/100; DESIGN002 could not run with this mxcli build.
+- `mxcli docker check`: 0 errors. Studio Pro/browser verification remains outstanding.
+
 ## 2026-12-28 T9 completion
 - User confirmed Studio Pro verification and elected to finish T9 without report deletion, deferring submit-warning gaps for blank hazards and narratives and deselected contractor rows.
 - Final Mendix consistency check: 0 errors; lint: 0 errors and 369 warnings; quality score: 9/100. The full test suite could not be listed as one run because its test files mix MDL versions; earlier isolated reopening/editability tests passed 5/5.
