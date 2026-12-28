@@ -1,5 +1,12 @@
 # Findings
 
+## 2026-12-28 T10 dashboard selection refresh
+- Added change actions to the month and range inputs and client refreshes for period and site selection. Project changes already invoke the period handler.
+- Both MDL scripts passed reference checks, and their second execution left the model unchanged. `mxcli docker check` reported 0 errors.
+- An isolated HSQLDB test passed with 10 assertions for month/range summary selection and exclusion of draft reports; host startup was skipped. It does not test client-side refresh.
+- Lint reported 0 errors, 414 warnings and 998 info. The quality report scored 9/100 with 0 consistency errors, 88 warnings and 4 deprecations; DESIGN002 could not run.
+- Browser/Studio Pro interaction verification is still required to confirm that changing each selection reloads the summary rows.
+
 ## 2026-12-28 T10 dashboard summary edge cases
 - PTD/single-month headcount completeness now follows the final month only; range completeness still requires every month to have submitted headcount for the selected sites. Man-hours remain empty when no submitted reports exist.
 - Added four focused summary tests covering range averaging, a missing range month, latest-month PTD headcount, and an empty report set. All 4 passed on an isolated project copy with HSQLDB and demo data enabled (10 assertions).

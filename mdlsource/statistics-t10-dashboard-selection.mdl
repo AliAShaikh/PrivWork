@@ -72,7 +72,7 @@ folder 'Dashboard'
 begin
   retrieve $Sites from $Selection/Statistics.DashboardSelection_SiteProfiles;
   $SiteCount = count $Sites;
-  change $Selection (SelectedSiteCount = $SiteCount);
+  change $Selection (SelectedSiteCount = $SiteCount) refresh;
   return true;
 end;
 
@@ -241,10 +241,10 @@ folder 'Dashboard'
       }
       row {
         column (DesktopWidth: 3) {
-          textbox txtMonth (Label: 'Reporting month', Attribute: ReportMonth, Visible: not($currentObject/IsRangeMode))
+          textbox txtMonth (Label: 'Reporting month', Attribute: ReportMonth, Visible: not($currentObject/IsRangeMode), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
         }
         column (DesktopWidth: 3) {
-          textbox txtYear (Label: 'Reporting year', Attribute: ReportYear, Visible: not($currentObject/IsRangeMode))
+          textbox txtYear (Label: 'Reporting year', Attribute: ReportYear, Visible: not($currentObject/IsRangeMode), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
         }
         column (DesktopWidth: 3) {
           checkbox cbRange (
@@ -263,16 +263,16 @@ folder 'Dashboard'
       }
       row {
         column (DesktopWidth: 3) {
-          textbox txtFromMonth (Label: 'From month', Attribute: FromMonth, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD))
+          textbox txtFromMonth (Label: 'From month', Attribute: FromMonth, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
         }
         column (DesktopWidth: 3) {
-          textbox txtFromYear (Label: 'From year', Attribute: FromYear, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD))
+          textbox txtFromYear (Label: 'From year', Attribute: FromYear, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
         }
         column (DesktopWidth: 3) {
-          textbox txtToMonth (Label: 'To month', Attribute: ToMonth, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD))
+          textbox txtToMonth (Label: 'To month', Attribute: ToMonth, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
         }
         column (DesktopWidth: 3) {
-          textbox txtToYear (Label: 'To year', Attribute: ToYear, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD))
+          textbox txtToYear (Label: 'To year', Attribute: ToYear, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
         }
       }
       row {

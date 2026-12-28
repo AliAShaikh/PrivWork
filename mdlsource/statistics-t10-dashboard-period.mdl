@@ -1,7 +1,7 @@
 mdl 1;
 
 /**
- * Sets the dashboard range to project start through the previous calendar month when PTD is enabled.
+ * Refreshes the dashboard selection and sets the PTD range when enabled.
  */
 create or modify microflow Statistics.ACT_Dashboard_PeriodChanged (
   $Selection: Statistics.DashboardSelection
@@ -10,12 +10,13 @@ returns boolean
 folder 'Dashboard'
 begin
   if not($Selection/UsePTD) then
+    change $Selection (SelectedSiteCount = $Selection/SelectedSiteCount) refresh;
     return true;
   end if;
 
   retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
   if $Project = empty then
-    change $Selection (UsePTD = false);
+    change $Selection (UsePTD = false) refresh;
     show message 'Select a project before using PTD.' type Warning;
     return false;
   end if;
@@ -24,7 +25,7 @@ begin
     where [Statistics.ProjectExt_CoreProject = $Project]
     first;
   if $ProjectExt = empty then
-    change $Selection (UsePTD = false);
+    change $Selection (UsePTD = false) refresh;
     show message 'Project start date is not configured; PTD cannot be calculated.' type Warning;
     return false;
   end if;
@@ -40,7 +41,7 @@ begin
     FromYear = $FromYear,
     ToMonth = $ToMonth,
     ToYear = $ToYear
-  );
+  ) refresh;
   return true;
 end;
 
