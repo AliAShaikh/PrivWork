@@ -205,3 +205,10 @@
 - The Detail Report data source and page are not wired to these helper entities yet; this groundwork does not display the tables.
 - Both helper scripts passed syntax/reference checks and their second executions wrote no documents. The final lint reported 0 errors, 416 warnings and 999 info; the quality report scored 9/100 with 0 errors, 416 warnings and 998 info. `mxcli docker check` passed with 0 errors.
 - The mixed-dialect tests passed in separate HSQLDB runs: 15 MDL 0 tests and 14 MDL 1 tests (29 total).
+
+## 2026-12-29 T10 category summary scopes
+- Extended the summary helper to calculate hours, completeness-aware headcount and lagging rates for each contractor category as well as the existing SE and contractor-total scopes.
+- Added a regression test confirming a category summary excludes retained workforce entries for contractors not selected in that report.
+- `mxcli check` passed; `mxcli diff` showed only the intended microflow change. First execution rebuilt the script-owned flow because its loop body gained decisions; the second execution wrote nothing. `mxcli docker check` passed with 0 errors.
+- Lint remained at 0 errors, 416 warnings and 999 info; the quality report remained 9/100 with no consistency errors (416 warnings, 998 info).
+- The directory-wide test command cannot mix MDL 0 and MDL 1 files; running the two dialect groups separately passed all 30 tests, including the new category test.

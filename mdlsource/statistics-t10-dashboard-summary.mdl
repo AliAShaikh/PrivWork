@@ -1,7 +1,7 @@
 mdl 1;
 
 /**
- * Aggregates submitted-report KPI values for one workforce scope and a calendar period.
+ * Aggregates submitted-report KPI values for one workforce scope or contractor category and a calendar period.
  * Range headcount is averaged by month; PTD headcount uses the final month in the period.
  */
 create or modify microflow Statistics.SUB_Dashboard_BuildSummary (
@@ -57,7 +57,26 @@ begin
         end if;
       else
         if $Contractor != empty then
-          $IsSelectedContractor = contains $Contractor in $SelectedContractors;
+          declare $IsSelectedContractor Boolean = false;
+          if $Scope = 'Contractors' then
+            $EntryInContractors = contains $Contractor in $SelectedContractors;
+            set $IsSelectedContractor = $EntryInContractors;
+          elsif $Scope = 'Civil' then
+            $EntryInCivil = contains $Contractor in $Civil;
+            set $IsSelectedContractor = $EntryInCivil;
+          elsif $Scope = 'ETC' then
+            $EntryInETC = contains $Contractor in $ETC;
+            set $IsSelectedContractor = $EntryInETC;
+          elsif $Scope = 'MEP' then
+            $EntryInMEP = contains $Contractor in $MEP;
+            set $IsSelectedContractor = $EntryInMEP;
+          elsif $Scope = 'SPL' then
+            $EntryInSPL = contains $Contractor in $SPL;
+            set $IsSelectedContractor = $EntryInSPL;
+          elsif $Scope = 'Security' then
+            $EntryInSecurity = contains $Contractor in $Security;
+            set $IsSelectedContractor = $EntryInSecurity;
+          end if;
           if $IsSelectedContractor then
             if $Entry/ManHours = empty then
               set $HoursComplete = false;
@@ -86,29 +105,56 @@ begin
           if $Definition/Code = 'MTC' then set $ReportMTC = $Value/SE; end if;
         else
           declare $ReportContractorValue Decimal = 0.0;
-          declare $HasReportContractorCategory Boolean = false;
-          if $CivilCount > 0 then
-            set $HasReportContractorCategory = true;
-            if $Value/Civil = empty then set $ReportContractorValue = empty; else set $ReportContractorValue = $ReportContractorValue + $Value/Civil; end if;
-          end if;
-          if $ETCCount > 0 then
-            set $HasReportContractorCategory = true;
-            if $Value/ETC = empty then set $ReportContractorValue = empty; else if $ReportContractorValue != empty then set $ReportContractorValue = $ReportContractorValue + $Value/ETC; end if; end if;
-          end if;
-          if $MEPCount > 0 then
-            set $HasReportContractorCategory = true;
-            if $Value/MEP = empty then set $ReportContractorValue = empty; else if $ReportContractorValue != empty then set $ReportContractorValue = $ReportContractorValue + $Value/MEP; end if; end if;
-          end if;
-          if $SPLCount > 0 then
-            set $HasReportContractorCategory = true;
-            if $Value/SPL = empty then set $ReportContractorValue = empty; else if $ReportContractorValue != empty then set $ReportContractorValue = $ReportContractorValue + $Value/SPL; end if; end if;
-          end if;
-          if $SecurityCount > 0 then
-            set $HasReportContractorCategory = true;
-            if $Value/Security = empty then set $ReportContractorValue = empty; else if $ReportContractorValue != empty then set $ReportContractorValue = $ReportContractorValue + $Value/Security; end if; end if;
-          end if;
-          if not($HasReportContractorCategory) then
-            set $ReportContractorValue = 0.0;
+          if $Scope = 'Contractors' then
+            declare $HasReportContractorCategory Boolean = false;
+            if $CivilCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/Civil = empty then set $ReportContractorValue = empty; else set $ReportContractorValue = $ReportContractorValue + $Value/Civil; end if;
+            end if;
+            if $ETCCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/ETC = empty then set $ReportContractorValue = empty; else if $ReportContractorValue != empty then set $ReportContractorValue = $ReportContractorValue + $Value/ETC; end if; end if;
+            end if;
+            if $MEPCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/MEP = empty then set $ReportContractorValue = empty; else if $ReportContractorValue != empty then set $ReportContractorValue = $ReportContractorValue + $Value/MEP; end if; end if;
+            end if;
+            if $SPLCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/SPL = empty then set $ReportContractorValue = empty; else if $ReportContractorValue != empty then set $ReportContractorValue = $ReportContractorValue + $Value/SPL; end if; end if;
+            end if;
+            if $SecurityCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/Security = empty then set $ReportContractorValue = empty; else if $ReportContractorValue != empty then set $ReportContractorValue = $ReportContractorValue + $Value/Security; end if; end if;
+            end if;
+            if not($HasReportContractorCategory) then
+              set $ReportContractorValue = 0.0;
+            end if;
+          elsif $Scope = 'Civil' then
+            @caption 'Civil category selected?'
+            if $CivilCount > 0 then
+              set $ReportContractorValue = $Value/Civil;
+            end if;
+          elsif $Scope = 'ETC' then
+            @caption 'ETC category selected?'
+            if $ETCCount > 0 then
+              set $ReportContractorValue = $Value/ETC;
+            end if;
+          elsif $Scope = 'MEP' then
+            @caption 'MEP category selected?'
+            if $MEPCount > 0 then
+              set $ReportContractorValue = $Value/MEP;
+            end if;
+          elsif $Scope = 'SPL' then
+            @caption 'SPL category selected?'
+            if $SPLCount > 0 then
+              set $ReportContractorValue = $Value/SPL;
+            end if;
+          elsif $Scope = 'Security' then
+            @caption 'Security category selected?'
+            if $SecurityCount > 0 then
+              set $ReportContractorValue = $Value/Security;
+            end if;
           end if;
           if $Definition/Code = 'F' then set $ReportF = $ReportContractorValue; end if;
           if $Definition/Code = 'LTC' then set $ReportLTC = $ReportContractorValue; end if;
@@ -183,8 +229,20 @@ begin
       $MonthSelectedContractors = union $MonthWithSPL with $MonthSecurity;
       declare $ExpectedEntries Integer = 1;
       if $Scope != 'SE' then
-        $ExpectedContractorCount = count $MonthSelectedContractors;
-        set $ExpectedEntries = $ExpectedContractorCount;
+        if $Scope = 'Contractors' then
+          $MonthSelectedContractorCount = count $MonthSelectedContractors;
+          set $ExpectedEntries = $MonthSelectedContractorCount;
+        elsif $Scope = 'Civil' then
+          set $ExpectedEntries = $MonthCivilCount;
+        elsif $Scope = 'ETC' then
+          set $ExpectedEntries = $MonthETCCount;
+        elsif $Scope = 'MEP' then
+          set $ExpectedEntries = $MonthMEPCount;
+        elsif $Scope = 'SPL' then
+          set $ExpectedEntries = $MonthSPLCount;
+        elsif $Scope = 'Security' then
+          set $ExpectedEntries = $MonthSecurityCount;
+        end if;
       end if;
       declare $FoundEntries Integer = 0;
       loop $MonthEntry in $MonthEntries
@@ -195,7 +253,26 @@ begin
           set $UseEntry = $MonthContractor = empty;
         else
           if $MonthContractor != empty then
-            $SelectedEntry = contains $MonthContractor in $MonthSelectedContractors;
+            declare $SelectedEntry Boolean = false;
+            if $Scope = 'Contractors' then
+              $MonthEntryInContractors = contains $MonthContractor in $MonthSelectedContractors;
+              set $SelectedEntry = $MonthEntryInContractors;
+            elsif $Scope = 'Civil' then
+              $MonthEntryInCivil = contains $MonthContractor in $MonthCivil;
+              set $SelectedEntry = $MonthEntryInCivil;
+            elsif $Scope = 'ETC' then
+              $MonthEntryInETC = contains $MonthContractor in $MonthETC;
+              set $SelectedEntry = $MonthEntryInETC;
+            elsif $Scope = 'MEP' then
+              $MonthEntryInMEP = contains $MonthContractor in $MonthMEP;
+              set $SelectedEntry = $MonthEntryInMEP;
+            elsif $Scope = 'SPL' then
+              $MonthEntryInSPL = contains $MonthContractor in $MonthSPL;
+              set $SelectedEntry = $MonthEntryInSPL;
+            elsif $Scope = 'Security' then
+              $MonthEntryInSecurity = contains $MonthContractor in $MonthSecurity;
+              set $SelectedEntry = $MonthEntryInSecurity;
+            end if;
             set $UseEntry = $SelectedEntry;
           end if;
         end if;

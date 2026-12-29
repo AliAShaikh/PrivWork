@@ -136,6 +136,61 @@ $Summary = call microflow Statistics.SUB_Dashboard_BuildSummary(
 /
 
 /**
+ * @test Category summary includes only selected contractors in that category
+ * @expect $Summary/Headcount = 37
+ * @expect $Summary/ManHours = 25.0
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Civil = create Statistics.Contractor (Name = 'Dashboard scope selected civil', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
+commit $Civil without events;
+$UnselectedCivil = create Statistics.Contractor (Name = 'Dashboard scope unselected civil', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
+commit $UnselectedCivil without events;
+$Report = create Statistics.MonthlyReport (
+  ReportMonth = 3,
+  ReportYear = 2045,
+  PeriodStart = parseDateTimeUTC('2045-03-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project,
+  MonthlyReport_SiteProfile = $Site
+);
+commit $Report without events;
+$CivilSelection = create list of Statistics.Contractor;
+add $Civil to $CivilSelection;
+change $Report (MonthlyReport_Civil = $CivilSelection) commit without events;
+$CivilEntry = create Statistics.WorkforceEntry (
+  ReportGroup = Statistics.ENUM_ReportingGroup.Civil,
+  Headcount = 37,
+  ManHours = 25.0,
+  WorkforceEntry_MonthlyReport = $Report,
+  WorkforceEntry_Contractor = $Civil
+);
+commit $CivilEntry without events;
+$UnselectedEntry = create Statistics.WorkforceEntry (
+  ReportGroup = Statistics.ENUM_ReportingGroup.Civil,
+  Headcount = 999,
+  ManHours = 999.0,
+  WorkforceEntry_MonthlyReport = $Report,
+  WorkforceEntry_Contractor = $UnselectedCivil
+);
+commit $UnselectedEntry without events;
+$Candidates = create list of Statistics.MonthlyReport;
+add $Report to $Candidates;
+$Summary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+  CandidateReports = $Candidates,
+  Sites = $Sites,
+  Scope = 'Civil',
+  ScopeLabel = 'Civil',
+  PeriodLabel = 'Mar 2045',
+  FromDate = parseDateTimeUTC('2045-03-01', 'yyyy-MM-dd'),
+  ToDate = parseDateTimeUTC('2045-03-01', 'yyyy-MM-dd'),
+  AverageHeadcount = false
+);
+/
+
+/**
  * @test An empty submitted-report set leaves man-hours and headcount empty
  * @expect $Summary/ManHours = empty
  * @expect $Summary/Headcount = empty
