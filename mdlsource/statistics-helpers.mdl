@@ -15,6 +15,12 @@ create or modify non-persistent entity Statistics."DashboardSelection" (
   "SelectedSiteCount": Integer
 );
 
+alter entity Statistics."DashboardSelection" drop attribute if exists "CivilContractorCount";
+alter entity Statistics."DashboardSelection" drop attribute if exists "ETCContractorCount";
+alter entity Statistics."DashboardSelection" drop attribute if exists "MEPContractorCount";
+alter entity Statistics."DashboardSelection" drop attribute if exists "SPLContractorCount";
+alter entity Statistics."DashboardSelection" drop attribute if exists "SecurityContractorCount";
+
 create or modify association Statistics."DashboardSelection_CoreProject"
   from Statistics."DashboardSelection" to Core."Project_Profile"
   type Reference;

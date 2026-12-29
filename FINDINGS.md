@@ -198,3 +198,10 @@
 - The affected MDL scripts passed `mxcli check`; repeat execution reported unchanged documents. The focused KPI test passed 1/1 with 8 assertions in an isolated HSQLDB copy. `mxcli docker check` passed with 0 errors after `mxcli fix widgets` repaired stale Combo box definitions.
 - The final project lint reported 0 errors, 404 warnings and 996 info findings; the quality report scored 9/100 with no Mendix consistency errors. DESIGN002 could not run because this mxcli build does not support its expected layout field.
 - KPI cards and Detail Report aggregation remain pending; browser and Studio Pro interaction checks remain outstanding.
+
+## 2026-12-29 T10 dashboard detail groundwork
+- Added a Lagging/Leading discriminator and separate non-persistent helper entities for per-scope PTD values and distinct contractor-category counts. Persisted report entities were not changed.
+- Kept the dashboard selection and detail row compact after lint identified entity-size findings in the initial direct-field shape; explicitly positioned the two associated detail entities without rearranging the rest of the Statistics domain model.
+- The Detail Report data source and page are not wired to these helper entities yet; this groundwork does not display the tables.
+- Both helper scripts passed syntax/reference checks and their second executions wrote no documents. The final lint reported 0 errors, 416 warnings and 999 info; the quality report scored 9/100 with 0 errors, 416 warnings and 998 info. `mxcli docker check` passed with 0 errors.
+- The mixed-dialect tests passed in separate HSQLDB runs: 15 MDL 0 tests and 14 MDL 1 tests (29 total).

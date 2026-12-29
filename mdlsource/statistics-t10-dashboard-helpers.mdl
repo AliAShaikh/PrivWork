@@ -44,10 +44,31 @@ create or modify non-persistent entity Statistics."DashboardSummary" (
   "HeadcountIncomplete": Boolean
 );
 
-/** One detail-report row with the current-period values and cumulative PTD total. */
+/** Distinct selected contractor counts for the dashboard's reporting period. */
+create or modify non-persistent entity Statistics."DashboardCategoryCounts" (
+  "CivilCount": Integer,
+  "ETCCount": Integer,
+  "MEPCount": Integer,
+  "SPLCount": Integer,
+  "SecurityCount": Integer
+);
+
+/** Cumulative project-to-date values for one dashboard detail row. */
+create or modify non-persistent entity Statistics."DashboardDetailPTD" (
+  "SE": Decimal,
+  "Contractors": Decimal,
+  "Civil": Decimal,
+  "ETC": Decimal,
+  "MEP": Decimal,
+  "SPL": Decimal,
+  "Security": Decimal
+);
+
+/** One detail-report row with current-period values and a separate PTD object. */
 create or modify non-persistent entity Statistics."DashboardDetailRow" (
   "RowLabel": String(200),
   "Section": String(100),
+  "IndicatorType": Enumeration(Statistics."ENUM_IndicatorType"),
   "SE": Decimal,
   "Contractors": Decimal,
   "Civil": Decimal,
@@ -59,6 +80,21 @@ create or modify non-persistent entity Statistics."DashboardDetailRow" (
   "IsRate": Boolean
 );
 
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDSE";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDContractors";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDCivil";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDETC";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDMEP";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDSPL";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDSecurity";
+
+create or modify association Statistics."DashboardDetailRow_PTD"
+  from Statistics."DashboardDetailRow" to Statistics."DashboardDetailPTD"
+  type Reference;
+
+alter entity Statistics."DashboardDetailRow" set position (620, 2300);
+alter entity Statistics."DashboardDetailPTD" set position (1400, 2300);
+
 grant create, delete, read *, write * on entity Statistics."DashboardHeader" to Statistics.Admin_toswap;
 grant create, delete, read *, write * on entity Statistics."DashboardHeader" to Statistics.EHSOfficer_toswap;
 
@@ -67,6 +103,12 @@ grant create, delete, read *, write * on entity Statistics."DashboardProgress" t
 
 grant create, delete, read *, write * on entity Statistics."DashboardSummary" to Statistics.Admin_toswap;
 grant create, delete, read *, write * on entity Statistics."DashboardSummary" to Statistics.EHSOfficer_toswap;
+
+grant create, delete, read *, write * on entity Statistics."DashboardCategoryCounts" to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics."DashboardCategoryCounts" to Statistics.EHSOfficer_toswap;
+
+grant create, delete, read *, write * on entity Statistics."DashboardDetailPTD" to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics."DashboardDetailPTD" to Statistics.EHSOfficer_toswap;
 
 grant create, delete, read *, write * on entity Statistics."DashboardDetailRow" to Statistics.Admin_toswap;
 grant create, delete, read *, write * on entity Statistics."DashboardDetailRow" to Statistics.EHSOfficer_toswap;
