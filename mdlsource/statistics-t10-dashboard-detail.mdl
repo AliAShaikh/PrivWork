@@ -1,7 +1,206 @@
 mdl 1;
 
 /**
- * Returns submitted-only dashboard detail rows for the selected sites, with cumulative values in PTDTotal.
+ * Aggregates one indicator's selected-report-to-date values by workforce scope.
+ *
+ * @param $Definition The indicator definition to aggregate
+ * @param $ProjectIndicatorValues Indicator values in the project's PTD period
+ * @param $PtdReports Submitted reports belonging to the selected sites
+ * @returns Cumulative values for SE and each contractor category
+ */
+create or modify microflow Statistics.SUB_Dashboard_BuildIndicatorPTD (
+  $Definition: Statistics.IndicatorDefinition,
+  $ProjectIndicatorValues: list of Statistics.IndicatorValue,
+  $PtdReports: list of Statistics.MonthlyReport
+)
+returns Statistics.DashboardDetailPTD
+folder 'Dashboard'
+begin
+  declare $PtdSE Decimal = empty;
+  $PTD = create Statistics.DashboardDetailPTD (
+    SE = empty,
+    Contractors = empty,
+    Civil = empty,
+    ETC = empty,
+    MEP = empty,
+    SPL = empty,
+    Security = empty
+  );
+
+  loop $IndicatorValue in $ProjectIndicatorValues
+  begin
+    retrieve $IndicatorReport from $IndicatorValue/Statistics.IndicatorValue_MonthlyReport;
+    retrieve $ValueDefinition from $IndicatorValue/Statistics.IndicatorValue_IndicatorDefinition;
+    $ReportInPtdScope = contains $IndicatorReport in $PtdReports;
+    @caption 'Selected report and indicator?'
+    if $ReportInPtdScope and $ValueDefinition = $Definition then
+      if $IndicatorValue/SE != empty then
+        if $PtdSE = empty then set $PtdSE = 0.0; end if;
+        set $PtdSE = $PtdSE + $IndicatorValue/SE;
+      end if;
+      call microflow Statistics.SUB_Dashboard_IndicatorPTD_Civil(PTD = $PTD, Report = $IndicatorReport, Value = $IndicatorValue);
+      call microflow Statistics.SUB_Dashboard_IndicatorPTD_ETC(PTD = $PTD, Report = $IndicatorReport, Value = $IndicatorValue);
+      call microflow Statistics.SUB_Dashboard_IndicatorPTD_MEP(PTD = $PTD, Report = $IndicatorReport, Value = $IndicatorValue);
+      call microflow Statistics.SUB_Dashboard_IndicatorPTD_SPL(PTD = $PTD, Report = $IndicatorReport, Value = $IndicatorValue);
+      call microflow Statistics.SUB_Dashboard_IndicatorPTD_Security(PTD = $PTD, Report = $IndicatorReport, Value = $IndicatorValue);
+    end if;
+  end loop;
+
+  call microflow Statistics.SUB_Dashboard_IndicatorPTD_ContractorTotal(PTD = $PTD);
+  change $PTD (SE = $PtdSE);
+  return $PTD;
+end;
+
+/**
+ * Adds a selected report's Civil indicator value to its PTD accumulator.
+ *
+ * @param $PTD The PTD row being populated
+ * @param $Report The report containing this indicator value
+ * @param $Value The indicator value to include
+ */
+create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_Civil (
+  $PTD: Statistics.DashboardDetailPTD,
+  $Report: Statistics.MonthlyReport,
+  $Value: Statistics.IndicatorValue
+)
+folder 'Dashboard'
+begin
+  retrieve $Contractors from $Report/Statistics.MonthlyReport_Civil;
+  $ContractorCount = count $Contractors;
+  @caption 'Civil value available?'
+  if $ContractorCount > 0 and $Value/Civil != empty then
+    if $PTD/Civil = empty then
+      change $PTD (Civil = 0.0);
+    end if;
+    change $PTD (Civil = $PTD/Civil + $Value/Civil);
+  end if;
+end;
+
+/**
+ * Adds a selected report's ETC indicator value to its PTD accumulator.
+ *
+ * @param $PTD The PTD row being populated
+ * @param $Report The report containing this indicator value
+ * @param $Value The indicator value to include
+ */
+create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_ETC (
+  $PTD: Statistics.DashboardDetailPTD,
+  $Report: Statistics.MonthlyReport,
+  $Value: Statistics.IndicatorValue
+)
+folder 'Dashboard'
+begin
+  retrieve $Contractors from $Report/Statistics.MonthlyReport_ETC;
+  $ContractorCount = count $Contractors;
+  @caption 'ETC value available?'
+  if $ContractorCount > 0 and $Value/ETC != empty then
+    if $PTD/ETC = empty then
+      change $PTD (ETC = 0.0);
+    end if;
+    change $PTD (ETC = $PTD/ETC + $Value/ETC);
+  end if;
+end;
+
+/**
+ * Adds a selected report's MEP indicator value to its PTD accumulator.
+ *
+ * @param $PTD The PTD row being populated
+ * @param $Report The report containing this indicator value
+ * @param $Value The indicator value to include
+ */
+create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_MEP (
+  $PTD: Statistics.DashboardDetailPTD,
+  $Report: Statistics.MonthlyReport,
+  $Value: Statistics.IndicatorValue
+)
+folder 'Dashboard'
+begin
+  retrieve $Contractors from $Report/Statistics.MonthlyReport_MEP;
+  $ContractorCount = count $Contractors;
+  @caption 'MEP value available?'
+  if $ContractorCount > 0 and $Value/MEP != empty then
+    if $PTD/MEP = empty then
+      change $PTD (MEP = 0.0);
+    end if;
+    change $PTD (MEP = $PTD/MEP + $Value/MEP);
+  end if;
+end;
+
+/**
+ * Adds a selected report's SPL indicator value to its PTD accumulator.
+ *
+ * @param $PTD The PTD row being populated
+ * @param $Report The report containing this indicator value
+ * @param $Value The indicator value to include
+ */
+create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_SPL (
+  $PTD: Statistics.DashboardDetailPTD,
+  $Report: Statistics.MonthlyReport,
+  $Value: Statistics.IndicatorValue
+)
+folder 'Dashboard'
+begin
+  retrieve $Contractors from $Report/Statistics.MonthlyReport_SPL;
+  $ContractorCount = count $Contractors;
+  @caption 'SPL value available?'
+  if $ContractorCount > 0 and $Value/SPL != empty then
+    if $PTD/SPL = empty then
+      change $PTD (SPL = 0.0);
+    end if;
+    change $PTD (SPL = $PTD/SPL + $Value/SPL);
+  end if;
+end;
+
+/**
+ * Adds a selected report's Security indicator value to its PTD accumulator.
+ *
+ * @param $PTD The PTD row being populated
+ * @param $Report The report containing this indicator value
+ * @param $Value The indicator value to include
+ */
+create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_Security (
+  $PTD: Statistics.DashboardDetailPTD,
+  $Report: Statistics.MonthlyReport,
+  $Value: Statistics.IndicatorValue
+)
+folder 'Dashboard'
+begin
+  retrieve $Contractors from $Report/Statistics.MonthlyReport_Security;
+  $ContractorCount = count $Contractors;
+  @caption 'Security value available?'
+  if $ContractorCount > 0 and $Value/Security != empty then
+    if $PTD/Security = empty then
+      change $PTD (Security = 0.0);
+    end if;
+    change $PTD (Security = $PTD/Security + $Value/Security);
+  end if;
+end;
+
+/**
+ * Totals the category-specific PTD values for the contractor scope.
+ *
+ * @param $PTD The PTD row whose contractor total is populated
+ */
+create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_ContractorTotal (
+  $PTD: Statistics.DashboardDetailPTD
+)
+folder 'Dashboard'
+begin
+  declare $PtdContractors Decimal = empty;
+  @caption 'Contractor PTD available?'
+  if $PTD/Civil != empty or $PTD/ETC != empty or $PTD/MEP != empty or $PTD/SPL != empty or $PTD/Security != empty then
+    set $PtdContractors = 0.0;
+    if $PTD/Civil != empty then set $PtdContractors = $PtdContractors + $PTD/Civil; end if;
+    if $PTD/ETC != empty then set $PtdContractors = $PtdContractors + $PTD/ETC; end if;
+    if $PTD/MEP != empty then set $PtdContractors = $PtdContractors + $PTD/MEP; end if;
+    if $PTD/SPL != empty then set $PtdContractors = $PtdContractors + $PTD/SPL; end if;
+    if $PTD/Security != empty then set $PtdContractors = $PtdContractors + $PTD/Security; end if;
+  end if;
+  change $PTD (Contractors = $PtdContractors);
+end;
+
+/**
+ * Returns submitted-only dashboard detail rows for the selected sites, with per-scope cumulative values in PTD.
  *
  * @param $Selection The dashboard project, sites and reporting period
  * @returns Detail rows for hours, headcount, indicators and rates
@@ -98,6 +297,46 @@ begin
     CandidateReports = $PtdReports, Sites = $Sites, Scope = 'Contractors', ScopeLabel = 'Subcontractors',
     PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
   );
+  $PeriodCivilSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'Civil', ScopeLabel = 'Civil',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+  );
+  $PeriodETCSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'ETC', ScopeLabel = 'ETC',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+  );
+  $PeriodMEPSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'MEP', ScopeLabel = 'MEP',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+  );
+  $PeriodSPLSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'SPL', ScopeLabel = 'SPL',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+  );
+  $PeriodSecuritySummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'Security', ScopeLabel = 'Security',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+  );
+  $PtdCivilSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'Civil', ScopeLabel = 'Civil',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
+  $PtdETCSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'ETC', ScopeLabel = 'ETC',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
+  $PtdMEPSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'MEP', ScopeLabel = 'MEP',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
+  $PtdSPLSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'SPL', ScopeLabel = 'SPL',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
+  $PtdSecuritySummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'Security', ScopeLabel = 'Security',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
 
   declare $PeriodHoursPTD Decimal = empty;
   @caption 'PTD hours available?'
@@ -106,11 +345,29 @@ begin
     if $PtdSE/ManHours != empty then set $PeriodHoursPTD = $PeriodHoursPTD + $PtdSE/ManHours; end if;
     if $PtdContractors/ManHours != empty then set $PeriodHoursPTD = $PeriodHoursPTD + $PtdContractors/ManHours; end if;
   end if;
+  $HoursPTD = create Statistics.DashboardDetailPTD (
+    SE = $PtdSE/ManHours,
+    Contractors = $PtdContractors/ManHours,
+    Civil = $PtdCivilSummary/ManHours,
+    ETC = $PtdETCSummary/ManHours,
+    MEP = $PtdMEPSummary/ManHours,
+    SPL = $PtdSPLSummary/ManHours,
+    Security = $PtdSecuritySummary/ManHours
+  );
   declare $PeriodHeadcountPTD Decimal = empty;
   @caption 'Both PTD headcounts available?'
   if $PtdSE/Headcount != empty and $PtdContractors/Headcount != empty then
     set $PeriodHeadcountPTD = $PtdSE/Headcount + $PtdContractors/Headcount;
   end if;
+  $HeadcountPTD = create Statistics.DashboardDetailPTD (
+    SE = $PtdSE/Headcount,
+    Contractors = $PtdContractors/Headcount,
+    Civil = $PtdCivilSummary/Headcount,
+    ETC = $PtdETCSummary/Headcount,
+    MEP = $PtdMEPSummary/Headcount,
+    SPL = $PtdSPLSummary/Headcount,
+    Security = $PtdSecuritySummary/Headcount
+  );
 
   $HoursRow = create Statistics.DashboardDetailRow (
     RowLabel = 'Hours Worked',
@@ -118,6 +375,7 @@ begin
     SE = $PeriodSE/ManHours,
     Contractors = $PeriodContractors/ManHours,
     PTDTotal = $PeriodHoursPTD,
+    DashboardDetailRow_PTD = $HoursPTD,
     IsRate = false
   );
   add $HoursRow to $Rows;
@@ -127,6 +385,7 @@ begin
     SE = $PeriodSE/Headcount,
     Contractors = $PeriodContractors/Headcount,
     PTDTotal = $PeriodHeadcountPTD,
+    DashboardDetailRow_PTD = $HeadcountPTD,
     IsRate = false
   );
   add $HeadcountRow to $Rows;
@@ -336,9 +595,15 @@ begin
       if $CurrentSPL != empty then set $CurrentContractors = $CurrentContractors + $CurrentSPL; end if;
       if $CurrentSecurity != empty then set $CurrentContractors = $CurrentContractors + $CurrentSecurity; end if;
     end if;
+    $IndicatorPTD = call microflow Statistics.SUB_Dashboard_BuildIndicatorPTD(
+      Definition = $Definition,
+      ProjectIndicatorValues = $ProjectIndicatorValues,
+      PtdReports = $PtdReports
+    );
     $DetailRow = create Statistics.DashboardDetailRow (
       RowLabel = $Definition/Name,
       Section = $Definition/Section,
+      IndicatorType = $Definition/IndicatorType,
       SE = $CurrentSE,
       Contractors = $CurrentContractors,
       Civil = $CurrentCivil,
@@ -347,6 +612,7 @@ begin
       SPL = $CurrentSPL,
       Security = $CurrentSecurity,
       PTDTotal = $PtdTotal,
+      DashboardDetailRow_PTD = $IndicatorPTD,
       IsRate = false
     );
     add $DetailRow to $Rows;
@@ -384,15 +650,51 @@ begin
     set $PtdLTIFR = (($PtdSE/LTIFR * $PtdSE/ManHours) + ($PtdContractors/LTIFR * $PtdContractors/ManHours))
       div ($PtdSE/ManHours + $PtdContractors/ManHours);
   end if;
+  $TRIRPTD = create Statistics.DashboardDetailPTD (
+    SE = $PtdSE/TRIR,
+    Contractors = $PtdContractors/TRIR,
+    Civil = $PtdCivilSummary/TRIR,
+    ETC = $PtdETCSummary/TRIR,
+    MEP = $PtdMEPSummary/TRIR,
+    SPL = $PtdSPLSummary/TRIR,
+    Security = $PtdSecuritySummary/TRIR
+  );
+  $LTIFRPTD = create Statistics.DashboardDetailPTD (
+    SE = $PtdSE/LTIFR,
+    Contractors = $PtdContractors/LTIFR,
+    Civil = $PtdCivilSummary/LTIFR,
+    ETC = $PtdETCSummary/LTIFR,
+    MEP = $PtdMEPSummary/LTIFR,
+    SPL = $PtdSPLSummary/LTIFR,
+    Security = $PtdSecuritySummary/LTIFR
+  );
 
   $TRIRRow = create Statistics.DashboardDetailRow (
-    RowLabel = 'TRIR', Section = 'Lagging',
-    SE = $PeriodSE/TRIR, Contractors = $PeriodContractors/TRIR, PTDTotal = $PtdTRIR, IsRate = true
+    RowLabel = 'TRIR', Section = 'Lagging', IndicatorType = Statistics.ENUM_IndicatorType.Lagging,
+    SE = $PeriodSE/TRIR,
+    Contractors = $PeriodContractors/TRIR,
+    Civil = $PeriodCivilSummary/TRIR,
+    ETC = $PeriodETCSummary/TRIR,
+    MEP = $PeriodMEPSummary/TRIR,
+    SPL = $PeriodSPLSummary/TRIR,
+    Security = $PeriodSecuritySummary/TRIR,
+    PTDTotal = $PtdTRIR,
+    DashboardDetailRow_PTD = $TRIRPTD,
+    IsRate = true
   );
   add $TRIRRow to $Rows;
   $LTIFRRow = create Statistics.DashboardDetailRow (
-    RowLabel = 'LTIFR', Section = 'Lagging',
-    SE = $PeriodSE/LTIFR, Contractors = $PeriodContractors/LTIFR, PTDTotal = $PtdLTIFR, IsRate = true
+    RowLabel = 'LTIFR', Section = 'Lagging', IndicatorType = Statistics.ENUM_IndicatorType.Lagging,
+    SE = $PeriodSE/LTIFR,
+    Contractors = $PeriodContractors/LTIFR,
+    Civil = $PeriodCivilSummary/LTIFR,
+    ETC = $PeriodETCSummary/LTIFR,
+    MEP = $PeriodMEPSummary/LTIFR,
+    SPL = $PeriodSPLSummary/LTIFR,
+    Security = $PeriodSecuritySummary/LTIFR,
+    PTDTotal = $PtdLTIFR,
+    DashboardDetailRow_PTD = $LTIFRPTD,
+    IsRate = true
   );
   add $LTIFRRow to $Rows;
   return $Rows;

@@ -1,5 +1,16 @@
 # Findings
 
+## 2026-12-29
+Continue T10 Dashboard in C:\Projects\SE_Projects\EHS-Statistic_exp, branch feature/T10-dashboard. Read the root AGENTS.md and applicable instructions first. Keep all model changes inside Statistics. Before any model write, check that SETSO-EHS.mpr.lock and .git\index.lock are absent; keep Studio Pro closed or don’t save there. Use the existing project/scripts—don’t reset or discard pending work.
+
+Last committed batch: 8b74fb9 (“Support per-category dashboard summaries”). It added category-aware summaries and a regression test; its two test dialect groups passed 30/30, and mxcli docker check passed with 0 errors.
+
+The PTD detail batch now uses category-specific accumulator helpers plus a contractor-total helper; no persisted entities changed. Both scripts pass `mxcli check`. The first execution rebuilt the builder after changing its loop body; the second reported all 8 documents unchanged. A targeted `mxcli layout flows` on the builder moved one object and cleared its layout overlaps.
+
+Final lint: 0 errors, 416 warnings, 999 info; no new complexity or layout warning for the PTD helpers. `mxcli report` builds, scores 9/100, and reports 0 consistency errors, 84 warnings and 4 deprecations. `mxcli docker check` passed with 0 errors. The isolated HSQLDB regression test passed 1/1 with 18 assertions when normal startup seeded its demo fixtures. A `--skip-app-startup` attempt failed because the test retrieves those fixtures; it did not indicate a code failure, and the runner restored the project after both runs. The batch is ready for its scoped commit.
+
+T10 still needs category counts, separate Lagging/Leading sources and tables, and five unchecked non-persistent category toggles. Charts remain phase 2. Continue from the existing approved decisions in 07-decisions.md; the T10 task is still marked in progress in 06-tasks.md. Finish with a short Studio Pro verification checklist.
+
 ## 2026-12-28 T10 dashboard detail data source
 - Added `DS_Dashboard_DetailRows` for submitted reports in the selected project, period and sites, including hours/headcount, category indicator values and weighted period/PTD rates. Indicator values are retrieved in one project/date-scoped query rather than one query per report.
 - Added a regression test with a selected submitted report; it verifies period and PTD hours, headcount and a leading-indicator value. All 29 tests passed when the MDL 1 and MDL 0 test files were run as separate suites; a single `tests/` invocation is rejected because the repository mixes MDL versions.
