@@ -456,7 +456,30 @@ begin
       PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
     );
     add $SEPTD to $Summaries;
+    $SafeReports = call microflow Statistics.SUB_Dashboard_ReportsSinceFatality(Project = $Project, Reports = $PtdSelectedReports);
+    $SESafe = call microflow Statistics.SUB_Dashboard_BuildSummary(
+      CandidateReports = $SafeReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'Siemens',
+      PeriodLabel = 'Safe', FromDate = $ToDate, ToDate = $ToDate, AverageHeadcount = false
+    );
+    $ContractorSafe = call microflow Statistics.SUB_Dashboard_BuildSummary(
+      CandidateReports = $SafeReports, Sites = $Sites, Scope = 'Contractors', ScopeLabel = 'Subcontractors',
+      PeriodLabel = 'Safe', FromDate = $ToDate, ToDate = $ToDate, AverageHeadcount = false
+    );
+    $PtdReportCount = count $PtdSelectedReports;
+    if $PtdReportCount > 0 then
+      change $SEPTD (SafeManHours = if $SESafe/ManHours = empty then 0 else $SESafe/ManHours);
+      change $ContractorPTD (SafeManHours = if $ContractorSafe/ManHours = empty then 0 else $ContractorSafe/ManHours);
+    end if;
   end if;
+  loop $Summary in $Summaries
+  begin
+    $ManHoursText = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Summary/ManHours, IsRate = false);
+    $HeadcountText = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Summary/Headcount, IsRate = false);
+    $TRIRText = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Summary/TRIR, IsRate = true);
+    $LTIFRText = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Summary/LTIFR, IsRate = true);
+    $SafeText = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Summary/SafeManHours, IsRate = false);
+    change $Summary (ManHoursText = $ManHoursText, HeadcountText = $HeadcountText, TRIRText = $TRIRText, LTIFRText = $LTIFRText, SafeManHoursText = $SafeText);
+  end loop;
   return $Summaries;
 end;
 

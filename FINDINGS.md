@@ -2,6 +2,14 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-30 T10: batch C (not yet checked in the browser)
+
+- Card figures are pre-formatted in `DS_Dashboard_Summaries`. Safe man hours = hours after the last month with a fatality (`SUB_Dashboard_ReportsSinceFatality`).
+- Leading rows: general rows first, then one heading per section.
+- `mdl 1` refused the splice (no free room); `mxcli layout flows Statistics.DS_Dashboard_Summaries` then allowed the rebuild.
+- `statistics-t10-dashboard-batch-c-page.mdl` is a one-time patch.
+- Gates: docker check 0 errors; lint 0 errors, 444 warnings, 1015 info; report 8/100, no consistency errors; tests 43/43.
+
 ## 2026-12-30 T10: newest-first month list, dropdown in Start monthly entry (not yet checked in the browser)
 
 - `SUB_MonthOptions` builds the list for both dropdowns. `statistics-t10-month-dropdown-entry-page.mdl` is a one-time patch.

@@ -1,0 +1,102 @@
+mdl 1;
+
+-- Batch C model parts. Run before statistics-t10-dashboard-summary.mdl.
+alter entity Statistics."DashboardSummary" add attribute if not exists "ManHoursText": String(30);
+alter entity Statistics."DashboardSummary" add attribute if not exists "HeadcountText": String(30);
+alter entity Statistics."DashboardSummary" add attribute if not exists "TRIRText": String(30);
+alter entity Statistics."DashboardSummary" add attribute if not exists "LTIFRText": String(30);
+alter entity Statistics."DashboardSummary" add attribute if not exists "SafeManHours": Decimal;
+alter entity Statistics."DashboardSummary" add attribute if not exists "SafeManHoursText": String(30);
+alter entity Statistics."DashboardDetailRow" add attribute if not exists "SectionHeading": String(100);
+
+grant create, delete, read *, write * on entity Statistics."DashboardSummary" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."DashboardSummary" to Statistics."EHSOfficer_toswap";
+grant create, delete, read *, write * on entity Statistics."DashboardDetailRow" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."DashboardDetailRow" to Statistics."EHSOfficer_toswap";
+
+/**
+ * The reports of the months after the last month with a fatality (indicator F) in any group at any of
+ * the given reports. All reports when there was no fatality. Deselected contractor categories don't count.
+ */
+create or modify microflow Statistics."SUB_Dashboard_ReportsSinceFatality" (
+  $Project: Core."Project_Profile",
+  $Reports: List of Statistics.MonthlyReport
+)
+returns List of Statistics.MonthlyReport
+folder 'Dashboard'
+begin
+  retrieve $Fatality from Statistics.IndicatorDefinition
+    where [Code = 'F']
+    first;
+  retrieve $Values from Statistics.IndicatorValue
+    where [Statistics.IndicatorValue_IndicatorDefinition = $Fatality]
+    [Statistics.IndicatorValue_MonthlyReport/Statistics.MonthlyReport/Statistics.MonthlyReport_CoreProject = $Project];
+  declare $LastFatalMonth DateTime = empty;
+  loop $Value in $Values
+  begin
+    retrieve $Report from $Value/Statistics.IndicatorValue_MonthlyReport;
+    $Included = contains $Report in $Reports;
+    if $Included then
+      retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+      retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+      retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+      retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+      retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+      $CivilCount = count $Civil;
+      $ETCCount = count $ETC;
+      $MEPCount = count $MEP;
+      $SPLCount = count $SPL;
+      $SecurityCount = count $Security;
+      declare $Deaths Decimal = (if $Value/SE = empty then 0 else $Value/SE)
+        + (if $CivilCount = 0 or $Value/Civil = empty then 0 else $Value/Civil)
+        + (if $ETCCount = 0 or $Value/ETC = empty then 0 else $Value/ETC)
+        + (if $MEPCount = 0 or $Value/MEP = empty then 0 else $Value/MEP)
+        + (if $SPLCount = 0 or $Value/SPL = empty then 0 else $Value/SPL)
+        + (if $SecurityCount = 0 or $Value/Security = empty then 0 else $Value/Security);
+      if $Deaths > 0 then
+        if $LastFatalMonth = empty or $Report/PeriodStart > $LastFatalMonth then
+          set $LastFatalMonth = $Report/PeriodStart;
+        end if;
+      end if;
+    end if;
+  end loop;
+  $Since = create list of Statistics.MonthlyReport;
+  loop $Candidate in $Reports
+  begin
+    if $LastFatalMonth = empty or $Candidate/PeriodStart > $LastFatalMonth then
+      add $Candidate to $Since;
+    end if;
+  end loop;
+  return $Since;
+end;
+
+grant execute on microflow Statistics."SUB_Dashboard_ReportsSinceFatality" to Statistics."Admin_toswap", Statistics."EHSOfficer_toswap";
+
+/**
+ * Leading table of the dashboard Detail Report: rows without a section first, then grouped by section,
+ * with the section name set on the first row of each group.
+ */
+create or modify microflow Statistics."DS_Dashboard_LeadingRows" (
+  $Detail: Statistics.DashboardDetail
+)
+returns List of Statistics.DashboardDetailRow
+folder 'Dashboard'
+begin
+  retrieve $Rows from $Detail/Statistics.DashboardDetail_LeadingRow;
+  $General = filter $Rows where $currentObject/Section = empty;
+  $Sectioned = filter $Rows where $currentObject/Section != empty;
+  $GeneralSorted = sort $General by RowOrder asc;
+  $SectionedSorted = sort $Sectioned by Section asc, RowOrder asc;
+  declare $Previous String = '';
+  loop $Row in $SectionedSorted
+  begin
+    if $Row/Section != $Previous then
+      change $Row (SectionHeading = $Row/Section);
+      set $Previous = $Row/Section;
+    end if;
+  end loop;
+  $Ordered = union $GeneralSorted with $SectionedSorted;
+  return $Ordered;
+end;
+
+grant execute on microflow Statistics."DS_Dashboard_LeadingRows" to Statistics."Admin_toswap", Statistics."EHSOfficer_toswap";
