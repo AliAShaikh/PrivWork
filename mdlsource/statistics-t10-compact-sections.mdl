@@ -1,0 +1,84 @@
+mdl 1;
+-- T10: compact category switches and rates, abbreviations on lagging names, Environment and Social heading.
+-- One-time patch (not re-runnable). Run after statistics-t10-leading-sections.mdl.
+
+alter page Statistics.Form2_Lagging {
+  replace lvCategories with {
+    listview lvCategories (DataSource: $MonthlyReport/Statistics.ReportCategory_MonthlyReport, Editable: true, Class: 'stat-chips') {
+      container cnttxtCategoryName (Class: 'stat-chip') {
+        dynamictext txtCategoryName (Content: '{1}', ContentParams: ({1} = Category))
+        checkbox cbShowCategory (Attribute: ShowInLagging, OnChange: call nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm), Editable: $currentObject/HasContractors and $MonthlyReport/CanEdit)
+      }
+    }
+  };
+  replace txtIndicatorName with {
+    dataview dvLaggingName (DataSource: $currentObject/Statistics.IndicatorValue_IndicatorDefinition) {
+      dynamictext txtIndicatorName (Content: '{1}', ContentParams: ({1} = $currentObject/Name + (if startsWith($currentObject/Code, 'CUSTOM-') then '' else ' (' + $currentObject/Code + ')')))
+    }
+  };
+  replace lvRates with {
+    container cntRates (Class: 'stat-rates') {
+      container cntRatesHead (Class: 'stat-grid-row stat-rates-head') {
+        dynamictext txtRatesHeadGroup (Content: 'Group')
+        dynamictext txtRatesHeadTRIR (Content: 'TRIR')
+        dynamictext txtRatesHeadLTIFR (Content: 'LTIFR')
+      }
+      listview lvRates (DataSource: $IndicatorForm/Statistics.IndicatorForm_RateRow, Class: 'stat-grid-list') {
+        container cntRateRow (Class: 'stat-grid-row') {
+          container cntRateGroup {
+            dynamictext txtRateLabel (Content: '{1}', ContentParams: ({1} = ReportGroup), Visible: not($currentObject/IsContractorTotal))
+            dynamictext txtContractorRateLabel (Content: 'Contractor total', Visible: $currentObject/IsContractorTotal)
+          }
+          container cntRateTRIR {
+            dynamictext txtTRIRPending (Content: 'Awaiting inputs', Visible: $currentObject/TRIR = empty, Class: 'text-muted')
+            textbox txtTRIR (Attribute: TRIR, ReadOnlyStyle: Text, Editable: Never, Visible: $currentObject/TRIR != empty)
+          }
+          container cntRateLTIFR {
+            dynamictext txtLTIFRPending (Content: 'Awaiting inputs', Visible: $currentObject/LTIFR = empty, Class: 'text-muted')
+            textbox txtLTIFR (Attribute: LTIFR, ReadOnlyStyle: Text, Editable: Never, Visible: $currentObject/LTIFR != empty)
+          }
+        }
+      }
+    }
+  };
+};
+
+alter page Statistics.Form3_Leading {
+  replace lvLeadingCategories with {
+    listview lvLeadingCategories (DataSource: $MonthlyReport/Statistics.ReportCategory_MonthlyReport, Editable: true, Class: 'stat-chips') {
+      container cnttxtLeadingCategoryName (Class: 'stat-chip') {
+        dynamictext txtLeadingCategoryName (Content: '{1}', ContentParams: ({1} = Category))
+        checkbox cbShowLeadingCategory (Attribute: ShowInLeading, OnChange: call nanoflow Statistics.NAV_Leading_Visibility(Report = $MonthlyReport, Form = $IndicatorForm), Editable: $currentObject/HasContractors and $MonthlyReport/CanEdit)
+      }
+    }
+  };
+  replace lvLeadingValues with {
+    listview lvLeadingValues (DataSource: microflow Statistics.DS_Leading_SectionValues(Report = $MonthlyReport, EnvironmentSocial = false), Editable: true, Class: 'stat-grid-list', PageSize: 100) {
+      container cntLeadingRow (Class: 'stat-grid-row') {
+        container cntLeadingName (Class: 'stat-grid-name') {
+          dynamictext txtLeadingIndicatorName (Content: '{1}', ContentParams: ({1} = Statistics.IndicatorValue_IndicatorDefinition/Name))
+        }
+          textbox txtLeadingSE (Attribute: SE, Editable: $MonthlyReport/CanEdit)
+          textbox txtLeadingCivil (Attribute: Civil, Visible: $IndicatorForm/ShowCivil, Editable: $MonthlyReport/CanEdit)
+          textbox txtLeadingETC (Attribute: ETC, Visible: $IndicatorForm/ShowETC, Editable: $MonthlyReport/CanEdit)
+          textbox txtLeadingMEP (Attribute: MEP, Visible: $IndicatorForm/ShowMEP, Editable: $MonthlyReport/CanEdit)
+          textbox txtLeadingSPL (Attribute: SPL, Visible: $IndicatorForm/ShowSPL, Editable: $MonthlyReport/CanEdit)
+          textbox txtLeadingSecurity (Attribute: Security, Visible: $IndicatorForm/ShowSecurity, Editable: $MonthlyReport/CanEdit)
+      }
+    }
+    dynamictext txtEnvSocialHeading (Content: 'Environmental & Social', RenderMode: H4, Class: 'stat-grid-section')
+    listview lvLeadingEnvValues (DataSource: microflow Statistics.DS_Leading_SectionValues(Report = $MonthlyReport, EnvironmentSocial = true), Editable: true, Class: 'stat-grid-list', PageSize: 100) {
+      container cntLeadingEnvRow (Class: 'stat-grid-row') {
+        container cntLeadingEnvName (Class: 'stat-grid-name') {
+          dynamictext txtLeadingEnvIndicatorName (Content: '{1}', ContentParams: ({1} = Statistics.IndicatorValue_IndicatorDefinition/Name))
+        }
+          textbox txtLeadingEnvSE (Attribute: SE, Editable: $MonthlyReport/CanEdit)
+          textbox txtLeadingEnvCivil (Attribute: Civil, Visible: $IndicatorForm/ShowCivil, Editable: $MonthlyReport/CanEdit)
+          textbox txtLeadingEnvETC (Attribute: ETC, Visible: $IndicatorForm/ShowETC, Editable: $MonthlyReport/CanEdit)
+          textbox txtLeadingEnvMEP (Attribute: MEP, Visible: $IndicatorForm/ShowMEP, Editable: $MonthlyReport/CanEdit)
+          textbox txtLeadingEnvSPL (Attribute: SPL, Visible: $IndicatorForm/ShowSPL, Editable: $MonthlyReport/CanEdit)
+          textbox txtLeadingEnvSecurity (Attribute: Security, Visible: $IndicatorForm/ShowSecurity, Editable: $MonthlyReport/CanEdit)
+      }
+    }
+  };
+};

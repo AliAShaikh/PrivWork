@@ -17,6 +17,7 @@
 
     > .stat-grid-name {
         flex-grow: 3;
+        text-align: right;
     }
 }
 
@@ -34,6 +35,52 @@
     padding: 4px 12px;
 }
 
-.stat-grid-name .mx-text + .mx-text {
-    margin-left: 8px;
+// Heading between two groups of rows in one table.
+.stat-grid-section {
+    margin: 16px 0 4px;
+    padding: 0 12px;
+}
+
+// Category switches side by side.
+.stat-chips.mx-listview > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    > li {
+        padding: 4px 12px;
+        border: 1px solid #ced0d3;
+        border-radius: 16px;
+        background-color: #fff;
+    }
+}
+
+.stat-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .form-group {
+        margin: 0;
+    }
+}
+
+// Calculated rates as a narrow table.
+.stat-rates {
+    max-width: 560px;
+
+    .form-group,
+    .form-control-static {
+        margin: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        padding-left: 0;
+        min-height: 0;
+    }
+}
+
+.stat-rates-head {
+    padding: 4px 12px;
+    font-weight: 600;
+    border-bottom: 2px solid #ced0d3;
 }

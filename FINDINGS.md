@@ -2,6 +2,14 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-31 T10 fixes: compact categories and rates, right-aligned names, E&S heading
+
+- Form 3 has two lists fed by `DS_Leading_SectionValues` so the heading shows once; the data's section stays 'Environment and Social', only the heading says 'Environmental & Social'.
+- Lagging names show the code via a data view on the definition; `CUSTOM-` codes are hidden.
+- `statistics-t10-compact-sections.mdl` is a one-time patch.
+- Browser check on a copy: 29 + 13 leading rows, no Load more; SE rates show 8.00 / 2.00 with F, LTC, RWC, MTC = 1 and 100,000 hours. Not checked: hiding a category, adding an indicator, narrow screens.
+- Gates: docker check 0 errors; lint 0 errors, 458 warnings, 1031 info; report 7/100, no consistency errors; tests 43/43.
+
 ## 2026-12-30 T10 fixes: compact indicator tables on Forms 2 and 3
 
 - Labels replaced by a sticky heading row; styles `stat-grid-*` in `themesource/statistics/web/main.scss`. `statistics-t10-indicator-grid.mdl` is a one-time patch.
