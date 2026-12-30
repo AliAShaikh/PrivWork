@@ -2,6 +2,15 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-30 T10 fixes: remembered selections, progress bar, Dashboard button
+
+- User's Studio Pro edit had put `btnDashboard` in `SNIPP_FormShell` calling the Form 1 save, so Forms 2-4 could lose entries. Each form now has its own at the top. The user also removed the landing page card; left removed.
+- `mxcli test` cannot test anything using `$currentSession`: a restore test got an empty selection, while the same flow works in the running app.
+- Browser check on a copy (Python Playwright; `mxcli playwright check` fails here, no Node module): selections restored after Dashboard and after reload; one Dashboard button on each form; progress bar renders on Form 2; no console errors.
+- The widget root has no `mx-name-` class; look for it by text. Form 2 labels like MEP and Security are cut off in the grid (seen, not changed).
+- `statistics-t10-dashboard-memory-pages.mdl` is a one-time patch.
+- Gates: docker check 0 errors; lint 0 errors, 458 warnings (+14, mostly CONV010 on `ACT_DashboardMemory_Save` and SEC001 on `DashboardMemory`), 1030 info; report 7/100 (was 8), no consistency errors; tests 43/43.
+
 ## 2026-12-30 T10 fixes: form navigation and landing page card (not yet checked in the browser)
 
 - Causes: Form 2 `btnNextLeading` was only visible while editable; Forms 2 and 3 used `WalkNTalk.PrintLayout`, so they had no menu.

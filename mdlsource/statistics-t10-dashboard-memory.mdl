@@ -1,0 +1,78 @@
+mdl 1;
+-- T10: keep the dashboard selections for the browser session. Re-runnable.
+
+/** What the dashboard had selected, per browser session. */
+create or modify persistent entity Statistics.DashboardMemory (
+  ReportMonth: Integer,
+  ReportYear: Integer,
+  FromMonth: Integer,
+  FromYear: Integer,
+  ToMonth: Integer,
+  ToYear: Integer,
+  UsePTD: Boolean default false,
+  IsRangeMode: Boolean default false,
+  ShowCivil: Boolean default false,
+  ShowETC: Boolean default false,
+  ShowMEP: Boolean default false,
+  ShowSPL: Boolean default false,
+  ShowSecurity: Boolean default false
+);
+
+create or modify association Statistics.DashboardMemory_Session from Statistics.DashboardMemory to System.Session;
+create or modify association Statistics.DashboardMemory_CoreProject from Statistics.DashboardMemory to Core.Project_Profile;
+create or modify association Statistics.DashboardMemory_SiteProfiles from Statistics.DashboardMemory to Training.SiteProfile type ReferenceSet;
+
+/** Stores the dashboard selections for this session and removes those of ended sessions. */
+create or modify microflow Statistics.ACT_DashboardMemory_Save (
+  $Selection: Statistics.DashboardSelection
+)
+folder 'Dashboard'
+begin
+  retrieve $Ended from Statistics.DashboardMemory
+    where [not(Statistics.DashboardMemory_Session/System.Session)];
+  delete $Ended;
+  retrieve $Existing from Statistics.DashboardMemory
+    where Statistics.DashboardMemory_Session = $currentSession;
+  delete $Existing;
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  retrieve $Sites from $Selection/Statistics.DashboardSelection_SiteProfiles;
+  $Memory = create Statistics.DashboardMemory (ReportMonth = $Selection/ReportMonth, ReportYear = $Selection/ReportYear, FromMonth = $Selection/FromMonth, FromYear = $Selection/FromYear, ToMonth = $Selection/ToMonth, ToYear = $Selection/ToYear, UsePTD = $Selection/UsePTD, IsRangeMode = $Selection/IsRangeMode, ShowCivil = $Selection/ShowCivil, ShowETC = $Selection/ShowETC, ShowMEP = $Selection/ShowMEP, ShowSPL = $Selection/ShowSPL, ShowSecurity = $Selection/ShowSecurity, DashboardMemory_Session = $currentSession, DashboardMemory_CoreProject = $Project, DashboardMemory_SiteProfiles = $Sites);
+  commit $Memory;
+end;
+
+grant execute on microflow Statistics.ACT_DashboardMemory_Save to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/** Creates the dashboard context, restoring this session's last selections. */
+create or modify microflow Statistics.DS_DashboardSelection ()
+returns Statistics.DashboardSelection
+folder 'Dashboard'
+begin
+  $Selection = create Statistics.DashboardSelection (ReportMonth = empty, ReportYear = empty, UsePTD = false, IsRangeMode = false, SelectedSiteCount = 0);
+  retrieve $Memory from Statistics.DashboardMemory
+    where Statistics.DashboardMemory_Session = $currentSession
+    first;
+  if $Memory = empty then
+    return $Selection;
+  end if;
+  retrieve $Project from $Memory/Statistics.DashboardMemory_CoreProject;
+  if $Project = empty then
+    return $Selection;
+  end if;
+  change $Selection (Statistics.DashboardSelection_CoreProject = $Project);
+  $Allowed = call microflow Statistics.DS_Dashboard_SiteOptions(Selection = $Selection);
+  retrieve $Stored from $Memory/Statistics.DashboardMemory_SiteProfiles;
+  $Sites = intersect $Allowed with $Stored;
+  $SiteCount = count $Sites;
+  change $Selection (ReportMonth = $Memory/ReportMonth, ReportYear = $Memory/ReportYear, FromMonth = $Memory/FromMonth, FromYear = $Memory/FromYear, ToMonth = $Memory/ToMonth, ToYear = $Memory/ToYear, UsePTD = $Memory/UsePTD, IsRangeMode = $Memory/IsRangeMode, ShowCivil = $Memory/ShowCivil, ShowETC = $Memory/ShowETC, ShowMEP = $Memory/ShowMEP, ShowSPL = $Memory/ShowSPL, ShowSecurity = $Memory/ShowSecurity, Statistics.DashboardSelection_SiteProfiles = $Sites, SelectedSiteCount = $SiteCount);
+  $Options = call microflow Statistics.DS_Dashboard_MonthOptions(Selection = $Selection);
+  declare $ReportKey String = if $Memory/ReportYear = empty or $Memory/ReportMonth = empty then '' else toString($Memory/ReportYear) + '-' + toString($Memory/ReportMonth);
+  $ReportOption = find $Options where formatDateTimeUTC($currentObject/MonthStart, 'yyyy-M') = $ReportKey;
+  declare $FromKey String = if $Memory/FromYear = empty or $Memory/FromMonth = empty then '' else toString($Memory/FromYear) + '-' + toString($Memory/FromMonth);
+  $FromOption = find $Options where formatDateTimeUTC($currentObject/MonthStart, 'yyyy-M') = $FromKey;
+  declare $ToKey String = if $Memory/ToYear = empty or $Memory/ToMonth = empty then '' else toString($Memory/ToYear) + '-' + toString($Memory/ToMonth);
+  $ToOption = find $Options where formatDateTimeUTC($currentObject/MonthStart, 'yyyy-M') = $ToKey;
+  change $Selection (Statistics.DashboardSelection_ReportMonthOption = $ReportOption, Statistics.DashboardSelection_FromMonthOption = $FromOption, Statistics.DashboardSelection_ToMonthOption = $ToOption);
+  return $Selection;
+end;
+
+grant execute on microflow Statistics.DS_DashboardSelection to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

@@ -84,3 +84,5 @@
 - 2026-12-30 T10: Month dropdowns list the newest month first; Start monthly entry uses the same dropdown instead of month and year boxes (so months after the current one can't be picked there) — confirmed by user: yes
 - 2026-12-30 T10 fixes: One-off exception to "Statistics only": add a card linking to the Statistics dashboard on Core.Home_Web — confirmed by user: yes
 - 2026-12-30 T10 fixes: Forms get Dashboard and Back buttons that save an editable report first; Form 1 has Dashboard only; Forms 2 and 3 use Atlas_Default — confirmed by user: yes
+- 2026-12-30 T10 fixes: Dashboard selections are kept per browser session in persistent `DashboardMemory` (no access rules, written only by microflows); login stays on — confirmed by user: yes
+- 2026-12-30 T10 fixes: Form steps use the Marketplace widget Segmented Progress Bar 3.0.0 (Siemens), display only — confirmed by user: yes
