@@ -36,7 +36,9 @@ The current model is INCOMPLETE; build it out for the whole module per docs/.
 ## Read order (load only what the task needs)
 - docs/01-overview.md – always · docs/02-domain-model.md – model work · docs/03-screens.md – page work (one section at a time)
 - docs/04-microflows.md – logic · docs/05-seed-data.md – seeding + dev demo data · docs/06-tasks.md – task list/status
-- docs/07-decisions.md – settled decisions (don't re-litigate) + OPEN items
+- docs/07-decisions.md – before planning or changing anything a past decision could cover: the settled decisions (don't re-litigate) and OPEN items. Search it for the task or element name.
+- FINDINGS.md (repo root) – before working on a task, element or error that may have come up before. It is long: read the newest entries at the top, then search it for the task or element name.
+- Keep both current: add assumptions and decisions to docs/07-decisions.md, and add anything surprising or broken (with how you verified it) to the top of FINDINGS.md.
 The wireframe PDF in docs/design/ is reference only; prefer the text specs.
 
 ## Naming
