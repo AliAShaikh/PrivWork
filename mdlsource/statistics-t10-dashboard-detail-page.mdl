@@ -1,0 +1,115 @@
+mdl 1;
+
+/**
+ * Refreshes the dashboard after a contractor column is shown or hidden.
+ */
+create or modify microflow Statistics.ACT_Dashboard_ColumnsChanged (
+  $Selection: Statistics.DashboardSelection
+)
+folder 'Dashboard'
+begin
+  change $Selection (SelectedSiteCount = $Selection/SelectedSiteCount) refresh;
+end;
+
+/**
+ * Opens the reporting guidance page configured by the administrator.
+ */
+create or modify nanoflow Statistics.ACT_Dashboard_OpenGuidance ()
+folder 'Dashboard'
+begin
+  retrieve $Config from Statistics.ModuleConfig
+    first;
+  @caption 'Guidance link set?'
+  if $Config != empty and $Config/GuidanceURL != empty then
+    call javascript action NanoflowCommons.OpenURL(Url = $Config/GuidanceURL);
+  else
+    show message 'No guidance link has been configured.' type Information;
+  end if;
+end;
+
+grant execute on microflow Statistics.ACT_Dashboard_ColumnsChanged to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+grant execute on nanoflow Statistics.ACT_Dashboard_OpenGuidance to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+
+-- One-time page change: it replaces the placeholder text, so it cannot be run twice.
+alter page Statistics.Home_Statistics {
+  replace txtDetailPlaceholder with {
+      dataview dvDetailHeader (DataSource: microflow Statistics.DS_Dashboard_Header(Selection = $currentObject), ReadOnlyStyle: Control) {
+        dynamictext txtDetailProject (Content: '{1} | Sites: {2} | PM: {3} | EHSMIP: {4}', ContentParams: ({1} = ProjectName, {2} = SiteCaption, {3} = PMName, {4} = EHSMIPName))
+      }
+      dynamictext txtDetailPeriod (Content: 'Period: {1}', ContentParams: ({1} = if $currentObject/IsRangeMode then (if $currentObject/FromMonth = empty or $currentObject/FromYear = empty or $currentObject/ToMonth = empty or $currentObject/ToYear = empty then '-' else toString($currentObject/FromMonth) + '/' + toString($currentObject/FromYear) + ' to ' + toString($currentObject/ToMonth) + '/' + toString($currentObject/ToYear)) else (if $currentObject/ReportMonth = empty or $currentObject/ReportYear = empty then '-' else toString($currentObject/ReportMonth) + '/' + toString($currentObject/ReportYear))))
+      dataview dvDetailReportId (DataSource: microflow Statistics.DS_Dashboard_Highlights(Selection = $currentObject), ReadOnlyStyle: Control) {
+        dynamictext txtDetailAutoID (Content: 'Auto ID: {1}', ContentParams: ({1} = AutoID))
+      }
+      linkbutton btnGuidance (Caption: 'Reporting guidance & definitions', Action: call nanoflow Statistics.ACT_Dashboard_OpenGuidance)
+      checkbox cbShowCivil (Label: 'Civil column', Attribute: ShowCivil, OnChange: call microflow Statistics.ACT_Dashboard_ColumnsChanged(Selection = $currentObject))
+      checkbox cbShowETC (Label: 'ETC column', Attribute: ShowETC, OnChange: call microflow Statistics.ACT_Dashboard_ColumnsChanged(Selection = $currentObject))
+      checkbox cbShowMEP (Label: 'MEP column', Attribute: ShowMEP, OnChange: call microflow Statistics.ACT_Dashboard_ColumnsChanged(Selection = $currentObject))
+      checkbox cbShowSPL (Label: 'SPL column', Attribute: ShowSPL, OnChange: call microflow Statistics.ACT_Dashboard_ColumnsChanged(Selection = $currentObject))
+      checkbox cbShowSecurity (Label: 'Security column', Attribute: ShowSecurity, OnChange: call microflow Statistics.ACT_Dashboard_ColumnsChanged(Selection = $currentObject))
+      dataview dvCategoryCounts (DataSource: microflow Statistics.DS_Dashboard_CategoryCounts(Selection = $currentObject), ReadOnlyStyle: Control) {
+        dynamictext txtCategoryCounts (Content: 'Contractors in period: Civil {1}, ETC {2}, MEP {3}, SPL {4}, Security {5}', ContentParams: ({1} = CivilCount, {2} = ETCCount, {3} = MEPCount, {4} = SPLCount, {5} = SecurityCount))
+      }
+      dynamictext lagTitle (Content: 'Lagging indicators', RenderMode: H4)
+      layoutgrid lagHead {
+        row {
+            column (DesktopWidth: 3) { dynamictext lagHIndicator (Content: 'Indicator', RenderMode: H5) }
+            column (DesktopWidth: 1) { dynamictext lagHSE (Content: 'SE', RenderMode: H5) }
+            column (DesktopWidth: 2) { dynamictext lagHContractors (Content: 'Subcontractors', RenderMode: H5) }
+            column (DesktopWidth: 1) { dynamictext lagHCivil (Content: 'Civil', RenderMode: H5, Visible: $currentObject/ShowCivil) }
+            column (DesktopWidth: 1) { dynamictext lagHETC (Content: 'ETC', RenderMode: H5, Visible: $currentObject/ShowETC) }
+            column (DesktopWidth: 1) { dynamictext lagHMEP (Content: 'MEP', RenderMode: H5, Visible: $currentObject/ShowMEP) }
+            column (DesktopWidth: 1) { dynamictext lagHSPL (Content: 'SPL', RenderMode: H5, Visible: $currentObject/ShowSPL) }
+            column (DesktopWidth: 1) { dynamictext lagHSecurity (Content: 'Security', RenderMode: H5, Visible: $currentObject/ShowSecurity) }
+            column (DesktopWidth: 1) { dynamictext lagHPTDTotal (Content: 'PTD (Total)', RenderMode: H5) }
+        }
+      }
+      listview lagRows (DataSource: microflow Statistics.DS_Dashboard_LaggingRows(Selection = $currentObject), PageSize: 100) {
+        layoutgrid lagGrid {
+          row {
+            column (DesktopWidth: 3) {
+              dynamictext lagLabel (Content: '{1}', ContentParams: ({1} = $currentObject/RowLabel + (if $currentObject/IndicatorType = Statistics.ENUM_IndicatorType.Leading and $currentObject/Section != empty then ' (' + $currentObject/Section + ')' else '')))
+            }
+            column (DesktopWidth: 1) { dynamictext lagVSE (Content: '{1}', ContentParams: ({1} = SEText)) }
+            column (DesktopWidth: 2) { dynamictext lagVContractors (Content: '{1}', ContentParams: ({1} = ContractorsText)) }
+            column (DesktopWidth: 1) { dynamictext lagVCivil (Content: '{1}', ContentParams: ({1} = CivilText), Visible: $currentObject/ShowCivil) }
+            column (DesktopWidth: 1) { dynamictext lagVETC (Content: '{1}', ContentParams: ({1} = ETCText), Visible: $currentObject/ShowETC) }
+            column (DesktopWidth: 1) { dynamictext lagVMEP (Content: '{1}', ContentParams: ({1} = MEPText), Visible: $currentObject/ShowMEP) }
+            column (DesktopWidth: 1) { dynamictext lagVSPL (Content: '{1}', ContentParams: ({1} = SPLText), Visible: $currentObject/ShowSPL) }
+            column (DesktopWidth: 1) { dynamictext lagVSecurity (Content: '{1}', ContentParams: ({1} = SecurityText), Visible: $currentObject/ShowSecurity) }
+            column (DesktopWidth: 1) { dynamictext lagVPTDTotal (Content: '{1}', ContentParams: ({1} = PTDTotalText)) }
+          }
+        }
+      }
+      dynamictext leadTitle (Content: 'Leading indicators', RenderMode: H4)
+      layoutgrid leadHead {
+        row {
+            column (DesktopWidth: 3) { dynamictext leadHIndicator (Content: 'Indicator', RenderMode: H5) }
+            column (DesktopWidth: 1) { dynamictext leadHSE (Content: 'SE', RenderMode: H5) }
+            column (DesktopWidth: 2) { dynamictext leadHContractors (Content: 'Subcontractors', RenderMode: H5) }
+            column (DesktopWidth: 1) { dynamictext leadHCivil (Content: 'Civil', RenderMode: H5, Visible: $currentObject/ShowCivil) }
+            column (DesktopWidth: 1) { dynamictext leadHETC (Content: 'ETC', RenderMode: H5, Visible: $currentObject/ShowETC) }
+            column (DesktopWidth: 1) { dynamictext leadHMEP (Content: 'MEP', RenderMode: H5, Visible: $currentObject/ShowMEP) }
+            column (DesktopWidth: 1) { dynamictext leadHSPL (Content: 'SPL', RenderMode: H5, Visible: $currentObject/ShowSPL) }
+            column (DesktopWidth: 1) { dynamictext leadHSecurity (Content: 'Security', RenderMode: H5, Visible: $currentObject/ShowSecurity) }
+            column (DesktopWidth: 1) { dynamictext leadHPTDTotal (Content: 'PTD (Total)', RenderMode: H5) }
+        }
+      }
+      listview leadRows (DataSource: microflow Statistics.DS_Dashboard_LeadingRows(Selection = $currentObject), PageSize: 100) {
+        layoutgrid leadGrid {
+          row {
+            column (DesktopWidth: 3) {
+              dynamictext leadLabel (Content: '{1}', ContentParams: ({1} = $currentObject/RowLabel + (if $currentObject/IndicatorType = Statistics.ENUM_IndicatorType.Leading and $currentObject/Section != empty then ' (' + $currentObject/Section + ')' else '')))
+            }
+            column (DesktopWidth: 1) { dynamictext leadVSE (Content: '{1}', ContentParams: ({1} = SEText)) }
+            column (DesktopWidth: 2) { dynamictext leadVContractors (Content: '{1}', ContentParams: ({1} = ContractorsText)) }
+            column (DesktopWidth: 1) { dynamictext leadVCivil (Content: '{1}', ContentParams: ({1} = CivilText), Visible: $currentObject/ShowCivil) }
+            column (DesktopWidth: 1) { dynamictext leadVETC (Content: '{1}', ContentParams: ({1} = ETCText), Visible: $currentObject/ShowETC) }
+            column (DesktopWidth: 1) { dynamictext leadVMEP (Content: '{1}', ContentParams: ({1} = MEPText), Visible: $currentObject/ShowMEP) }
+            column (DesktopWidth: 1) { dynamictext leadVSPL (Content: '{1}', ContentParams: ({1} = SPLText), Visible: $currentObject/ShowSPL) }
+            column (DesktopWidth: 1) { dynamictext leadVSecurity (Content: '{1}', ContentParams: ({1} = SecurityText), Visible: $currentObject/ShowSecurity) }
+            column (DesktopWidth: 1) { dynamictext leadVPTDTotal (Content: '{1}', ContentParams: ({1} = PTDTotalText)) }
+          }
+        }
+      }
+  };
+};
