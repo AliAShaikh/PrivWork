@@ -2,6 +2,14 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-30 T10: Project Highlights on the dashboard (not yet checked in the browser)
+
+- Added `DS_Dashboard_HighlightsView` (non-persistent `DashboardHighlights`) and the read-only section: text, image grid, narratives.
+- The old hint sat inside the report's data view, so by design it could only show when there was a report. It is now outside it.
+- A list view has no column properties (MDL-WIDGET52); the image grid is a Gallery. `statistics-t10-dashboard-highlights-page.mdl` is a one-time patch.
+- Gates: docker check 0 errors; lint 0 errors, 420 warnings, 1012 info; report 8/100, no consistency errors; tests 36/36.
+- Not verified: how rich text, images and the hint render.
+
 ## 2026-12-30 - Dashboard Detail Report was very slow (fixed in part)
 
 - User confirmed in Studio Pro: works as described, column checkboxes included.

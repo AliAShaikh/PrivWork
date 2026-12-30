@@ -1,0 +1,43 @@
+mdl 1;
+
+/**
+ * @test Highlights show only for one site, a single month and a submitted report
+ * @expect $Shown/HasReport = true
+ * @expect $SeveralSites/HasReport = false
+ * @expect $SeveralSites/Message = 'Select one site and a single month to view Project Highlights'
+ * @expect $Range/HasReport = false
+ * @expect $Range/Message = 'Select one site and a single month to view Project Highlights'
+ * @expect $DraftOnly/HasReport = false
+ * @expect $DraftOnly/Message = 'No submitted report for this site and month'
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$R1 = create Statistics.MonthlyReport (
+  ReportMonth = 1, ReportYear = 2050,
+  PeriodStart = parseDateTimeUTC('2050-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R1 without events;
+$R2 = create Statistics.MonthlyReport (
+  ReportMonth = 2, ReportYear = 2050,
+  PeriodStart = parseDateTimeUTC('2050-02-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Draft,
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R2 without events;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 1, ReportYear = 2050, SelectedSiteCount = 1,
+  DashboardSelection_CoreProject = $Project,
+  DashboardSelection_SiteProfiles = $Sites
+);
+$Shown = call microflow Statistics.DS_Dashboard_HighlightsView(Selection = $Selection);
+change $Selection (SelectedSiteCount = 2);
+$SeveralSites = call microflow Statistics.DS_Dashboard_HighlightsView(Selection = $Selection);
+change $Selection (SelectedSiteCount = 1, IsRangeMode = true);
+$Range = call microflow Statistics.DS_Dashboard_HighlightsView(Selection = $Selection);
+change $Selection (IsRangeMode = false, ReportMonth = 2);
+$DraftOnly = call microflow Statistics.DS_Dashboard_HighlightsView(Selection = $Selection);
+/

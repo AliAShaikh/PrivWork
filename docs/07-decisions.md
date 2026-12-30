@@ -76,3 +76,5 @@
 - 2026-12-28 T9: Skip report deletion and defer submit-warning gaps for blank hazard counts and narratives and deselected contractor rows (user elected to finish T9 with these exceptions) — confirmed by user: yes
 - 2026-12-28 T10: In a reporting range, show headcount as incomplete/awaiting input if any month has no submitted headcount for the selected site set; do not treat missing values as zero — confirmed by user: yes
 - 2026-12-28 T10: Host sites inherit their project's Statistics.ProjectExt.Status; show inactive projects and their sites on the dashboard for read-only access, while report-entry rules continue to block edits/creation — confirmed by user: yes
+- 2026-12-30 T10: Dashboard Project Highlights come from a SUBMITTED report only; with one site and one month but none, the section says "No submitted report for this site and month". Hazard type counts are not shown on the dashboard — confirmed by user: yes
+- 2026-12-30 T10: Highlight images are shown as a grid (Gallery) instead of the spec's carousel, as no carousel widget is installed — confirmed by user: yes
