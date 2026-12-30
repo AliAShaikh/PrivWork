@@ -1,5 +1,7 @@
 mdl 1;
 
+-- Superseded by statistics-t10-month-dropdown*.mdl. Do not run again.
+
 -- One-time patch: month pickers instead of the month and year number boxes.
 alter page Statistics.Home_Statistics {
   replace txtMonth with {

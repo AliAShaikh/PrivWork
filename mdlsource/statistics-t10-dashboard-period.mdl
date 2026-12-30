@@ -9,7 +9,30 @@ create or modify microflow Statistics.ACT_Dashboard_PeriodChanged (
 returns boolean
 folder 'Dashboard'
 begin
+  $Options = call microflow Statistics.DS_Dashboard_MonthOptions(Selection = $Selection);
   if not($Selection/UsePTD) then
+    @caption 'Picked month outside this project?'
+    retrieve $Report from $Selection/Statistics.DashboardSelection_ReportMonthOption;
+    if $Report != empty then
+      $ReportListed = contains $Report in $Options;
+      if not($ReportListed) then
+        change $Selection (Statistics.DashboardSelection_ReportMonthOption = empty, ReportMonth = empty, ReportYear = empty);
+      end if;
+    end if;
+    retrieve $From from $Selection/Statistics.DashboardSelection_FromMonthOption;
+    if $From != empty then
+      $FromListed = contains $From in $Options;
+      if not($FromListed) then
+        change $Selection (Statistics.DashboardSelection_FromMonthOption = empty, FromMonth = empty, FromYear = empty);
+      end if;
+    end if;
+    retrieve $To from $Selection/Statistics.DashboardSelection_ToMonthOption;
+    if $To != empty then
+      $ToListed = contains $To in $Options;
+      if not($ToListed) then
+        change $Selection (Statistics.DashboardSelection_ToMonthOption = empty, ToMonth = empty, ToYear = empty);
+      end if;
+    end if;
     change $Selection (SelectedSiteCount = $Selection/SelectedSiteCount) refresh;
     return true;
   end if;
@@ -35,14 +58,18 @@ begin
   declare $FromYear Integer = parseInteger(formatDateTimeUTC($ProjectExt/StartDate, 'yyyy'));
   declare $ToMonth Integer = parseInteger(formatDateTimeUTC($PreviousMonth, 'M'));
   declare $ToYear Integer = parseInteger(formatDateTimeUTC($PreviousMonth, 'yyyy'));
+  declare $FirstDate DateTime = parseDateTimeUTC(formatDateTimeUTC($ProjectExt/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
+  declare $LastDate DateTime = parseDateTimeUTC(formatDateTimeUTC($PreviousMonth, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
+  $FirstOption = find $Options where $currentObject/MonthStart = $FirstDate;
+  $LastOption = find $Options where $currentObject/MonthStart = $LastDate;
   change $Selection (
     IsRangeMode = true,
     FromMonth = $FromMonth,
     FromYear = $FromYear,
     ToMonth = $ToMonth,
     ToYear = $ToYear,
-    FromPeriod = parseDateTimeUTC(formatDateTimeUTC($ProjectExt/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd'),
-    ToPeriod = parseDateTimeUTC(formatDateTimeUTC($PreviousMonth, 'yyyy-MM') + '-01', 'yyyy-MM-dd')
+    Statistics.DashboardSelection_FromMonthOption = $FirstOption,
+    Statistics.DashboardSelection_ToMonthOption = $LastOption
   ) refresh;
   return true;
 end;

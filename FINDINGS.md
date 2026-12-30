@@ -2,6 +2,13 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-30 T10: month dropdowns replace the date pickers (not yet checked in the browser)
+
+- Options are non-persistent `DashboardMonth` objects, reused per selection so a picked month stays listed.
+- New combo boxes added by `ALTER PAGE` gave CE0463. `mxcli widget sync` found nothing; `mxcli fix widgets` fixed it and changed only the page (tried on a scratch copy first).
+- `statistics-t10-month-dropdown-page.mdl` is a one-time patch; the batch-b scripts are superseded.
+- Gates: docker check 0 errors; lint 0 errors, 439 warnings, 1013 info; report 8/100, no consistency errors; tests 40/40.
+
 ## 2026-12-30 T10: batch B month pickers (not yet checked in the browser)
 
 - `DashboardSelection` has `ReportPeriod`/`FromPeriod`/`ToPeriod`; `ACT_Dashboard_MonthPicked` converts them to the month and year numbers the logic uses.

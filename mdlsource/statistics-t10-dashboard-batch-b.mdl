@@ -1,5 +1,7 @@
 mdl 1;
 
+-- Superseded by statistics-t10-month-dropdown*.mdl. Do not run again.
+
 -- Run before statistics-t10-dashboard-period.mdl, which fills the range dates for project-to-date.
 alter entity Statistics."DashboardSelection" add attribute if not exists "ReportPeriod": DateTime not localized;
 alter entity Statistics."DashboardSelection" add attribute if not exists "FromPeriod": DateTime not localized;

@@ -1,0 +1,9 @@
+mdl 1;
+
+-- Run after the page patch: removes the date picker attributes, which nothing uses any more.
+alter entity Statistics."DashboardSelection" drop attribute if exists "ReportPeriod";
+alter entity Statistics."DashboardSelection" drop attribute if exists "FromPeriod";
+alter entity Statistics."DashboardSelection" drop attribute if exists "ToPeriod";
+
+grant create, delete, read *, write * on entity Statistics."DashboardSelection" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."DashboardSelection" to Statistics."EHSOfficer_toswap";
