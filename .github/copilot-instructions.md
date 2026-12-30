@@ -19,6 +19,7 @@ The current model is INCOMPLETE; build it out for the whole module per docs/.
 4. Remind the user to CLOSE Studio Pro (or not save in it) while you modify the model, and to reopen it afterwards.
 
 ## Hard rules
+- For tests, lint and report output, show only the summary and failures. Never paste full output into the conversation. Ask for the lint warnings only when you are actually working on them.
 - Touch ONLY the module Statistics. Never edit other modules, app navigation, System/Administration, or the mxcli-generated AGENTS.md.
 - Host data (since T14): projects are `Core.Project_Profile`, sites are `Training.SiteProfile` (read them, never change them). Statistics adds `ProjectExt` (start date, status) and `ProjectSiteContact` (PM/EHSMIP names).
 - The only remaining placeholders are the module roles **EHSOfficer_toswap** and **Admin_toswap**. Never use "-" in names.
