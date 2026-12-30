@@ -1,0 +1,31 @@
+mdl 1;
+
+-- One-time patch: no-site message, hidden figures and the "Sep 2026" period caption.
+alter page Statistics.Home_Statistics {
+  replace txtPeriodHint with {
+    dynamictext txtNoSiteHint (Content: 'Select at least one site', RenderMode: H4, Visible: $currentObject/SelectedSiteCount = empty or $currentObject/SelectedSiteCount = 0)
+  };
+  drop txtDetailPeriod;
+  insert after txtDetailProject {
+    dynamictext txtDetailPeriod (Content: 'Period: {1}', ContentParams: ({1} = PeriodCaption))
+  };
+  set (Visible: $currentObject/SelectedSiteCount > 0) on txtAtGlance;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on lvDashboardSummaries;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on ctKpiLegend;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on txtCumulativePTDTodo;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on txtDetailReport;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on dvDetailHeader;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on dvDetailReportId;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on btnGuidance;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on cbShowCivil;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on cbShowETC;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on cbShowMEP;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on cbShowSPL;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on cbShowSecurity;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on dvCategoryCounts;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on dvDetailRows;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on txtProgress;
+  set (Visible: $currentObject/SelectedSiteCount > 0 and $currentObject/SelectedSiteCount <= 3) on lvProgress;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on txtHighlights;
+  set (Visible: $currentObject/SelectedSiteCount > 0) on dvHighlights;
+};

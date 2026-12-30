@@ -29,7 +29,11 @@
        - Done: selection, summary cards, progress rows, Detail Report and its speed-up (confirmed in Studio Pro by the user).
        - Done 2026-12-30, batch 1: Project Highlights content (confirmed in Studio Pro by the user).
        - Done 2026-12-30, batches 2 and 3: KPI legend and compact progress table (confirmed by the user).
-       - Next: 4) check against the spec, as below. Original batch 1 note: Project Highlights content on `Statistics.Home_Statistics`. Data view `dvHighlights` (source `DS_Dashboard_Highlights`,
+       - 2026-12-30, spec check done. Batch A applied (EHSMIP "Multiple", PTD headcount, no-site message, "Sep 2026", card labels); not yet checked in Studio Pro.
+       - Next, batch B: month picker (date picker or dropdowns: not yet answered).
+       - Then batch C: card number formats, leading rows grouped by section, chart placeholder, Safe Man Hours on the PTD cards (see 07).
+       - Still open: Project Cumulative PTD scope.
+       - Original list: 4) check against the spec, as below. Original batch 1 note: Project Highlights content on `Statistics.Home_Statistics`. Data view `dvHighlights` (source `DS_Dashboard_Highlights`,
          submitted report, 1 site + single month) shows only a hint. Add highlights text (`ReportHighlights`), images (`HighlightImage`),
          narratives and the Description / Corrective Actions table (`IncidentNarrative`); see docs/03-screens.md section A and `Form4_Highlights`.
          The section must be blank with the hint for several sites or a range. `dvDetailReportId` also uses `DS_Dashboard_Highlights`.

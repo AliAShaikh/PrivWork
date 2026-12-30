@@ -48,26 +48,47 @@ begin
 
   @caption 'Any sites selected?'
   if $Selection/SelectedSiteCount > 0 then
+    @caption 'Exactly one site?'
+    if $Selection/SelectedSiteCount = 1 then
+      $OnlySite = head $SelectedSites;
+      set $SiteCaption = $OnlySite/SiteName;
+      retrieve $EHSMIP from Statistics.ProjectSiteContact
+        where [Statistics.ProjectSiteContact_Site = $OnlySite]
+        [PersonType = Statistics.ENUM_PersonType.EHSMIP]
+        first;
+      if $EHSMIP != empty then
+        set $EHSMIPName = $EHSMIP/FullName;
+      else
+        set $EHSMIPName = 'Not configured';
+      end if;
+    else
+      set $SiteCaption = toString($Selection/SelectedSiteCount) + ' sites';
+      set $EHSMIPName = 'Multiple';
+    end if;
     @caption 'All sites selected?'
     if $Selection/SelectedSiteCount = $AllSiteCount then
       set $SiteCaption = 'All sites (' + toString($AllSiteCount) + ')';
-    else
-      if $Selection/SelectedSiteCount = 1 then
-        $OnlySite = head $SelectedSites;
-        set $SiteCaption = $OnlySite/SiteName;
-        retrieve $EHSMIP from Statistics.ProjectSiteContact
-          where [Statistics.ProjectSiteContact_Site = $OnlySite]
-          [PersonType = Statistics.ENUM_PersonType.EHSMIP]
-          first;
-        if $EHSMIP != empty then
-          set $EHSMIPName = $EHSMIP/FullName;
-        else
-          set $EHSMIPName = 'Not configured';
-        end if;
-      else
-        set $SiteCaption = toString($Selection/SelectedSiteCount) + ' sites';
-        set $EHSMIPName = 'Multiple';
-      end if;
+    end if;
+  end if;
+
+  declare $FromMonth Integer = $Selection/ReportMonth;
+  declare $FromYear Integer = $Selection/ReportYear;
+  declare $ToMonth Integer = $Selection/ReportMonth;
+  declare $ToYear Integer = $Selection/ReportYear;
+  if $Selection/IsRangeMode then
+    set $FromMonth = $Selection/FromMonth;
+    set $FromYear = $Selection/FromYear;
+    set $ToMonth = $Selection/ToMonth;
+    set $ToYear = $Selection/ToYear;
+  end if;
+  declare $PeriodCaption String = '-';
+  @caption 'Valid reporting period?'
+  if $FromMonth != empty and $FromYear != empty and $ToMonth != empty and $ToYear != empty
+    and $FromMonth >= 1 and $FromMonth <= 12 and $ToMonth >= 1 and $ToMonth <= 12
+    and $FromYear >= 2000 and $ToYear >= 2000 then
+    set $PeriodCaption = formatDateTimeUTC(parseDateTimeUTC(toString($FromYear) + '-' + toString($FromMonth) + '-01', 'yyyy-M-dd'), 'MMM yyyy');
+    if $Selection/IsRangeMode then
+      set $PeriodCaption = $PeriodCaption + ' - ' + formatDateTimeUTC(parseDateTimeUTC(toString($ToYear) + '-' + toString($ToMonth) + '-01', 'yyyy-M-dd'), 'MMM yyyy');
     end if;
   end if;
 
@@ -78,7 +99,8 @@ begin
     SiteCaption = $SiteCaption,
     PMName = $PMName,
     EHSMIPName = $EHSMIPName,
-    CanStartMonthlyEntry = $CanStart
+    CanStartMonthlyEntry = $CanStart,
+    PeriodCaption = $PeriodCaption
   );
   return $Header;
 end;

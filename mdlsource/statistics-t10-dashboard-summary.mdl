@@ -413,20 +413,22 @@ begin
   end loop;
 
   declare $RangeMode Boolean = $Selection/IsRangeMode;
+  @caption 'Average the headcount? Project-to-date takes the latest month'
+  declare $AverageHeadcount Boolean = $RangeMode and not($Selection/UsePTD);
   declare $CurrentPeriodLabel String = formatDateTimeUTC($FromDate, 'MMM yyyy');
   if $RangeMode then
     set $CurrentPeriodLabel = formatDateTimeUTC($FromDate, 'MMM yyyy') + ' - ' + formatDateTimeUTC($ToDate, 'MMM yyyy');
   end if;
-  $SEPeriod = call microflow Statistics.SUB_Dashboard_BuildSummary(
-    CandidateReports = $SelectedReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'SE',
-    PeriodLabel = $CurrentPeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
-  );
-  add $SEPeriod to $Summaries;
   $ContractorPeriod = call microflow Statistics.SUB_Dashboard_BuildSummary(
     CandidateReports = $SelectedReports, Sites = $Sites, Scope = 'Contractors', ScopeLabel = 'Subcontractors',
-    PeriodLabel = $CurrentPeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+    PeriodLabel = $CurrentPeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
   );
   add $ContractorPeriod to $Summaries;
+  $SEPeriod = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $SelectedReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'Siemens',
+    PeriodLabel = $CurrentPeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
+  );
+  add $SEPeriod to $Summaries;
 
   declare $ProjectFromDate DateTime = parseDateTimeUTC(formatDateTimeUTC($ProjectExt/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
   if $ToDate >= $ProjectFromDate then
@@ -444,16 +446,16 @@ begin
         add $PtdCandidate to $PtdSelectedReports;
       end if;
     end loop;
-    $SEPTD = call microflow Statistics.SUB_Dashboard_BuildSummary(
-      CandidateReports = $PtdSelectedReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'SE',
-      PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
-    );
-    add $SEPTD to $Summaries;
     $ContractorPTD = call microflow Statistics.SUB_Dashboard_BuildSummary(
       CandidateReports = $PtdSelectedReports, Sites = $Sites, Scope = 'Contractors', ScopeLabel = 'Subcontractors',
       PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
     );
     add $ContractorPTD to $Summaries;
+    $SEPTD = call microflow Statistics.SUB_Dashboard_BuildSummary(
+      CandidateReports = $PtdSelectedReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'Siemens',
+      PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+    );
+    add $SEPTD to $Summaries;
   end if;
   return $Summaries;
 end;

@@ -124,6 +124,7 @@ begin
   declare $ProjectFromDate DateTime = parseDateTimeUTC(formatDateTimeUTC($ProjectExt/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
   declare $MonthCount Integer = calendarMonthsBetween($FromDate, $ToDate) + 1;
   declare $RangeMode Boolean = $Selection/IsRangeMode;
+  declare $AverageHeadcount Boolean = $RangeMode and not($Selection/UsePTD);
   declare $PeriodLabel String = formatDateTimeUTC($FromDate, 'MMM yyyy');
   if $RangeMode then
     set $PeriodLabel = formatDateTimeUTC($FromDate, 'MMM yyyy') + ' - ' + formatDateTimeUTC($ToDate, 'MMM yyyy');
@@ -190,11 +191,11 @@ begin
 
   $PeriodSE = call microflow Statistics.SUB_Dashboard_BuildSummary(
     CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'SE',
-    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
   );
   $PeriodContractors = call microflow Statistics.SUB_Dashboard_BuildSummary(
     CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'Contractors', ScopeLabel = 'Subcontractors',
-    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
   );
   $PtdSE = call microflow Statistics.SUB_Dashboard_BuildSummary(
     CandidateReports = $PtdReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'SE',
@@ -206,23 +207,23 @@ begin
   );
   $PeriodCivilSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
     CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'Civil', ScopeLabel = 'Civil',
-    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
   );
   $PeriodETCSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
     CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'ETC', ScopeLabel = 'ETC',
-    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
   );
   $PeriodMEPSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
     CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'MEP', ScopeLabel = 'MEP',
-    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
   );
   $PeriodSPLSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
     CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'SPL', ScopeLabel = 'SPL',
-    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
   );
   $PeriodSecuritySummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
     CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'Security', ScopeLabel = 'Security',
-    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $RangeMode
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
   );
   $PtdCivilSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
     CandidateReports = $PtdReports, Sites = $Sites, Scope = 'Civil', ScopeLabel = 'Civil',
@@ -390,23 +391,28 @@ begin
   if $HoursSPL != empty then change $HoursRow (SPL = $HoursSPL); end if;
   if $HoursSecurity != empty then change $HoursRow (Security = $HoursSecurity); end if;
   if $HeadCivil != empty then
-    if $RangeMode then set $HeadCivil = $HeadCivil div $MonthCount; end if;
+    if $AverageHeadcount then set $HeadCivil = $HeadCivil div $MonthCount; end if;
+    if $Selection/UsePTD then set $HeadCivil = $PeriodCivilSummary/Headcount; end if;
     change $HeadcountRow (Civil = $HeadCivil);
   end if;
   if $HeadETC != empty then
-    if $RangeMode then set $HeadETC = $HeadETC div $MonthCount; end if;
+    if $AverageHeadcount then set $HeadETC = $HeadETC div $MonthCount; end if;
+    if $Selection/UsePTD then set $HeadETC = $PeriodETCSummary/Headcount; end if;
     change $HeadcountRow (ETC = $HeadETC);
   end if;
   if $HeadMEP != empty then
-    if $RangeMode then set $HeadMEP = $HeadMEP div $MonthCount; end if;
+    if $AverageHeadcount then set $HeadMEP = $HeadMEP div $MonthCount; end if;
+    if $Selection/UsePTD then set $HeadMEP = $PeriodMEPSummary/Headcount; end if;
     change $HeadcountRow (MEP = $HeadMEP);
   end if;
   if $HeadSPL != empty then
-    if $RangeMode then set $HeadSPL = $HeadSPL div $MonthCount; end if;
+    if $AverageHeadcount then set $HeadSPL = $HeadSPL div $MonthCount; end if;
+    if $Selection/UsePTD then set $HeadSPL = $PeriodSPLSummary/Headcount; end if;
     change $HeadcountRow (SPL = $HeadSPL);
   end if;
   if $HeadSecurity != empty then
-    if $RangeMode then set $HeadSecurity = $HeadSecurity div $MonthCount; end if;
+    if $AverageHeadcount then set $HeadSecurity = $HeadSecurity div $MonthCount; end if;
+    if $Selection/UsePTD then set $HeadSecurity = $PeriodSecuritySummary/Headcount; end if;
     change $HeadcountRow (Security = $HeadSecurity);
   end if;
 

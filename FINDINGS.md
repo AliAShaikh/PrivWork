@@ -2,6 +2,14 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-30 T10: spec check, batch A (not yet checked in the browser)
+
+- Fixed: EHSMIP with all sites selected showed "Select a site"; Project-to-date averaged headcount instead of taking the latest month.
+- Don't re-run `statistics-t10-dashboard-helpers.mdl` to add a field: it would also rewrite other dashboard entities. Use `alter entity`.
+- `statistics-t10-dashboard-batch-a-page.mdl` is a one-time patch.
+- In an `mdl 1` test a new string variable needs `declare`; one such line stops the whole dialect group.
+- Gates: docker check 0 errors; lint 0 errors, 421 warnings, 1013 info; report 8/100, no consistency errors; tests 38/38.
+
 ## 2026-12-30 T10: KPI legend and compact progress table (user reports it works)
 
 - Legend is static Atlas labels. With more than 3 sites selected, `ctProgressCompact` replaces `lvProgress`: status text only, no Open form buttons.
