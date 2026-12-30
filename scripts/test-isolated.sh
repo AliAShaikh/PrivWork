@@ -4,6 +4,7 @@
 #   sh scripts/test-isolated.sh tests/a.test.mdl     only these
 # mxcli rejects a run that mixes "mdl 0" and "mdl 1" files, so each group gets its
 # own temporary copy, HSQLDB database and ports, and the two groups run in parallel.
+# Passing runs print only the totals. Set TEST_LOG_DIR to keep the full logs.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 root=$PWD
@@ -38,7 +39,16 @@ for g in "mdl0:$p0" "mdl1:$p1"; do
   pid=${g#*:}; [ -n "$pid" ] || continue
   wait "$pid"; s=$?
   echo "=== ${g%%:*} group: exit $s ==="
-  tail -n "${TEST_LOG_LINES:-60}" "$work/${g%%:*}.log"
-  [ "$s" -eq 0 ] || rc=1
+  log=$work/${g%%:*}.log
+  [ -z "${TEST_LOG_DIR:-}" ] || cp "$log" "$TEST_LOG_DIR/tests-${g%%:*}.log"
+  if [ "$s" -eq 0 ]; then
+    grep -E '^Total:' "$log" || tail -n 3 "$log"
+  else
+    rc=1
+    # failed tests with their reason; a build or startup failure has none, so show the end of the log
+    grep -A6 -E '^ *(FAIL|ERROR)' "$log" | head -n 40
+    grep -qE '^ *(FAIL|ERROR)' "$log" || tail -n 30 "$log"
+    grep -E '^Total:' "$log"
+  fi
 done
 exit $rc

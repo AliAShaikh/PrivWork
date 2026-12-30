@@ -133,6 +133,8 @@ These win over the generated text:
 
 - **There is no `docs/brain/`.** Requirements, tasks and decisions live in `docs/01`-`07`. Don't run
   `mxcli brain` or create `docs/brain/`; record assumptions in `docs/07-decisions.md`, findings in `FINDINGS.md`.
+- **Run the checks with `sh scripts/check-all.sh`:** model check, lint, report and tests in one go, printing only the
+  summary and failures. It replaces the separate gate commands above; `check` and `exec` of a script stay as they are.
 - **Tests: use `sh scripts/test-isolated.sh`**, not `mxcli test tests/`. This machine has no PostgreSQL or Docker,
   and the test files mix `mdl 0` and `mdl 1`, which one run rejects. The script runs each group on HSQLDB in its own
   throwaway copy, side by side. Pass file names to run only some tests.

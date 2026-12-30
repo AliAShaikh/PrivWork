@@ -13,7 +13,7 @@ The current model is INCOMPLETE; build it out for the whole module per docs/.
 
 ## Session start (every session)
 1. Ask the user where the git repo is (URL/path + main branch) if it isn't known yet.
-2. Check which of these modules are installed: Atlas Core, SE Theme, Charts, Rich Text, Excel Exporter, Document Generation/PDF, Data Widgets.
+2. Only when the task depends on a module (Atlas Core, SE Theme, Charts, Rich Text, Excel Exporter, Document Generation/PDF, Data Widgets), check that it is installed.
    REPORT missing ones; do NOT install without approval. (PDF export needs Document Generation; the multi-site picker needs Data Widgets Combo box.)
 3. Read docs/06-tasks.md, pick the next task, and check docs/07-decisions.md for OPEN items it touches.
 4. Remind the user to CLOSE Studio Pro (or not save in it) while you modify the model, and to reopen it afterwards.
@@ -38,7 +38,7 @@ The current model is INCOMPLETE; build it out for the whole module per docs/.
 - docs/01-overview.md – always · docs/02-domain-model.md – model work · docs/03-screens.md – page work (one section at a time)
 - docs/04-microflows.md – logic · docs/05-seed-data.md – seeding + dev demo data · docs/06-tasks.md – task list/status
 - docs/07-decisions.md – before planning or changing anything a past decision could cover: the settled decisions (don't re-litigate) and OPEN items. Search it for the task or element name.
-- FINDINGS.md (repo root) – before working on a task, element or error that may have come up before. It is long: read the newest entries at the top, then search it for the task or element name.
+- FINDINGS.md (repo root) – before working on a task, element or error that may have come up before. It is long: read the newest entries at the top, then search it for the task or element name. Search FINDINGS-archive.md too if nothing turns up.
 - Keep both current: add assumptions and decisions to docs/07-decisions.md, and add anything surprising or broken (with how you verified it) to the top of FINDINGS.md.
 The wireframe PDF in docs/design/ is reference only; prefer the text specs.
 
