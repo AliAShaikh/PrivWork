@@ -82,3 +82,5 @@
 - 2026-12-30 T10: Assumed for Safe Man Hours: shown on the two Total PTD cards; a fatality at any selected site in any group restarts both — confirmed by user: no
 - 2026-12-30 T10: Dashboard months are picked from dropdowns listing "MMM yyyy" from the project start to the current month (replaces the date pickers tried first) — confirmed by user: yes
 - 2026-12-30 T10: Month dropdowns list the newest month first; Start monthly entry uses the same dropdown instead of month and year boxes (so months after the current one can't be picked there) — confirmed by user: yes
+- 2026-12-30 T10 fixes: One-off exception to "Statistics only": add a card linking to the Statistics dashboard on Core.Home_Web — confirmed by user: yes
+- 2026-12-30 T10 fixes: Forms get Dashboard and Back buttons that save an editable report first; Form 1 has Dashboard only; Forms 2 and 3 use Atlas_Default — confirmed by user: yes

@@ -2,6 +2,14 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-30 T10 fixes: form navigation and landing page card (not yet checked in the browser)
+
+- Causes: Form 2 `btnNextLeading` was only visible while editable; Forms 2 and 3 used `WalkNTalk.PrintLayout`, so they had no menu.
+- Added `NAV_*_Dashboard` and `NAV_*_Back` nanoflows (save first if editable) and a card on `Core.Home_Web` (approved exception). The Core card is not part of a Statistics module export.
+- `statistics-t10-navigation-pages.mdl` is a one-time patch. `statistics-t7-leading.mdl` and `statistics-t6-lagging.mdl` predate it: re-running them would undo parts of it.
+- Only the Administrator user role has a Statistics module role, so other users cannot use the card.
+- Gates: docker check 0 errors; lint 0 errors, 444 warnings, 1022 info; report 8/100, no consistency errors; tests 43/43.
+
 ## 2026-12-30 T10: batch C (not yet checked in the browser)
 
 - Card figures are pre-formatted in `DS_Dashboard_Summaries`. Safe man hours = hours after the last month with a fatality (`SUB_Dashboard_ReportsSinceFatality`).

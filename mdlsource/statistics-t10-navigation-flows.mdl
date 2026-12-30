@@ -1,0 +1,128 @@
+mdl 1;
+-- T10 bug fixes: Dashboard and Back buttons on the report forms. Both save an editable report first.
+
+/** Saves Form 1 and opens the dashboard. */
+create or modify nanoflow Statistics.NAV_Workforce_Dashboard (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Workforce'
+begin
+  if $Report/CanEdit then
+    $Saved = call nanoflow Statistics.NAV_Workforce_Save(Report = $Report);
+    if not($Saved) then
+      return;
+    end if;
+  end if;
+  show page Statistics.Home_Statistics();
+end;
+
+grant execute on nanoflow Statistics.NAV_Workforce_Dashboard to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/** Saves Form 2 and opens the dashboard. */
+create or modify nanoflow Statistics.NAV_Lagging_Dashboard (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Lagging'
+begin
+  if $Report/CanEdit then
+    $Saved = call nanoflow Statistics.NAV_Lagging_Save(Report = $Report);
+    if not($Saved) then
+      return;
+    end if;
+  end if;
+  show page Statistics.Home_Statistics();
+end;
+
+grant execute on nanoflow Statistics.NAV_Lagging_Dashboard to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/** Saves Form 2 and returns to Form 1. */
+create or modify nanoflow Statistics.NAV_Lagging_Back (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Lagging'
+begin
+  if $Report/CanEdit then
+    $Saved = call nanoflow Statistics.NAV_Lagging_Save(Report = $Report);
+    if not($Saved) then
+      return;
+    end if;
+  end if;
+  show page Statistics.Form1_Workforce(MonthlyReport = $Report);
+end;
+
+grant execute on nanoflow Statistics.NAV_Lagging_Back to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/** Saves Form 3 and opens the dashboard. */
+create or modify nanoflow Statistics.NAV_Leading_Dashboard (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Leading'
+begin
+  if $Report/CanEdit then
+    retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+    retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+    $Saved = call microflow Statistics.SUB_Leading_SaveValues(Report = $Report, Values = $Values, Categories = $Categories);
+    if not($Saved) then
+      return;
+    end if;
+  end if;
+  show page Statistics.Home_Statistics();
+end;
+
+grant execute on nanoflow Statistics.NAV_Leading_Dashboard to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/** Saves Form 3 and returns to Form 2. */
+create or modify nanoflow Statistics.NAV_Leading_Back (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report/Leading'
+begin
+  if $Report/CanEdit then
+    retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+    retrieve $Categories from $Report/Statistics.ReportCategory_MonthlyReport;
+    $Saved = call microflow Statistics.SUB_Leading_SaveValues(Report = $Report, Values = $Values, Categories = $Categories);
+    if not($Saved) then
+      return;
+    end if;
+  end if;
+  call microflow Statistics.ACT_IndicatorForm_Open(Report = $Report, IndicatorType = Statistics.ENUM_IndicatorType.Lagging);
+end;
+
+grant execute on nanoflow Statistics.NAV_Leading_Back to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/** Saves Form 4 and opens the dashboard. */
+create or modify nanoflow Statistics.NAV_Highlights_Dashboard (
+  $Report: Statistics.MonthlyReport,
+  $Highlights: Statistics.ReportHighlights
+)
+folder 'Report/Highlights'
+begin
+  if $Report/CanEdit then
+    $Saved = call nanoflow Statistics.NAV_Highlights_SaveCurrent(Report = $Report, Highlights = $Highlights);
+    if not($Saved) then
+      return;
+    end if;
+  end if;
+  show page Statistics.Home_Statistics();
+end;
+
+grant execute on nanoflow Statistics.NAV_Highlights_Dashboard to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/** Saves Form 4 and returns to Form 3. */
+create or modify nanoflow Statistics.NAV_Highlights_Back (
+  $Report: Statistics.MonthlyReport,
+  $Highlights: Statistics.ReportHighlights
+)
+folder 'Report/Highlights'
+begin
+  if $Report/CanEdit then
+    $Saved = call nanoflow Statistics.NAV_Highlights_SaveCurrent(Report = $Report, Highlights = $Highlights);
+    if not($Saved) then
+      return;
+    end if;
+  end if;
+  call microflow Statistics.ACT_IndicatorForm_Open(Report = $Report, IndicatorType = Statistics.ENUM_IndicatorType.Leading);
+end;
+
+grant execute on nanoflow Statistics.NAV_Highlights_Back to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
