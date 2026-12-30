@@ -30,7 +30,7 @@ alter page Statistics.Home_Statistics {
           dynamictext txtKpiTRIRStatus (Content: '{1}', Class: 'label', DynamicClasses: if $currentObject/TRIRStatus = 'On target' then 'label-success' else if $currentObject/TRIRStatus = 'Review' then 'label-warning' else if $currentObject/TRIRStatus = 'Immediate attention' then 'label-danger' else 'label-default', ContentParams: ({1} = TRIRStatus))
         }
       }
-      dynamictext txtSummaryHeadcountIncomplete (Content: 'Headcount: incomplete — at least one month lacks submitted headcount for the selected sites.', Class: 'stat-kpi-note', Visible: $currentObject/HeadcountIncomplete)
+      dynamictext txtSummaryHeadcountIncomplete (Content: 'Headcount: incomplete — at least one month lacks submitted headcount for one of the sites on this card.', Class: 'stat-kpi-note', Visible: $currentObject/HeadcountIncomplete)
     }
   };
 };
