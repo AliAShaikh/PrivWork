@@ -1,0 +1,13 @@
+mdl 1;
+
+alter entity Statistics.DashboardSelection add attribute if not exists ShowCivil: Boolean default false;
+alter entity Statistics.DashboardSelection add attribute if not exists ShowETC: Boolean default false;
+alter entity Statistics.DashboardSelection add attribute if not exists ShowMEP: Boolean default false;
+alter entity Statistics.DashboardSelection add attribute if not exists ShowSPL: Boolean default false;
+alter entity Statistics.DashboardSelection add attribute if not exists ShowSecurity: Boolean default false;
+
+alter entity Statistics.DashboardDetailRow add attribute if not exists ShowCivil: Boolean default false;
+alter entity Statistics.DashboardDetailRow add attribute if not exists ShowETC: Boolean default false;
+alter entity Statistics.DashboardDetailRow add attribute if not exists ShowMEP: Boolean default false;
+alter entity Statistics.DashboardDetailRow add attribute if not exists ShowSPL: Boolean default false;
+alter entity Statistics.DashboardDetailRow add attribute if not exists ShowSecurity: Boolean default false;

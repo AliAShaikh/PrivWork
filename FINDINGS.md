@@ -1,5 +1,14 @@
 # Findings
 
+## 2026-12-30 T10 batch 1: visibility fields validated
+- The ten category visibility fields passed all gates: `docker check` 0 errors; lint 0 errors, 411 warnings, 1009 info; report 8/100 with no consistency errors; tests 30/30. The dashboard page differs from the previous commit only in default text render settings.
+
+## 2026-12-30 Claude Code setup
+- The session hook failed on every start because it provisions PostgreSQL and `initdb` is not installed. It now prepares HSQLDB and succeeds in about 11 seconds. A full `mxcli init` may regenerate the hook; `init --sync-skills` left it intact in a scratch copy.
+- `sh scripts/test-isolated.sh` replaces the manual two-group test runs: it runs the MDL 0 and MDL 1 files in parallel, each in a temporary copy on HSQLDB. All 30 tests passed (15 + 15) in about 4 minutes. `mxcli test` has no option to disable scheduled events, so they may run inside those copies.
+- Baseline of the working tree, including the uncommitted T10 fields: `mxcli docker check` 0 errors; lint 0 errors, 411 warnings, 1009 info; quality report 8/100 (previously 9/100) with 0 consistency errors. The setup changed no model files; the cause of the one-point drop was not investigated.
+- The T10 fields still have no tests of their own, and nothing was checked in Studio Pro or a browser.
+
 ## 2026-12-29
 Continue T10 Dashboard in C:\Projects\SE_Projects\EHS-Statistic_exp, branch feature/T10-dashboard. Read the root AGENTS.md and applicable instructions first. Keep all model changes inside Statistics. Before any model write, check that SETSO-EHS.mpr.lock and .git\index.lock are absent; keep Studio Pro closed or don’t save there. Use the existing project/scripts—don’t reset or discard pending work.
 
@@ -8,6 +17,14 @@ Last committed batch: 8b74fb9 (“Support per-category dashboard summaries”). 
 The PTD detail batch now uses category-specific accumulator helpers plus a contractor-total helper; no persisted entities changed. Both scripts pass `mxcli check`. The first execution rebuilt the builder after changing its loop body; the second reported all 8 documents unchanged. A targeted `mxcli layout flows` on the builder moved one object and cleared its layout overlaps.
 
 Final lint: 0 errors, 416 warnings, 999 info; no new complexity or layout warning for the PTD helpers. `mxcli report` builds, scores 9/100, and reports 0 consistency errors, 84 warnings and 4 deprecations. `mxcli docker check` passed with 0 errors. The isolated HSQLDB regression test passed 1/1 with 18 assertions when normal startup seeded its demo fixtures. A `--skip-app-startup` attempt failed because the test retrieves those fixtures; it did not indicate a code failure, and the runner restored the project after both runs. The batch was committed as `ba00f80`.
+
+## 2026-12-29 T10 Detail Report handoff
+- User approved focusing only on the Detail Report data section, including separate Lagging/Leading tables, five non-persisted category visibility toggles, selected-period distinct category counts, and focused tests.
+- Added five default-false Boolean attributes to `DashboardSelection` and five matching transient visibility fields to `DashboardDetailRow`. `mdlsource/statistics-t10-detail-columns.mdl` passed `mxcli check`, executed successfully, then reported all ten attributes already present on its second execution.
+- No final lint/report/build/test gates have been run after these attribute additions. No Detail Report microflows or page widgets have been applied. An unvalidated draft flow was removed before handoff.
+- At handoff, the branch is `feature/T10-dashboard`. Before the field change, `mxcli diff-local` showed uncommitted Statistics association/entity layout metadata. After the attribute edit, it reports only the ten new transient fields; this may mean the prior metadata was normalized during the domain-model write. Do not assume it is preserved: inspect the MPR/unit history or available backups before further model writes. No restoration was attempted.
+- Recheck `git status` and lock files before continuing.
+- Next: validate the added non-persistent attributes with the final gates, then implement the category-count datasource, separate Lagging/Leading row sources, and the `Home_Statistics` Detail Report section in small Statistics-only batches; add focused tests and update this log. Keep Studio Pro closed or do not save in it.
 
 T10 still needs category counts, separate Lagging/Leading sources and tables, and five unchecked non-persistent category toggles. Charts remain phase 2. Continue from the existing approved decisions in 07-decisions.md; the T10 task is still marked in progress in 06-tasks.md. Finish with a short Studio Pro verification checklist.
 
