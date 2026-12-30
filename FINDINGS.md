@@ -2,6 +2,14 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-30 T10 fixes: compact indicator tables on Forms 2 and 3
+
+- Labels replaced by a sticky heading row; styles `stat-grid-*` in `themesource/statistics/web/main.scss`. `statistics-t10-indicator-grid.mdl` is a one-time patch.
+- A visibility expression over an association gives CE0117. An empty dynamic text renders `&nbsp;`, so CSS `:empty` does not match it.
+- `mxcli run restart` in a copy failed here; stop and start instead, or a screenshot shows the old build.
+- Browser check on a copy: headings stay under the top bar while scrolling on both forms, columns align, no console errors. Not checked: hidden categories, narrow screens, a leading row with a section name.
+- Gates: docker check 0 errors; lint 0 errors, 458 warnings, 1030 info; report 7/100, no consistency errors; tests 43/43.
+
 ## 2026-12-30 T10 fixes: remembered selections, progress bar, Dashboard button
 
 - User's Studio Pro edit had put `btnDashboard` in `SNIPP_FormShell` calling the Form 1 save, so Forms 2-4 could lose entries. Each form now has its own at the top. The user also removed the landing page card; left removed.

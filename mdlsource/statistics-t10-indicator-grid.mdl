@@ -1,0 +1,65 @@
+mdl 1;
+-- T10: compact indicator tables with sticky column headings on Forms 2 and 3. One-time patch (not re-runnable).
+-- Styles: themesource/statistics/web/main.scss (stat-grid-*).
+
+alter page Statistics.Form2_Lagging {
+  drop txtIndicatorName;
+  replace lgValues with {
+    container cntLaggingRow (Class: 'stat-grid-row') {
+      container cntLaggingName (Class: 'stat-grid-name') {
+        dynamictext txtIndicatorName (Content: '{1}', ContentParams: ({1} = Statistics.IndicatorValue_IndicatorDefinition/Name))
+      }
+      textbox txtSE (Attribute: SE, OnChange: call nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm), Editable: $MonthlyReport/CanEdit)
+      textbox txtCivil (Attribute: Civil, OnChange: call nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm), Visible: $IndicatorForm/ShowCivil, Editable: $MonthlyReport/CanEdit)
+      textbox txtETC (Attribute: ETC, OnChange: call nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm), Visible: $IndicatorForm/ShowETC, Editable: $MonthlyReport/CanEdit)
+      textbox txtMEP (Attribute: MEP, OnChange: call nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm), Visible: $IndicatorForm/ShowMEP, Editable: $MonthlyReport/CanEdit)
+      textbox txtSPL (Attribute: SPL, OnChange: call nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm), Visible: $IndicatorForm/ShowSPL, Editable: $MonthlyReport/CanEdit)
+      textbox txtSecurity (Attribute: Security, OnChange: call nanoflow Statistics.NAV_Lagging_Recalculate(Report = $MonthlyReport, Form = $IndicatorForm), Visible: $IndicatorForm/ShowSecurity, Editable: $MonthlyReport/CanEdit)
+    }
+  };
+  set (Class: 'stat-grid-list') on lvLaggingValues;
+  wrap lvLaggingValues in { container cntLaggingTable { } };
+  insert before lvLaggingValues {
+    container cntLaggingHead (Class: 'stat-grid-head') {
+      dynamictext txtLaggingHeadName (Content: 'Indicator', Class: 'stat-grid-name')
+      dynamictext txtLaggingHeadSE (Content: 'SE')
+      dynamictext txtLaggingHeadCivil (Content: 'Civil', Visible: $currentObject/ShowCivil)
+      dynamictext txtLaggingHeadETC (Content: 'ETC', Visible: $currentObject/ShowETC)
+      dynamictext txtLaggingHeadMEP (Content: 'MEP', Visible: $currentObject/ShowMEP)
+      dynamictext txtLaggingHeadSPL (Content: 'SPL', Visible: $currentObject/ShowSPL)
+      dynamictext txtLaggingHeadSecurity (Content: 'Security', Visible: $currentObject/ShowSecurity)
+    }
+  };
+};
+
+alter page Statistics.Form3_Leading {
+  drop txtLeadingSection, txtLeadingIndicatorName;
+  replace lgLeadingValues with {
+    container cntLeadingRow (Class: 'stat-grid-row') {
+      container cntLeadingName (Class: 'stat-grid-name') {
+        dynamictext txtLeadingIndicatorName (Content: '{1}', ContentParams: ({1} = Statistics.IndicatorValue_IndicatorDefinition/Name))
+        dynamictext txtLeadingSection (Content: '{1}', ContentParams: ({1} = Statistics.IndicatorValue_IndicatorDefinition/Section), Class: 'text-muted small')
+      }
+      textbox txtLeadingSE (Attribute: SE, Editable: $MonthlyReport/CanEdit)
+      textbox txtLeadingCivil (Attribute: Civil, Visible: $IndicatorForm/ShowCivil, Editable: $MonthlyReport/CanEdit)
+      textbox txtLeadingETC (Attribute: ETC, Visible: $IndicatorForm/ShowETC, Editable: $MonthlyReport/CanEdit)
+      textbox txtLeadingMEP (Attribute: MEP, Visible: $IndicatorForm/ShowMEP, Editable: $MonthlyReport/CanEdit)
+      textbox txtLeadingSPL (Attribute: SPL, Visible: $IndicatorForm/ShowSPL, Editable: $MonthlyReport/CanEdit)
+      textbox txtLeadingSecurity (Attribute: Security, Visible: $IndicatorForm/ShowSecurity, Editable: $MonthlyReport/CanEdit)
+    }
+  };
+  set (Class: 'stat-grid-list') on lvLeadingValues;
+  wrap lvLeadingValues in { container cntLeadingTable { } };
+  insert before lvLeadingValues {
+    container cntLeadingHead (Class: 'stat-grid-head') {
+      dynamictext txtLeadingHeadName (Content: 'Indicator', Class: 'stat-grid-name')
+      dynamictext txtLeadingHeadSE (Content: 'SE')
+      dynamictext txtLeadingHeadCivil (Content: 'Civil', Visible: $currentObject/ShowCivil)
+      dynamictext txtLeadingHeadETC (Content: 'ETC', Visible: $currentObject/ShowETC)
+      dynamictext txtLeadingHeadMEP (Content: 'MEP', Visible: $currentObject/ShowMEP)
+      dynamictext txtLeadingHeadSPL (Content: 'SPL', Visible: $currentObject/ShowSPL)
+      dynamictext txtLeadingHeadSecurity (Content: 'Security', Visible: $currentObject/ShowSecurity)
+    }
+  };
+};
+

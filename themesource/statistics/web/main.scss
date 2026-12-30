@@ -1,2 +1,39 @@
 @import '../../../theme/web/custom-variables';
 
+
+
+// Indicator entry tables (Forms 2 and 3): compact rows under column headings that stay at the top.
+.stat-grid-head,
+.stat-grid-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    > * {
+        flex: 1 1 0;
+        min-width: 0;
+        margin-bottom: 0;
+    }
+
+    > .stat-grid-name {
+        flex-grow: 3;
+    }
+}
+
+.stat-grid-head {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    padding: 8px 12px;
+    font-weight: 600;
+    background-color: #fff;
+    border-bottom: 2px solid #ced0d3;
+}
+
+.stat-grid-list.mx-listview > ul > li {
+    padding: 4px 12px;
+}
+
+.stat-grid-name .mx-text + .mx-text {
+    margin-left: 8px;
+}
