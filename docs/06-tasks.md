@@ -27,8 +27,9 @@
        — [in progress]
        - Handover 2026-12-30. Branch `feature/T10-dashboard`, everything committed, not pushed.
        - Done: selection, summary cards, progress rows, Detail Report and its speed-up (confirmed in Studio Pro by the user).
-       - Done 2026-12-30, batch 1: Project Highlights content (not yet checked in Studio Pro).
-       - Next: 2) KPI legend, 3) compact progress table, as below. Original batch 1 note: Project Highlights content on `Statistics.Home_Statistics`. Data view `dvHighlights` (source `DS_Dashboard_Highlights`,
+       - Done 2026-12-30, batch 1: Project Highlights content (confirmed in Studio Pro by the user).
+       - Done 2026-12-30, batches 2 and 3: KPI legend and compact progress table (not yet checked in Studio Pro).
+       - Next: 4) check against the spec, as below. Original batch 1 note: Project Highlights content on `Statistics.Home_Statistics`. Data view `dvHighlights` (source `DS_Dashboard_Highlights`,
          submitted report, 1 site + single month) shows only a hint. Add highlights text (`ReportHighlights`), images (`HighlightImage`),
          narratives and the Description / Corrective Actions table (`IncidentNarrative`); see docs/03-screens.md section A and `Form4_Highlights`.
          The section must be blank with the hint for several sites or a range. `dvDetailReportId` also uses `DS_Dashboard_Highlights`.

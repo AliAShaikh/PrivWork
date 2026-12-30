@@ -2,6 +2,14 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-30 T10: KPI legend and compact progress table (not yet checked in the browser)
+
+- Legend is static Atlas labels. With more than 3 sites selected, `ctProgressCompact` replaces `lvProgress`: status text only, no Open form buttons.
+- `statistics-t10-dashboard-legend-compact.mdl` is a one-time patch.
+- Demo data has at most 3 sites per project, so the compact table cannot be seen with it.
+- Highlights batch: the user confirmed it works in Studio Pro.
+- Gates: docker check 0 errors; lint 0 errors, 420 warnings, 1013 info; report 8/100, no consistency errors; tests 36/36.
+
 ## 2026-12-30 T10: Project Highlights on the dashboard (not yet checked in the browser)
 
 - Added `DS_Dashboard_HighlightsView` (non-persistent `DashboardHighlights`) and the read-only section: text, image grid, narratives.
