@@ -7,7 +7,7 @@ mdl 1;
 retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
 retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
 retrieve $F from Statistics.IndicatorDefinition where Code = 'F' first;
-retrieve $LTC from Statistics.IndicatorDefinition where Code = 'LTC' first;
+retrieve $LTC from Statistics.IndicatorDefinition where Code = 'LTI' first;
 retrieve $ProjectExt from Statistics.ProjectExt
   where [Statistics.ProjectExt_CoreProject = $Project]
   first;
@@ -59,7 +59,7 @@ $Cumulative = find $All by ScopeLabel = 'Project Cumulative PTD';
 retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
 retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
 retrieve $F from Statistics.IndicatorDefinition where Code = 'F' first;
-retrieve $LTC from Statistics.IndicatorDefinition where Code = 'LTC' first;
+retrieve $LTC from Statistics.IndicatorDefinition where Code = 'LTI' first;
 retrieve $ProjectExt from Statistics.ProjectExt
   where [Statistics.ProjectExt_CoreProject = $Project]
   first;
@@ -121,7 +121,7 @@ $Cumulative = find $All by ScopeLabel = 'Project Cumulative PTD';
 retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
 retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
 retrieve $F from Statistics.IndicatorDefinition where Code = 'F' first;
-retrieve $LTC from Statistics.IndicatorDefinition where Code = 'LTC' first;
+retrieve $LTC from Statistics.IndicatorDefinition where Code = 'LTI' first;
 retrieve $ProjectExt from Statistics.ProjectExt
   where [Statistics.ProjectExt_CoreProject = $Project]
   first;

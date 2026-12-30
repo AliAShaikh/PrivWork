@@ -89,10 +89,10 @@
 .stat-kpi.mx-listview > ul {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: 8px;
 
     > li {
-        padding: 16px;
+        padding: 8px 12px;
         border: 1px solid #ced0d3;
         border-radius: 8px;
         background-color: #fff;
@@ -100,6 +100,10 @@
 
     > li:last-child:nth-child(odd) {
         grid-column: 1 / -1;
+    }
+
+    h5 {
+        margin: 0 0 4px;
     }
 
     @media (max-width: 768px) {
@@ -110,28 +114,126 @@
 .stat-kpi-tiles {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 4px 12px;
 }
 
 .stat-kpi-tile {
     display: flex;
-    flex: 1 1 110px;
+    flex: 1 1 90px;
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
+}
+
+.stat-kpi-figure {
+    display: flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .stat-kpi-label {
     color: #6c717c;
+    font-size: 11px;
 }
 
 .stat-kpi-value {
-    font-size: 20px;
+    font-size: 16px;
     font-weight: 600;
+}
+
+// Status shown as a colour only; the text stays in the page for screen readers.
+.stat-kpi-dot {
+    width: 10px;
+    height: 10px;
+    overflow: hidden;
+    border-radius: 50%;
+    font-size: 0;
+}
+
+.stat-dot-green {
+    background-color: $brand-success;
+}
+
+.stat-dot-amber {
+    background-color: $brand-warning;
+}
+
+.stat-dot-red {
+    background-color: $brand-danger;
+}
+
+.stat-dot-grey,
+.stat-legend-none {
+    background-color: #a0a4ab;
 }
 
 .stat-kpi-note {
     display: block;
-    margin-top: 12px;
+    margin-top: 4px;
     color: #6c717c;
+    font-size: 11px;
+}
+
+// Lagging table: tight rows, with TRIR and LTIFR as a highlighted footer.
+.stat-detail.mx-listview > ul > li {
+    padding: 0;
+
+    > .mx-dataview-content,
+    .row > div {
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+}
+
+.stat-detail-value,
+.stat-detail-rate {
+    padding: 4px 0;
+}
+
+.stat-detail-rate {
+    background-color: #e8ecf5;
+    font-weight: 700;
+}
+
+// Highlights text: label on top, as high as its content between a minimum and a maximum, then it scrolls.
+.stat-highlight-text.form-group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    margin-bottom: 4px;
+
+    > .control-label,
+    > [class*="col-"] {
+        width: 100%;
+        max-width: 100%;
+        flex: 0 0 auto;
+        float: none;
+        text-align: left;
+    }
+
+    .widget-rich-text,
+    .tiptap-wrapper,
+    .tiptap-editor {
+        height: auto !important;
+        min-height: 0 !important;
+    }
+
+    .tiptap {
+        height: auto !important;
+        min-height: 56px;
+        max-height: 160px;
+        overflow-y: auto;
+    }
+}
+
+// At most 10 images and 10 per page, so the gallery never pages.
+.stat-highlight-images .widget-gallery-footer {
+    display: none;
+}
+
+.stat-narratives.mx-listview > ul > li {
+    padding: 8px 12px;
+
+    h4 {
+        margin: 0 0 4px;
+    }
 }

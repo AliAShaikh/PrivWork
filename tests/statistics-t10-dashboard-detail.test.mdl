@@ -218,7 +218,7 @@ $Entry = create Statistics.WorkforceEntry (
 );
 commit $Entry without events;
 retrieve $F from Statistics.IndicatorDefinition where Code = 'F' first;
-retrieve $LTCDef from Statistics.IndicatorDefinition where Code = 'LTC' first;
+retrieve $LTCDef from Statistics.IndicatorDefinition where Code = 'LTI' first;
 retrieve $RWC from Statistics.IndicatorDefinition where Code = 'RWC' first;
 retrieve $MTC from Statistics.IndicatorDefinition where Code = 'MTC' first;
 $FValue = create Statistics.IndicatorValue (SE = 0.0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $F);
@@ -299,7 +299,7 @@ $Entry = create Statistics.WorkforceEntry (
 );
 commit $Entry without events;
 retrieve $F from Statistics.IndicatorDefinition where Code = 'F' first;
-retrieve $LTCDef from Statistics.IndicatorDefinition where Code = 'LTC' first;
+retrieve $LTCDef from Statistics.IndicatorDefinition where Code = 'LTI' first;
 retrieve $RWC from Statistics.IndicatorDefinition where Code = 'RWC' first;
 retrieve $MTC from Statistics.IndicatorDefinition where Code = 'MTC' first;
 $FValue = create Statistics.IndicatorValue (SE = 0.0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $F);

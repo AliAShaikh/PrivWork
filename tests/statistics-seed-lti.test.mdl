@@ -1,0 +1,18 @@
+mdl 1;
+
+/**
+ * @test Seeding renames an existing LTC indicator to LTI instead of adding a second one
+ * @expect $Count = 1
+ * @expect $Lti/Name = 'Lost Time Injury'
+ * @expect $OldCount = 0
+ */
+retrieve $Existing from Statistics.IndicatorDefinition where Code = 'LTI' first;
+change $Existing (Code = 'LTC', Name = 'Lost Time Case');
+commit $Existing without events;
+call microflow Statistics.SUB_SeedLaggingIndicators();
+retrieve $All from Statistics.IndicatorDefinition where Code = 'LTI';
+$Count = count $All;
+$Lti = head $All;
+retrieve $Old from Statistics.IndicatorDefinition where Code = 'LTC';
+$OldCount = count $Old;
+/

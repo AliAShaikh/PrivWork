@@ -26,6 +26,7 @@
        selected sites), per-site progress, Highlights only for 1 site + single month
        — [done 2026-12-31]
        - Verified by the user in Studio Pro 2026-12-31. Branch `feature/T10-navigation-fixes`, not pushed.
+       - 2026-12-31 follow-up after verification: LTI rename, compact cards, lagging table and Highlights; not yet checked in Studio Pro.
        - Left out: report deletion (skipped), PDF export (T12), charts (phase 2); highlight images are a grid, not a carousel.
 -  T11 Admin pages
 -  T12 Export PDF (cards + Detail Report for the selected sites + Highlights for 1 site + single month)

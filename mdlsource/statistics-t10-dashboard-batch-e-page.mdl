@@ -1,0 +1,48 @@
+mdl 1;
+
+-- One-time patch: compact KPI cards with colour dots, compact lagging table with a highlighted
+-- TRIR/LTIFR footer, and Highlights text without toolbars.
+alter page Statistics.Home_Statistics {
+  replace lvDashboardSummaries with {
+    listview lvDashboardSummaries (DataSource: microflow Statistics.DS_Dashboard_Summaries(Selection = $currentObject), Visible: $currentObject/SelectedSiteCount > 0, Class: 'stat-kpi') {
+      dynamictext txtSummaryHeading (Content: '{1} | {2}', RenderMode: H5, ContentParams: ({1} = ScopeLabel, {2} = PeriodLabel))
+      container ctKpiTiles (Class: 'stat-kpi-tiles') {
+        container ctKpiManHours (Class: 'stat-kpi-tile', Visible: not($currentObject/IsCumulative)) {
+          dynamictext txtKpiManHoursLabel (Content: 'Man hours', Class: 'stat-kpi-label')
+          dynamictext txtKpiManHoursValue (Content: '{1}', Class: 'stat-kpi-value', ContentParams: ({1} = ManHoursText))
+        }
+        container ctKpiSafeHours (Class: 'stat-kpi-tile', Visible: $currentObject/IsCumulative or $currentObject/PeriodLabel = 'Total PTD') {
+          dynamictext txtKpiSafeHoursLabel (Content: 'Safe man hours', Class: 'stat-kpi-label')
+          dynamictext txtKpiSafeHoursValue (Content: '{1}', Class: 'stat-kpi-value', ContentParams: ({1} = SafeManHoursText))
+        }
+        container ctKpiHeadcount (Class: 'stat-kpi-tile') {
+          dynamictext txtKpiHeadcountLabel (Content: 'Headcount', Class: 'stat-kpi-label')
+          dynamictext txtKpiHeadcountValue (Content: '{1}', Class: 'stat-kpi-value', ContentParams: ({1} = HeadcountText))
+        }
+        container ctKpiLTIFR (Class: 'stat-kpi-tile') {
+          dynamictext txtKpiLTIFRLabel (Content: 'LTIFR', Class: 'stat-kpi-label')
+          container ctKpiLTIFRFigure (Class: 'stat-kpi-figure') {
+            dynamictext txtKpiLTIFRValue (Content: '{1}', Class: 'stat-kpi-value', ContentParams: ({1} = LTIFRText))
+            dynamictext txtKpiLTIFRStatus (Content: '{1}', Class: 'stat-kpi-dot', DynamicClasses: if $currentObject/LTIFRStatus = 'On target' then 'stat-dot-green' else if $currentObject/LTIFRStatus = 'Review' then 'stat-dot-amber' else if $currentObject/LTIFRStatus = 'Immediate attention' then 'stat-dot-red' else 'stat-dot-grey', ContentParams: ({1} = LTIFRStatus))
+          }
+        }
+        container ctKpiTRIR (Class: 'stat-kpi-tile') {
+          dynamictext txtKpiTRIRLabel (Content: 'TRIR', Class: 'stat-kpi-label')
+          container ctKpiTRIRFigure (Class: 'stat-kpi-figure') {
+            dynamictext txtKpiTRIRValue (Content: '{1}', Class: 'stat-kpi-value', ContentParams: ({1} = TRIRText))
+            dynamictext txtKpiTRIRStatus (Content: '{1}', Class: 'stat-kpi-dot', DynamicClasses: if $currentObject/TRIRStatus = 'On target' then 'stat-dot-green' else if $currentObject/TRIRStatus = 'Review' then 'stat-dot-amber' else if $currentObject/TRIRStatus = 'Immediate attention' then 'stat-dot-red' else 'stat-dot-grey', ContentParams: ({1} = TRIRStatus))
+          }
+        }
+      }
+      dynamictext txtSummaryHeadcountIncomplete (Content: 'Headcount: incomplete — at least one month lacks submitted headcount for one of the sites on this card.', Class: 'stat-kpi-note', Visible: $currentObject/HeadcountIncomplete)
+    }
+  };
+  set (Class: 'label stat-legend-none') on txtLegendNotConfigured;
+  set (Class: 'stat-detail') on lagRows;
+  set (DynamicClasses: if $currentObject/IsRate then 'stat-detail-rate' else 'stat-detail-value') on lagGrid;
+  set ('toolbarLocation': 'hide', Class: 'stat-highlight-text') on rtDashHighlights;
+  set ('toolbarLocation': 'hide', Class: 'stat-highlight-text') on rtDashDescription;
+  set ('toolbarLocation': 'hide', Class: 'stat-highlight-text') on rtDashCorrective;
+  set (Class: 'stat-highlight-images') on glDashImages;
+  set (Class: 'stat-narratives') on lvDashNarratives;
+};

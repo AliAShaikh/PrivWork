@@ -2,6 +2,15 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-31 T10: batch E, LTI rename and compact dashboard
+
+- The seed only creates missing indicators, so `SUB_SeedLaggingIndicators` now also renames an existing `LTC` row to `LTI`. The `Indicators` module still says LTC (not ours).
+- Rich Text 'height' only takes a min/max with `percentageOfWidth`, so the scroll limits are CSS on `.tiptap` (the editor is TipTap, not Quill).
+- `mxcli layout flows` skipped `SUB_Dashboard_BuildSummary` (does not round-trip); `alter microflow … replace body of loop` worked.
+- `statistics-t10-dashboard-batch-e*.mdl` are one-time patches; the batch D page patch and `statistics-t6-lagging.mdl` predate them.
+- Browser check on a copy, with long demo text and forced statuses. Not checked: highlight images, narrow screens.
+- Gates: docker check 0 errors; lint 0 errors, 458 warnings, 1034 info; report 7/100, no consistency errors; tests 47/47.
+
 ## 2026-12-31 T10: batch D, KPI cards and Project Cumulative PTD
 
 - Fixed: LTIFR left out the LTC of a report whose F, RWC or MTC was blank, so the rate was too low.

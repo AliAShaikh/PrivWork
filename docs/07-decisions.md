@@ -89,3 +89,6 @@
 - 2026-12-31 T10: Assumed: a lost time injury is an LTC or a fatality (F), in any group at any site in the card's scope; man hours are the figures entered on Form 1 — confirmed by user: no
 - 2026-12-31 T10: Assumed: the cumulative card combines Siemens and subcontractors and ends at the same month as Total PTD; its headcount is incomplete if any project site lacks that month — confirmed by user: no
 - 2026-12-31 T10: KPI figures are shown as cards with coloured status badges — confirmed by user: yes
+- 2026-12-31 T10: "LTC / Lost Time Case" is renamed to "LTI / Lost Time Injury" (indicator code and name; docs 02-05 still say LTC) — confirmed by user: yes
+- 2026-12-31 T10: Safe Man Hours restart after an LTI or a fatality (confirms the earlier assumption) — confirmed by user: yes
+- 2026-12-31 T10: Lagging table: TRIR and LTIFR are a highlighted footer; KPI cards show the status as a colour only; dashboard Highlights text has no toolbar and scrolls above a maximum height — confirmed by user: yes
