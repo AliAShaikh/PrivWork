@@ -2,6 +2,13 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-30 T10: newest-first month list, dropdown in Start monthly entry (not yet checked in the browser)
+
+- `SUB_MonthOptions` builds the list for both dropdowns. `statistics-t10-month-dropdown-entry-page.mdl` is a one-time patch.
+- The new combo box again gave CE0463 until `mxcli fix widgets`.
+- `check-all.sh` once failed with OutOfMemoryException / "paging file is too small" (tests and `mx check`). Nothing was left in the project; rerunning with the two test groups one after the other passed.
+- Gates: docker check 0 errors; lint 0 errors, 442 warnings, 1013 info; report 8/100, no consistency errors; tests 41/41.
+
 ## 2026-12-30 T10: month dropdowns replace the date pickers (not yet checked in the browser)
 
 - Options are non-persistent `DashboardMonth` objects, reused per selection so a picked month stays listed.
