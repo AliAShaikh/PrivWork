@@ -2,6 +2,15 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-31 T10: batch D, KPI cards and Project Cumulative PTD
+
+- Fixed: LTIFR left out the LTC of a report whose F, RWC or MTC was blank, so the rate was too low.
+- `SUB_Dashboard_ReportsSinceFatality` is now `SUB_Dashboard_ReportsSinceLTI` (LTC or F). `statistics-t10-dashboard-batch-c.mdl` predates it: don't re-run it.
+- `mdl 1` refused a change inside the loop of `SUB_Dashboard_BuildSummary`; `mxcli layout flows`, then DESCRIBE again (old `@anchor` lines are refused), allowed the rebuild.
+- `statistics-t10-dashboard-batch-d-page.mdl` is a one-time patch.
+- Browser check on a copy: cards and badge colours render (statuses forced in the copy, as no thresholds are configured); cards about 1 s when warm. Not checked: narrow screens, range and PTD modes.
+- Gates: docker check 0 errors; lint 0 errors, 458 warnings, 1034 info; report 7/100, no consistency errors; tests 46/46.
+
 ## 2026-12-31 T10 fixes: compact categories and rates, right-aligned names, E&S heading
 
 - Form 3 has two lists fed by `DS_Leading_SectionValues` so the heading shows once; the data's section stays 'Environment and Social', only the heading says 'Environmental & Social'.

@@ -1,0 +1,150 @@
+mdl 1;
+
+/**
+ * @test A lost time case restarts safe man hours
+ * @expect $Siemens/SafeManHoursText = '70'
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+retrieve $F from Statistics.IndicatorDefinition where Code = 'F' first;
+retrieve $LTC from Statistics.IndicatorDefinition where Code = 'LTC' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+change $ProjectExt (StartDate = parseDateTimeUTC('2053-01-01', 'yyyy-MM-dd'));
+commit $ProjectExt without events;
+$R1 = create Statistics.MonthlyReport (
+  ReportMonth = 1, ReportYear = 2053, PeriodStart = parseDateTimeUTC('2053-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R1 without events;
+$E1 = create Statistics.WorkforceEntry (Headcount = 1, ManHours = 1000, WorkforceEntry_MonthlyReport = $R1);
+commit $E1 without events;
+$R2 = create Statistics.MonthlyReport (
+  ReportMonth = 2, ReportYear = 2053, PeriodStart = parseDateTimeUTC('2053-02-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R2 without events;
+$E2 = create Statistics.WorkforceEntry (Headcount = 1, ManHours = 150, WorkforceEntry_MonthlyReport = $R2);
+commit $E2 without events;
+$R3 = create Statistics.MonthlyReport (
+  ReportMonth = 3, ReportYear = 2053, PeriodStart = parseDateTimeUTC('2053-03-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R3 without events;
+$E3 = create Statistics.WorkforceEntry (Headcount = 1, ManHours = 70, WorkforceEntry_MonthlyReport = $R3);
+commit $E3 without events;
+$V1 = create Statistics.IndicatorValue (SE = 1, IndicatorValue_IndicatorDefinition = $LTC, IndicatorValue_MonthlyReport = $R2);
+commit $V1 without events;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 3, ReportYear = 2053, SelectedSiteCount = 1,
+  DashboardSelection_CoreProject = $Project, DashboardSelection_SiteProfiles = $Sites
+);
+$All = call microflow Statistics.DS_Dashboard_Summaries(Selection = $Selection);
+$PtdRows = filter $All where $currentObject/PeriodLabel = 'Total PTD';
+$Siemens = find $PtdRows by ScopeLabel = 'Siemens';
+$Cumulative = find $All by ScopeLabel = 'Project Cumulative PTD';
+/
+
+/**
+ * @test The cumulative card covers all project sites, not only the selected ones
+ * @expect $Siemens/SafeManHoursText = '100,000'
+ * @expect $Siemens/LTIFRText = '0.00'
+ * @expect $Cumulative/SafeManHoursText = '0'
+ * @expect $Cumulative/LTIFRText = '1.00'
+ * @expect $Cumulative/TRIRText = '1.00'
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+retrieve $F from Statistics.IndicatorDefinition where Code = 'F' first;
+retrieve $LTC from Statistics.IndicatorDefinition where Code = 'LTC' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+change $ProjectExt (StartDate = parseDateTimeUTC('2053-01-01', 'yyyy-MM-dd'));
+commit $ProjectExt without events;
+retrieve $Other from Training.SiteProfile
+  where [Training.SiteProfile_Project_Profile = $Project]
+  [SiteName != 'Islamabad Site']
+  first;
+$R1 = create Statistics.MonthlyReport (
+  ReportMonth = 1, ReportYear = 2053, PeriodStart = parseDateTimeUTC('2053-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R1 without events;
+$E1 = create Statistics.WorkforceEntry (Headcount = 1, ManHours = 100000, WorkforceEntry_MonthlyReport = $R1);
+commit $E1 without events;
+$R2 = create Statistics.MonthlyReport (
+  ReportMonth = 1, ReportYear = 2053, PeriodStart = parseDateTimeUTC('2053-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Other
+);
+commit $R2 without events;
+$E2 = create Statistics.WorkforceEntry (Headcount = 1, ManHours = 100000, WorkforceEntry_MonthlyReport = $R2);
+commit $E2 without events;
+retrieve $DRWC from Statistics.IndicatorDefinition where Code = 'RWC' first;
+retrieve $DMTC from Statistics.IndicatorDefinition where Code = 'MTC' first;
+$V1 = create Statistics.IndicatorValue (SE = 0, IndicatorValue_IndicatorDefinition = $F, IndicatorValue_MonthlyReport = $R1);
+commit $V1 without events;
+$V2 = create Statistics.IndicatorValue (SE = 0, IndicatorValue_IndicatorDefinition = $LTC, IndicatorValue_MonthlyReport = $R1);
+commit $V2 without events;
+$V3 = create Statistics.IndicatorValue (SE = 0, IndicatorValue_IndicatorDefinition = $DRWC, IndicatorValue_MonthlyReport = $R1);
+commit $V3 without events;
+$V4 = create Statistics.IndicatorValue (SE = 0, IndicatorValue_IndicatorDefinition = $DMTC, IndicatorValue_MonthlyReport = $R1);
+commit $V4 without events;
+$V5 = create Statistics.IndicatorValue (SE = 0, IndicatorValue_IndicatorDefinition = $F, IndicatorValue_MonthlyReport = $R2);
+commit $V5 without events;
+$V6 = create Statistics.IndicatorValue (SE = 1, IndicatorValue_IndicatorDefinition = $LTC, IndicatorValue_MonthlyReport = $R2);
+commit $V6 without events;
+$V7 = create Statistics.IndicatorValue (SE = 0, IndicatorValue_IndicatorDefinition = $DRWC, IndicatorValue_MonthlyReport = $R2);
+commit $V7 without events;
+$V8 = create Statistics.IndicatorValue (SE = 0, IndicatorValue_IndicatorDefinition = $DMTC, IndicatorValue_MonthlyReport = $R2);
+commit $V8 without events;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 1, ReportYear = 2053, SelectedSiteCount = 1,
+  DashboardSelection_CoreProject = $Project, DashboardSelection_SiteProfiles = $Sites
+);
+$All = call microflow Statistics.DS_Dashboard_Summaries(Selection = $Selection);
+$PtdRows = filter $All where $currentObject/PeriodLabel = 'Total PTD';
+$Siemens = find $PtdRows by ScopeLabel = 'Siemens';
+$Cumulative = find $All by ScopeLabel = 'Project Cumulative PTD';
+/
+
+/**
+ * @test A lost time case counts in LTIFR when the other case counts are blank
+ * @expect $Siemens/LTIFRText = '2.00'
+ * @expect $Siemens/TRIRText = 'Awaiting inputs'
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+retrieve $F from Statistics.IndicatorDefinition where Code = 'F' first;
+retrieve $LTC from Statistics.IndicatorDefinition where Code = 'LTC' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+change $ProjectExt (StartDate = parseDateTimeUTC('2053-01-01', 'yyyy-MM-dd'));
+commit $ProjectExt without events;
+$R1 = create Statistics.MonthlyReport (
+  ReportMonth = 1, ReportYear = 2053, PeriodStart = parseDateTimeUTC('2053-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R1 without events;
+$E1 = create Statistics.WorkforceEntry (Headcount = 1, ManHours = 100000, WorkforceEntry_MonthlyReport = $R1);
+commit $E1 without events;
+$V1 = create Statistics.IndicatorValue (SE = 1, IndicatorValue_IndicatorDefinition = $LTC, IndicatorValue_MonthlyReport = $R1);
+commit $V1 without events;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 1, ReportYear = 2053, SelectedSiteCount = 1,
+  DashboardSelection_CoreProject = $Project, DashboardSelection_SiteProfiles = $Sites
+);
+$All = call microflow Statistics.DS_Dashboard_Summaries(Selection = $Selection);
+$PtdRows = filter $All where $currentObject/PeriodLabel = 'Total PTD';
+$Siemens = find $PtdRows by ScopeLabel = 'Siemens';
+$Cumulative = find $All by ScopeLabel = 'Project Cumulative PTD';
+/
+

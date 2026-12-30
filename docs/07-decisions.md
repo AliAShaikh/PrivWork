@@ -38,8 +38,6 @@
   Form 3 training block are design glitches.
 
 ### OPEN (don't implement until resolved)
-- Project Cumulative PTD card group: is it a duplicate of Total PTD (now over the selected sites), or always ALL sites of the project regardless of
-  the dropdown? Build the layout; leave the data source as TODO.
 - Missing modules: the agent reports them only; installing needs approval.
 - Charts (dashboard + PDF): phase 2 (will aggregate the selected sites). Planned: people-case donut, observations-by-hazard-type donut, SE vs contractor rate bars.
 - Host role mapping and entity swap for the _toswap items.
@@ -86,3 +84,8 @@
 - 2026-12-30 T10 fixes: Forms get Dashboard and Back buttons that save an editable report first; Form 1 has Dashboard only; Forms 2 and 3 use Atlas_Default — confirmed by user: yes
 - 2026-12-30 T10 fixes: Dashboard selections are kept per browser session in persistent `DashboardMemory` (no access rules, written only by microflows); login stays on — confirmed by user: yes
 - 2026-12-30 T10 fixes: Form steps use the Marketplace widget Segmented Progress Bar 3.0.0 (Siemens), display only — confirmed by user: yes
+- 2026-12-31 T10: Project Cumulative PTD covers all sites of the selected project whatever is selected (closes the former OPEN item) — confirmed by user: yes
+- 2026-12-31 T10: Safe Man Hours are man hours after the last month with a lost time injury (replaces the fatality-only rule of 2026-12-30) — confirmed by user: yes
+- 2026-12-31 T10: Assumed: a lost time injury is an LTC or a fatality (F), in any group at any site in the card's scope; man hours are the figures entered on Form 1 — confirmed by user: no
+- 2026-12-31 T10: Assumed: the cumulative card combines Siemens and subcontractors and ends at the same month as Total PTD; its headcount is incomplete if any project site lacks that month — confirmed by user: no
+- 2026-12-31 T10: KPI figures are shown as cards with coloured status badges — confirmed by user: yes

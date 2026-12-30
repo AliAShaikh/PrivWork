@@ -84,3 +84,54 @@
     font-weight: 600;
     border-bottom: 2px solid #ced0d3;
 }
+
+// Dashboard KPI cards: two side by side, a single last card across the full width.
+.stat-kpi.mx-listview > ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+
+    > li {
+        padding: 16px;
+        border: 1px solid #ced0d3;
+        border-radius: 8px;
+        background-color: #fff;
+    }
+
+    > li:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    @media (max-width: 768px) {
+        grid-template-columns: 1fr;
+    }
+}
+
+.stat-kpi-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.stat-kpi-tile {
+    display: flex;
+    flex: 1 1 110px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.stat-kpi-label {
+    color: #6c717c;
+}
+
+.stat-kpi-value {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.stat-kpi-note {
+    display: block;
+    margin-top: 12px;
+    color: #6c717c;
+}

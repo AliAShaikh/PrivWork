@@ -25,21 +25,10 @@
 -  T10 Dashboard: project + multi-site checkbox dropdown, KPIs + Detail Report (single/range/PTD; submitted only; aggregated over the
        selected sites), per-site progress, Highlights only for 1 site + single month
        — [in progress]
-       - Handover 2026-12-30. Branch `feature/T10-dashboard`, everything committed, not pushed.
-       - Done: selection, summary cards, progress rows, Detail Report and its speed-up (confirmed in Studio Pro by the user).
-       - Done 2026-12-30, batch 1: Project Highlights content (confirmed in Studio Pro by the user).
-       - Done 2026-12-30, batches 2 and 3: KPI legend and compact progress table (confirmed by the user).
-       - 2026-12-30, spec check done. Batch A applied (EHSMIP "Multiple", PTD headcount, no-site message, "Sep 2026", card labels); not yet checked in Studio Pro.
-       - Batch B applied: month dropdowns, newest first, on the dashboard and in Start monthly entry; not yet checked in Studio Pro.
-       - Batch C applied: formatted card figures, leading rows grouped by section, chart placeholder, Safe Man Hours on the Total PTD cards; not yet checked in Studio Pro.
-       - Still open: Project Cumulative PTD scope.
-       - Original list: 4) check against the spec, as below. Original batch 1 note: Project Highlights content on `Statistics.Home_Statistics`. Data view `dvHighlights` (source `DS_Dashboard_Highlights`,
-         submitted report, 1 site + single month) shows only a hint. Add highlights text (`ReportHighlights`), images (`HighlightImage`),
-         narratives and the Description / Corrective Actions table (`IncidentNarrative`); see docs/03-screens.md section A and `Form4_Highlights`.
-         The section must be blank with the hint for several sites or a range. `dvDetailReportId` also uses `DS_Dashboard_Highlights`.
-       - Then: 2) KPI legend, 3) compact progress table for more than 3 sites (2 and 3 can go together), 4) check against the spec
-         (known: month/year are number boxes, spec asks a month picker), 5) more speed only if needed (`SUB_Dashboard_BuildSummary`).
-       - Open: Project Cumulative PTD scope (07-decisions.md); whether the `EofException` console error still appears.
+       - Handover 2026-12-31. Branch `feature/T10-navigation-fixes` (contains `feature/T10-dashboard`), committed, not pushed.
+       - Done and confirmed by the user: selection, progress rows, Detail Report and its speed-up, Project Highlights, KPI legend, compact progress table.
+       - Done, to be checked in Studio Pro: batches A-C, form navigation and compact tables, batch D (KPI cards with status badges,
+         Project Cumulative PTD over all sites, Safe Man Hours reset by a lost time injury, LTIFR fix).
        - Out of scope here: report deletion (skipped), PDF export (T12), charts (phase 2).
 -  T11 Admin pages
 -  T12 Export PDF (cards + Detail Report for the selected sites + Highlights for 1 site + single month)
