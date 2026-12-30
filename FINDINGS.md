@@ -2,7 +2,7 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
-## 2026-12-30 T10: KPI legend and compact progress table (not yet checked in the browser)
+## 2026-12-30 T10: KPI legend and compact progress table (user reports it works)
 
 - Legend is static Atlas labels. With more than 3 sites selected, `ctProgressCompact` replaces `lvProgress`: status text only, no Open form buttons.
 - `statistics-t10-dashboard-legend-compact.mdl` is a one-time patch.
