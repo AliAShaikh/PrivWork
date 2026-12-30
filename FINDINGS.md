@@ -2,6 +2,17 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-30 - Dashboard Detail Report was very slow (fixed in part)
+
+- User saw 2.2 min to load, 1.8 min per column checkbox. Reproduced with generated data (3 sites x 12 months, all indicators): one calculation about 67 s, run twice per change.
+- Causes: each indicator re-read every indicator value and retrieved its report and 5 contractor lists per value; both tables called the calculation; checkboxes recalculated.
+- Fix: values are filtered in memory, `DS_Dashboard_Detail` calculates once for both tables, checkboxes only change visibility (`$dvDashboard/ShowX`). One calculation is now about 6 s.
+- Do not filter per indicator with a database retrieve: on HSQLDB it ran over 10 minutes.
+- Rest of the time: `SUB_Dashboard_BuildSummary` runs 14 times and re-reads each report every time. Next step if it is still too slow.
+- An `mdl 1` script cannot change a decision inside a loop; the whole flow was rebuilt from a header-less copy of the statement.
+- Dropping an attribute leaves `CE0066` until the entity is granted again; a new association needs the grant after it.
+- A test run stopped by a timeout can leave `mxbuild.exe` holding port 7545.
+
 ## 2026-12-30 - Dashboard EofException reported in Studio Pro (open)
 
 - After choosing project, sites, month and year: `EofException` / "connection was aborted by the software in your host machine", then `Can not write a field name`. The second follows from the first.

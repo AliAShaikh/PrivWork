@@ -83,17 +83,15 @@ $Counts = call microflow Statistics.DS_Dashboard_CategoryCounts(Selection = $Sel
 /
 
 /**
- * @test Lagging and leading rows are separated and carry the column toggles
+ * @test Lagging and leading rows are separated, in report order
  * @expect $LaggingHours != empty
  * @expect $LaggingRate != empty
  * @expect $LeadingHours = empty
  * @expect $LeadingWalks != empty
  * @expect $LaggingWalks = empty
- * @expect $LaggingHours/ShowCivil = true
+ * @expect $FirstLagging/RowLabel = 'Hours Worked'
  * @expect $LaggingRate/SEText = 'Awaiting inputs'
  * @expect $LaggingHours/CivilText = '-'
- * @expect $LaggingHours/ShowETC = false
- * @expect $LeadingWalks/ShowCivil = true
  */
 retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
 retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
@@ -127,8 +125,10 @@ $Selection = create Statistics.DashboardSelection (
   DashboardSelection_SiteProfiles = $Sites,
   ShowCivil = true
 );
-$Lagging = call microflow Statistics.DS_Dashboard_LaggingRows(Selection = $Selection);
-$Leading = call microflow Statistics.DS_Dashboard_LeadingRows(Selection = $Selection);
+$Detail = call microflow Statistics.DS_Dashboard_Detail(Selection = $Selection);
+$Lagging = call microflow Statistics.DS_Dashboard_LaggingRows(Detail = $Detail);
+$Leading = call microflow Statistics.DS_Dashboard_LeadingRows(Detail = $Detail);
+$FirstLagging = head($Lagging);
 $LaggingHours = find $Lagging by RowLabel = 'Hours Worked';
 $LaggingRate = find $Lagging by RowLabel = 'TRIR';
 $LeadingHours = find $Leading by RowLabel = 'Hours Worked';

@@ -26,6 +26,8 @@ begin
   declare $TRIRInputsComplete Boolean = true;
   declare $LTIFRInputsComplete Boolean = true;
 
+  retrieve $LaggingDefinitions from Statistics.IndicatorDefinition
+    where [IndicatorType = Statistics.ENUM_IndicatorType.Lagging];
   loop $Report in $CandidateReports
   begin
     retrieve $Entries from $Report/Statistics.WorkforceEntry_MonthlyReport;
@@ -95,7 +97,7 @@ begin
     declare $ReportMTC Decimal = empty;
     loop $Value in $Values
     begin
-      retrieve $Definition from $Value/Statistics.IndicatorValue_IndicatorDefinition;
+      $Definition = find $LaggingDefinitions where $currentObject = $Value/Statistics.IndicatorValue_IndicatorDefinition;
       @caption 'Lagging definition?'
       if $Definition != empty and $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
         if $Scope = 'SE' then

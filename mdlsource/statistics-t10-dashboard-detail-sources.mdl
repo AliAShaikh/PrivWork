@@ -1,5 +1,7 @@
 mdl 1;
 
+alter entity Statistics.DashboardDetailRow add attribute if not exists RowOrder: Integer;
+
 alter entity Statistics.DashboardDetailRow add attribute if not exists SEText: String(30);
 alter entity Statistics.DashboardDetailRow add attribute if not exists ContractorsText: String(30);
 alter entity Statistics.DashboardDetailRow add attribute if not exists CivilText: String(30);
@@ -132,84 +134,99 @@ begin
   return $Counts;
 end;
 
+/** The calculated detail report: one calculation fills both tables. */
+@Position(210, 1500)
+create or modify non-persistent entity Statistics.DashboardDetail ();
+create or modify association Statistics.DashboardDetail_LaggingRow
+from Statistics.DashboardDetail to Statistics.DashboardDetailRow type ReferenceSet;
+create or modify association Statistics.DashboardDetail_LeadingRow
+from Statistics.DashboardDetail to Statistics.DashboardDetailRow type ReferenceSet;
+grant create, delete, read *, write * on entity Statistics.DashboardDetail to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics.DashboardDetail to Statistics.EHSOfficer_toswap;
+
 /**
- * Detail rows of one indicator type, carrying the column visibility chosen on the dashboard.
+ * Calculates the Detail Report once and splits its rows into the two tables.
  *
  * @param $Selection The dashboard selection
- * @param $Type Lagging or Leading
- * @returns The rows of that type
  */
-create or modify microflow Statistics.SUB_Dashboard_RowsByType (
-  $Selection: Statistics.DashboardSelection,
-  $Type: enumeration(Statistics.ENUM_IndicatorType)
+create or modify microflow Statistics.DS_Dashboard_Detail (
+  $Selection: Statistics.DashboardSelection
 )
-returns list of Statistics.DashboardDetailRow
+returns Statistics.DashboardDetail
 folder 'Dashboard'
 begin
   $AllRows = call microflow Statistics.DS_Dashboard_DetailRows(Selection = $Selection);
-  $TypeRows = create list of Statistics.DashboardDetailRow;
+  $LaggingRows = create list of Statistics.DashboardDetailRow;
+  $LeadingRows = create list of Statistics.DashboardDetailRow;
+  declare $Position Integer = 0;
   loop $Row in $AllRows
   begin
-    if $Row/IndicatorType = $Type then
-      $TextSE = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/SE, IsRate = $Row/IsRate);
-      $TextContractors = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/Contractors, IsRate = $Row/IsRate);
-      $TextCivil = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/Civil, IsRate = $Row/IsRate);
-      $TextETC = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/ETC, IsRate = $Row/IsRate);
-      $TextMEP = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/MEP, IsRate = $Row/IsRate);
-      $TextSPL = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/SPL, IsRate = $Row/IsRate);
-      $TextSecurity = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/Security, IsRate = $Row/IsRate);
-      $TextPTDTotal = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/PTDTotal, IsRate = $Row/IsRate);
-      change $Row (
-        ShowCivil = $Selection/ShowCivil,
-        ShowETC = $Selection/ShowETC,
-        ShowMEP = $Selection/ShowMEP,
-        ShowSPL = $Selection/ShowSPL,
-        ShowSecurity = $Selection/ShowSecurity,
-        SEText = $TextSE,
-        ContractorsText = $TextContractors,
-        CivilText = $TextCivil,
-        ETCText = $TextETC,
-        MEPText = $TextMEP,
-        SPLText = $TextSPL,
-        SecurityText = $TextSecurity,
-        PTDTotalText = $TextPTDTotal
-      );
-      add $Row to $TypeRows;
+    set $Position = $Position + 1;
+    $TextSE = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/SE, IsRate = $Row/IsRate);
+    $TextContractors = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/Contractors, IsRate = $Row/IsRate);
+    $TextCivil = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/Civil, IsRate = $Row/IsRate);
+    $TextETC = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/ETC, IsRate = $Row/IsRate);
+    $TextMEP = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/MEP, IsRate = $Row/IsRate);
+    $TextSPL = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/SPL, IsRate = $Row/IsRate);
+    $TextSecurity = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/Security, IsRate = $Row/IsRate);
+    $TextPTDTotal = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/PTDTotal, IsRate = $Row/IsRate);
+    change $Row (
+      RowOrder = $Position,
+      SEText = $TextSE,
+      ContractorsText = $TextContractors,
+      CivilText = $TextCivil,
+      ETCText = $TextETC,
+      MEPText = $TextMEP,
+      SPLText = $TextSPL,
+      SecurityText = $TextSecurity,
+      PTDTotalText = $TextPTDTotal
+    );
+    if $Row/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+      add $Row to $LaggingRows;
+    else
+      add $Row to $LeadingRows;
     end if;
   end loop;
-  return $TypeRows;
+  $Detail = create Statistics.DashboardDetail (
+    Statistics.DashboardDetail_LaggingRow = $LaggingRows,
+    Statistics.DashboardDetail_LeadingRow = $LeadingRows
+  );
+  return $Detail;
 end;
 
 /**
- * Lagging table of the dashboard Detail Report.
+ * Lagging table of the dashboard Detail Report, in report order.
  *
- * @param $Selection The dashboard selection
+ * @param $Detail The calculated detail report
  */
 create or modify microflow Statistics.DS_Dashboard_LaggingRows (
-  $Selection: Statistics.DashboardSelection
+  $Detail: Statistics.DashboardDetail
 )
 returns list of Statistics.DashboardDetailRow
 folder 'Dashboard'
 begin
-  $Rows = call microflow Statistics.SUB_Dashboard_RowsByType(Selection = $Selection, Type = Statistics.ENUM_IndicatorType.Lagging);
-  return $Rows;
+  retrieve $Rows from $Detail/Statistics.DashboardDetail_LaggingRow;
+  $Sorted = sort $Rows by RowOrder asc;
+  return $Sorted;
 end;
 
 /**
- * Leading table of the dashboard Detail Report.
+ * Leading table of the dashboard Detail Report, in report order.
  *
- * @param $Selection The dashboard selection
+ * @param $Detail The calculated detail report
  */
 create or modify microflow Statistics.DS_Dashboard_LeadingRows (
-  $Selection: Statistics.DashboardSelection
+  $Detail: Statistics.DashboardDetail
 )
 returns list of Statistics.DashboardDetailRow
 folder 'Dashboard'
 begin
-  $Rows = call microflow Statistics.SUB_Dashboard_RowsByType(Selection = $Selection, Type = Statistics.ENUM_IndicatorType.Leading);
-  return $Rows;
+  retrieve $Rows from $Detail/Statistics.DashboardDetail_LeadingRow;
+  $Sorted = sort $Rows by RowOrder asc;
+  return $Sorted;
 end;
 
 grant execute on microflow Statistics.DS_Dashboard_CategoryCounts to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+grant execute on microflow Statistics.DS_Dashboard_Detail to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
 grant execute on microflow Statistics.DS_Dashboard_LaggingRows to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
 grant execute on microflow Statistics.DS_Dashboard_LeadingRows to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;

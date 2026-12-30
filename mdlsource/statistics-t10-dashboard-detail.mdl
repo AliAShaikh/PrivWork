@@ -1,205 +1,6 @@
 mdl 1;
 
 /**
- * Aggregates one indicator's selected-report-to-date values by workforce scope.
- *
- * @param $Definition The indicator definition to aggregate
- * @param $ProjectIndicatorValues Indicator values in the project's PTD period
- * @param $PtdReports Submitted reports belonging to the selected sites
- * @returns Cumulative values for SE and each contractor category
- */
-create or modify microflow Statistics.SUB_Dashboard_BuildIndicatorPTD (
-  $Definition: Statistics.IndicatorDefinition,
-  $ProjectIndicatorValues: list of Statistics.IndicatorValue,
-  $PtdReports: list of Statistics.MonthlyReport
-)
-returns Statistics.DashboardDetailPTD
-folder 'Dashboard'
-begin
-  declare $PtdSE Decimal = empty;
-  $PTD = create Statistics.DashboardDetailPTD (
-    SE = empty,
-    Contractors = empty,
-    Civil = empty,
-    ETC = empty,
-    MEP = empty,
-    SPL = empty,
-    Security = empty
-  );
-
-  loop $IndicatorValue in $ProjectIndicatorValues
-  begin
-    retrieve $IndicatorReport from $IndicatorValue/Statistics.IndicatorValue_MonthlyReport;
-    retrieve $ValueDefinition from $IndicatorValue/Statistics.IndicatorValue_IndicatorDefinition;
-    $ReportInPtdScope = contains $IndicatorReport in $PtdReports;
-    @caption 'Selected report and indicator?'
-    if $ReportInPtdScope and $ValueDefinition = $Definition then
-      if $IndicatorValue/SE != empty then
-        if $PtdSE = empty then set $PtdSE = 0.0; end if;
-        set $PtdSE = $PtdSE + $IndicatorValue/SE;
-      end if;
-      call microflow Statistics.SUB_Dashboard_IndicatorPTD_Civil(PTD = $PTD, Report = $IndicatorReport, Value = $IndicatorValue);
-      call microflow Statistics.SUB_Dashboard_IndicatorPTD_ETC(PTD = $PTD, Report = $IndicatorReport, Value = $IndicatorValue);
-      call microflow Statistics.SUB_Dashboard_IndicatorPTD_MEP(PTD = $PTD, Report = $IndicatorReport, Value = $IndicatorValue);
-      call microflow Statistics.SUB_Dashboard_IndicatorPTD_SPL(PTD = $PTD, Report = $IndicatorReport, Value = $IndicatorValue);
-      call microflow Statistics.SUB_Dashboard_IndicatorPTD_Security(PTD = $PTD, Report = $IndicatorReport, Value = $IndicatorValue);
-    end if;
-  end loop;
-
-  call microflow Statistics.SUB_Dashboard_IndicatorPTD_ContractorTotal(PTD = $PTD);
-  change $PTD (SE = $PtdSE);
-  return $PTD;
-end;
-
-/**
- * Adds a selected report's Civil indicator value to its PTD accumulator.
- *
- * @param $PTD The PTD row being populated
- * @param $Report The report containing this indicator value
- * @param $Value The indicator value to include
- */
-create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_Civil (
-  $PTD: Statistics.DashboardDetailPTD,
-  $Report: Statistics.MonthlyReport,
-  $Value: Statistics.IndicatorValue
-)
-folder 'Dashboard'
-begin
-  retrieve $Contractors from $Report/Statistics.MonthlyReport_Civil;
-  $ContractorCount = count $Contractors;
-  @caption 'Civil value available?'
-  if $ContractorCount > 0 and $Value/Civil != empty then
-    if $PTD/Civil = empty then
-      change $PTD (Civil = 0.0);
-    end if;
-    change $PTD (Civil = $PTD/Civil + $Value/Civil);
-  end if;
-end;
-
-/**
- * Adds a selected report's ETC indicator value to its PTD accumulator.
- *
- * @param $PTD The PTD row being populated
- * @param $Report The report containing this indicator value
- * @param $Value The indicator value to include
- */
-create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_ETC (
-  $PTD: Statistics.DashboardDetailPTD,
-  $Report: Statistics.MonthlyReport,
-  $Value: Statistics.IndicatorValue
-)
-folder 'Dashboard'
-begin
-  retrieve $Contractors from $Report/Statistics.MonthlyReport_ETC;
-  $ContractorCount = count $Contractors;
-  @caption 'ETC value available?'
-  if $ContractorCount > 0 and $Value/ETC != empty then
-    if $PTD/ETC = empty then
-      change $PTD (ETC = 0.0);
-    end if;
-    change $PTD (ETC = $PTD/ETC + $Value/ETC);
-  end if;
-end;
-
-/**
- * Adds a selected report's MEP indicator value to its PTD accumulator.
- *
- * @param $PTD The PTD row being populated
- * @param $Report The report containing this indicator value
- * @param $Value The indicator value to include
- */
-create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_MEP (
-  $PTD: Statistics.DashboardDetailPTD,
-  $Report: Statistics.MonthlyReport,
-  $Value: Statistics.IndicatorValue
-)
-folder 'Dashboard'
-begin
-  retrieve $Contractors from $Report/Statistics.MonthlyReport_MEP;
-  $ContractorCount = count $Contractors;
-  @caption 'MEP value available?'
-  if $ContractorCount > 0 and $Value/MEP != empty then
-    if $PTD/MEP = empty then
-      change $PTD (MEP = 0.0);
-    end if;
-    change $PTD (MEP = $PTD/MEP + $Value/MEP);
-  end if;
-end;
-
-/**
- * Adds a selected report's SPL indicator value to its PTD accumulator.
- *
- * @param $PTD The PTD row being populated
- * @param $Report The report containing this indicator value
- * @param $Value The indicator value to include
- */
-create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_SPL (
-  $PTD: Statistics.DashboardDetailPTD,
-  $Report: Statistics.MonthlyReport,
-  $Value: Statistics.IndicatorValue
-)
-folder 'Dashboard'
-begin
-  retrieve $Contractors from $Report/Statistics.MonthlyReport_SPL;
-  $ContractorCount = count $Contractors;
-  @caption 'SPL value available?'
-  if $ContractorCount > 0 and $Value/SPL != empty then
-    if $PTD/SPL = empty then
-      change $PTD (SPL = 0.0);
-    end if;
-    change $PTD (SPL = $PTD/SPL + $Value/SPL);
-  end if;
-end;
-
-/**
- * Adds a selected report's Security indicator value to its PTD accumulator.
- *
- * @param $PTD The PTD row being populated
- * @param $Report The report containing this indicator value
- * @param $Value The indicator value to include
- */
-create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_Security (
-  $PTD: Statistics.DashboardDetailPTD,
-  $Report: Statistics.MonthlyReport,
-  $Value: Statistics.IndicatorValue
-)
-folder 'Dashboard'
-begin
-  retrieve $Contractors from $Report/Statistics.MonthlyReport_Security;
-  $ContractorCount = count $Contractors;
-  @caption 'Security value available?'
-  if $ContractorCount > 0 and $Value/Security != empty then
-    if $PTD/Security = empty then
-      change $PTD (Security = 0.0);
-    end if;
-    change $PTD (Security = $PTD/Security + $Value/Security);
-  end if;
-end;
-
-/**
- * Totals the category-specific PTD values for the contractor scope.
- *
- * @param $PTD The PTD row whose contractor total is populated
- */
-create or modify microflow Statistics.SUB_Dashboard_IndicatorPTD_ContractorTotal (
-  $PTD: Statistics.DashboardDetailPTD
-)
-folder 'Dashboard'
-begin
-  declare $PtdContractors Decimal = empty;
-  @caption 'Contractor PTD available?'
-  if $PTD/Civil != empty or $PTD/ETC != empty or $PTD/MEP != empty or $PTD/SPL != empty or $PTD/Security != empty then
-    set $PtdContractors = 0.0;
-    if $PTD/Civil != empty then set $PtdContractors = $PtdContractors + $PTD/Civil; end if;
-    if $PTD/ETC != empty then set $PtdContractors = $PtdContractors + $PTD/ETC; end if;
-    if $PTD/MEP != empty then set $PtdContractors = $PtdContractors + $PTD/MEP; end if;
-    if $PTD/SPL != empty then set $PtdContractors = $PtdContractors + $PTD/SPL; end if;
-    if $PTD/Security != empty then set $PtdContractors = $PtdContractors + $PTD/Security; end if;
-  end if;
-  change $PTD (Contractors = $PtdContractors);
-end;
-
-/**
  * True when any of the reports has at least one selected contractor.
  *
  * @param $Reports The reports to inspect
@@ -335,12 +136,47 @@ begin
     [PeriodStart < $AfterToDate];
   $PtdReports = create list of Statistics.MonthlyReport;
   $PeriodReports = create list of Statistics.MonthlyReport;
+  $CivilReports = create list of Statistics.MonthlyReport;
+  $ETCReports = create list of Statistics.MonthlyReport;
+  $MEPReports = create list of Statistics.MonthlyReport;
+  $SPLReports = create list of Statistics.MonthlyReport;
+  $SecurityReports = create list of Statistics.MonthlyReport;
   loop $Candidate in $ProjectReports
   begin
     retrieve $CandidateSite from $Candidate/Statistics.MonthlyReport_SiteProfile;
     $SiteSelected = contains $CandidateSite in $Sites;
     if $SiteSelected then
       add $Candidate to $PtdReports;
+      retrieve $CandidateCivil from $Candidate/Statistics.MonthlyReport_Civil;
+      $CandidateCivilCount = count $CandidateCivil;
+      @caption 'Civil contractors selected?'
+      if $CandidateCivilCount > 0 then
+        add $Candidate to $CivilReports;
+      end if;
+      retrieve $CandidateETC from $Candidate/Statistics.MonthlyReport_ETC;
+      $CandidateETCCount = count $CandidateETC;
+      @caption 'ETC contractors selected?'
+      if $CandidateETCCount > 0 then
+        add $Candidate to $ETCReports;
+      end if;
+      retrieve $CandidateMEP from $Candidate/Statistics.MonthlyReport_MEP;
+      $CandidateMEPCount = count $CandidateMEP;
+      @caption 'MEP contractors selected?'
+      if $CandidateMEPCount > 0 then
+        add $Candidate to $MEPReports;
+      end if;
+      retrieve $CandidateSPL from $Candidate/Statistics.MonthlyReport_SPL;
+      $CandidateSPLCount = count $CandidateSPL;
+      @caption 'SPL contractors selected?'
+      if $CandidateSPLCount > 0 then
+        add $Candidate to $SPLReports;
+      end if;
+      retrieve $CandidateSecurity from $Candidate/Statistics.MonthlyReport_Security;
+      $CandidateSecurityCount = count $CandidateSecurity;
+      @caption 'Security contractors selected?'
+      if $CandidateSecurityCount > 0 then
+        add $Candidate to $SecurityReports;
+      end if;
       @caption 'Within selected period?'
       if $Candidate/PeriodStart >= $FromDate and $Candidate/PeriodStart < $AfterToDate then
         add $Candidate to $PeriodReports;
@@ -587,73 +423,85 @@ begin
     declare $CurrentSPL Decimal = empty;
     declare $CurrentSecurity Decimal = empty;
     declare $PtdTotal Decimal = empty;
-    loop $ProjectIndicatorValue in $ProjectIndicatorValues
+    declare $IndicatorPtdSE Decimal = empty;
+    declare $IndicatorPtdCivil Decimal = empty;
+    declare $IndicatorPtdETC Decimal = empty;
+    declare $IndicatorPtdMEP Decimal = empty;
+    declare $IndicatorPtdSPL Decimal = empty;
+    declare $IndicatorPtdSecurity Decimal = empty;
+    $DefinitionValues = filter $ProjectIndicatorValues where $currentObject/Statistics.IndicatorValue_IndicatorDefinition = $Definition;
+    loop $ProjectIndicatorValue in $DefinitionValues
     begin
-      retrieve $IndicatorReport from $ProjectIndicatorValue/Statistics.IndicatorValue_MonthlyReport;
-      retrieve $ValueDefinition from $ProjectIndicatorValue/Statistics.IndicatorValue_IndicatorDefinition;
-      $ReportInScope = contains $IndicatorReport in $PtdReports;
-      @caption 'Selected report and indicator?'
-      if $ReportInScope and $ValueDefinition = $Definition then
+      $IndicatorReport = find $PtdReports where $currentObject = $ProjectIndicatorValue/Statistics.IndicatorValue_MonthlyReport;
+      @caption 'Selected report?'
+      if $IndicatorReport != empty then
         set $InPeriod = $IndicatorReport/PeriodStart >= $FromDate and $IndicatorReport/PeriodStart < $AfterToDate;
+        @caption 'SE value available?'
         if $ProjectIndicatorValue/SE != empty then
           if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
           set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/SE;
+          if $IndicatorPtdSE = empty then set $IndicatorPtdSE = 0.0; end if;
+          set $IndicatorPtdSE = $IndicatorPtdSE + $ProjectIndicatorValue/SE;
           if $InPeriod then
             if $CurrentSE = empty then set $CurrentSE = 0.0; end if;
             set $CurrentSE = $CurrentSE + $ProjectIndicatorValue/SE;
           end if;
         end if;
-
-        retrieve $IndicatorCivil from $IndicatorReport/Statistics.MonthlyReport_Civil;
-        $CivilCount = count $IndicatorCivil;
+        $InCivil = contains $IndicatorReport in $CivilReports;
         @caption 'Civil value available?'
-        if $CivilCount > 0 and $ProjectIndicatorValue/Civil != empty then
+        if $InCivil and $ProjectIndicatorValue/Civil != empty then
           if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
           set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/Civil;
+          if $IndicatorPtdCivil = empty then set $IndicatorPtdCivil = 0.0; end if;
+          set $IndicatorPtdCivil = $IndicatorPtdCivil + $ProjectIndicatorValue/Civil;
           if $InPeriod then
             if $CurrentCivil = empty then set $CurrentCivil = 0.0; end if;
             set $CurrentCivil = $CurrentCivil + $ProjectIndicatorValue/Civil;
           end if;
         end if;
-        retrieve $IndicatorETC from $IndicatorReport/Statistics.MonthlyReport_ETC;
-        $ETCCount = count $IndicatorETC;
+        $InETC = contains $IndicatorReport in $ETCReports;
         @caption 'ETC value available?'
-        if $ETCCount > 0 and $ProjectIndicatorValue/ETC != empty then
+        if $InETC and $ProjectIndicatorValue/ETC != empty then
           if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
           set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/ETC;
+          if $IndicatorPtdETC = empty then set $IndicatorPtdETC = 0.0; end if;
+          set $IndicatorPtdETC = $IndicatorPtdETC + $ProjectIndicatorValue/ETC;
           if $InPeriod then
             if $CurrentETC = empty then set $CurrentETC = 0.0; end if;
             set $CurrentETC = $CurrentETC + $ProjectIndicatorValue/ETC;
           end if;
         end if;
-        retrieve $IndicatorMEP from $IndicatorReport/Statistics.MonthlyReport_MEP;
-        $MEPCount = count $IndicatorMEP;
+        $InMEP = contains $IndicatorReport in $MEPReports;
         @caption 'MEP value available?'
-        if $MEPCount > 0 and $ProjectIndicatorValue/MEP != empty then
+        if $InMEP and $ProjectIndicatorValue/MEP != empty then
           if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
           set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/MEP;
+          if $IndicatorPtdMEP = empty then set $IndicatorPtdMEP = 0.0; end if;
+          set $IndicatorPtdMEP = $IndicatorPtdMEP + $ProjectIndicatorValue/MEP;
           if $InPeriod then
             if $CurrentMEP = empty then set $CurrentMEP = 0.0; end if;
             set $CurrentMEP = $CurrentMEP + $ProjectIndicatorValue/MEP;
           end if;
         end if;
-        retrieve $IndicatorSPL from $IndicatorReport/Statistics.MonthlyReport_SPL;
-        $SPLCount = count $IndicatorSPL;
+        $InSPL = contains $IndicatorReport in $SPLReports;
         @caption 'SPL value available?'
-        if $SPLCount > 0 and $ProjectIndicatorValue/SPL != empty then
+        if $InSPL and $ProjectIndicatorValue/SPL != empty then
           if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
           set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/SPL;
+          if $IndicatorPtdSPL = empty then set $IndicatorPtdSPL = 0.0; end if;
+          set $IndicatorPtdSPL = $IndicatorPtdSPL + $ProjectIndicatorValue/SPL;
           if $InPeriod then
             if $CurrentSPL = empty then set $CurrentSPL = 0.0; end if;
             set $CurrentSPL = $CurrentSPL + $ProjectIndicatorValue/SPL;
           end if;
         end if;
-        retrieve $IndicatorSecurity from $IndicatorReport/Statistics.MonthlyReport_Security;
-        $SecurityCount = count $IndicatorSecurity;
+        $InSecurity = contains $IndicatorReport in $SecurityReports;
         @caption 'Security value available?'
-        if $SecurityCount > 0 and $ProjectIndicatorValue/Security != empty then
+        if $InSecurity and $ProjectIndicatorValue/Security != empty then
           if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
           set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/Security;
+          if $IndicatorPtdSecurity = empty then set $IndicatorPtdSecurity = 0.0; end if;
+          set $IndicatorPtdSecurity = $IndicatorPtdSecurity + $ProjectIndicatorValue/Security;
           if $InPeriod then
             if $CurrentSecurity = empty then set $CurrentSecurity = 0.0; end if;
             set $CurrentSecurity = $CurrentSecurity + $ProjectIndicatorValue/Security;
@@ -661,7 +509,6 @@ begin
         end if;
       end if;
     end loop;
-
     declare $CurrentContractors Decimal = empty;
     @caption 'Contractor values available?'
     if $CurrentCivil != empty or $CurrentETC != empty or $CurrentMEP != empty or $CurrentSPL != empty or $CurrentSecurity != empty then
@@ -672,12 +519,22 @@ begin
       if $CurrentSPL != empty then set $CurrentContractors = $CurrentContractors + $CurrentSPL; end if;
       if $CurrentSecurity != empty then set $CurrentContractors = $CurrentContractors + $CurrentSecurity; end if;
     end if;
+    declare $IndicatorPtdContractors Decimal = empty;
+    @caption 'Contractor values available?'
+    if $IndicatorPtdCivil != empty or $IndicatorPtdETC != empty or $IndicatorPtdMEP != empty or $IndicatorPtdSPL != empty or $IndicatorPtdSecurity != empty then
+      set $IndicatorPtdContractors = 0.0;
+      if $IndicatorPtdCivil != empty then set $IndicatorPtdContractors = $IndicatorPtdContractors + $IndicatorPtdCivil; end if;
+      if $IndicatorPtdETC != empty then set $IndicatorPtdContractors = $IndicatorPtdContractors + $IndicatorPtdETC; end if;
+      if $IndicatorPtdMEP != empty then set $IndicatorPtdContractors = $IndicatorPtdContractors + $IndicatorPtdMEP; end if;
+      if $IndicatorPtdSPL != empty then set $IndicatorPtdContractors = $IndicatorPtdContractors + $IndicatorPtdSPL; end if;
+      if $IndicatorPtdSecurity != empty then set $IndicatorPtdContractors = $IndicatorPtdContractors + $IndicatorPtdSecurity; end if;
+    end if;
     @caption 'Active or has values?'
     if $Definition/IsActive or $PtdTotal != empty then
-      $IndicatorPTD = call microflow Statistics.SUB_Dashboard_BuildIndicatorPTD(
-        Definition = $Definition,
-        ProjectIndicatorValues = $ProjectIndicatorValues,
-        PtdReports = $PtdReports
+      $IndicatorPTD = create Statistics.DashboardDetailPTD (
+        SE = $IndicatorPtdSE, Contractors = $IndicatorPtdContractors,
+        Civil = $IndicatorPtdCivil, ETC = $IndicatorPtdETC, MEP = $IndicatorPtdMEP,
+        SPL = $IndicatorPtdSPL, Security = $IndicatorPtdSecurity
       );
       $DetailRow = create Statistics.DashboardDetailRow (
         RowLabel = $Definition/Name,
