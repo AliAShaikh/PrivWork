@@ -1,5 +1,11 @@
 # Findings
 
+## 2026-12-30 T10 batch 2: detail rows fixed
+- Hours and Headcount rows are now marked Lagging. Total(PTD) equals SE when no contractor was selected in the PTD reports; it is blank when a selected contractor's data is missing (two helper microflows). Retired indicators without values are hidden.
+- `SUB_Dashboard_BuildSummary` returns a partial sum, not empty, when man-hours are missing. Summary cards and the SE/Subcontractors hours columns therefore show partial figures. Not changed.
+- Adding a decision inside a loop is refused by exec until the flow is redrawn (`layout flows`), then rebuilt. Lay out with `--style true-right-false-down` to avoid loop overlap warnings.
+- `docker check` 0 errors; lint 0 errors, 414 warnings; report 8/100; tests 32/32. `SUB_Dashboard_BuildSummary` has existing loop-layout warnings.
+
 ## 2026-12-30 T10 batch 1: visibility fields validated
 - The ten category visibility fields passed all gates: `docker check` 0 errors; lint 0 errors, 411 warnings, 1009 info; report 8/100 with no consistency errors; tests 30/30. The dashboard page differs from the previous commit only in default text render settings.
 

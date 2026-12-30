@@ -2,6 +2,8 @@ mdl 1;
 
 /**
  * @test Selected submitted report values appear in detail and PTD rows
+ * @expect $HoursRow/IndicatorType = Statistics.ENUM_IndicatorType.Lagging
+ * @expect $HeadcountRow/IndicatorType = Statistics.ENUM_IndicatorType.Lagging
  * @expect $HoursRow/SE = 150.0
  * @expect $HoursRow/PTDTotal = 200.0
  * @expect $HoursRow/Statistics.DashboardDetailRow_PTD/SE = 150.0
@@ -173,4 +175,161 @@ $Rows = call microflow Statistics.DS_Dashboard_DetailRows(Selection = $Selection
 $HoursRow = find $Rows by RowLabel = 'Hours Worked';
 $HeadcountRow = find $Rows by RowLabel = 'Headcount';
 $IndicatorRow = find $Rows by RowLabel = 'T10 test indicator';
+/
+
+/**
+ * @test Totals equal SE when no contractors are selected, and unused retired indicators are hidden
+ * @expect $HoursRow/PTDTotal = 100000.0
+ * @expect $HeadcountRow/PTDTotal = 20.0
+ * @expect $TRIRRow/PTDTotal = 2.0
+ * @expect $LTIFRRow/PTDTotal = 2.0
+ * @expect $UnusedRow = empty
+ * @expect $UsedRow != empty
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+if $ProjectExt = empty then
+  $NewProjectExt = create Statistics.ProjectExt (
+    StartDate = parseDateTimeUTC('2046-01-01', 'yyyy-MM-dd'),
+    ProjectExt_CoreProject = $Project
+  );
+  commit $NewProjectExt without events;
+else
+  change $ProjectExt (StartDate = parseDateTimeUTC('2046-01-01', 'yyyy-MM-dd'));
+  commit $ProjectExt without events;
+end if;
+$Report = create Statistics.MonthlyReport (
+  ReportMonth = 1,
+  ReportYear = 2046,
+  PeriodStart = parseDateTimeUTC('2046-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project,
+  MonthlyReport_SiteProfile = $Site
+);
+commit $Report without events;
+$Entry = create Statistics.WorkforceEntry (
+  ReportGroup = Statistics.ENUM_ReportingGroup.SE,
+  Headcount = 20,
+  ManHours = 100000.0,
+  WorkforceEntry_MonthlyReport = $Report
+);
+commit $Entry without events;
+retrieve $F from Statistics.IndicatorDefinition where Code = 'F' first;
+retrieve $LTCDef from Statistics.IndicatorDefinition where Code = 'LTC' first;
+retrieve $RWC from Statistics.IndicatorDefinition where Code = 'RWC' first;
+retrieve $MTC from Statistics.IndicatorDefinition where Code = 'MTC' first;
+$FValue = create Statistics.IndicatorValue (SE = 0.0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $F);
+commit $FValue without events;
+$LTCValue = create Statistics.IndicatorValue (SE = 1.0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $LTCDef);
+commit $LTCValue without events;
+$RWCValue = create Statistics.IndicatorValue (SE = 0.0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $RWC);
+commit $RWCValue without events;
+$MTCValue = create Statistics.IndicatorValue (SE = 0.0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $MTC);
+commit $MTCValue without events;
+$Unused = create Statistics.IndicatorDefinition (
+  Code = 'T10RET-EMPTY', Name = 'T10 retired without values',
+  IndicatorType = Statistics.ENUM_IndicatorType.Leading, SortOrder = 9998,
+  EffectiveFrom = parseDateTimeUTC('2046-01-01', 'yyyy-MM-dd'), IsActive = false
+);
+commit $Unused without events;
+$Used = create Statistics.IndicatorDefinition (
+  Code = 'T10RET-USED', Name = 'T10 retired with values',
+  IndicatorType = Statistics.ENUM_IndicatorType.Leading, SortOrder = 9999,
+  EffectiveFrom = parseDateTimeUTC('2046-01-01', 'yyyy-MM-dd'), IsActive = false
+);
+commit $Used without events;
+$UsedValue = create Statistics.IndicatorValue (SE = 3.0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $Used);
+commit $UsedValue without events;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 1,
+  ReportYear = 2046,
+  DashboardSelection_CoreProject = $Project,
+  DashboardSelection_SiteProfiles = $Sites
+);
+$Rows = call microflow Statistics.DS_Dashboard_DetailRows(Selection = $Selection);
+$HoursRow = find $Rows by RowLabel = 'Hours Worked';
+$HeadcountRow = find $Rows by RowLabel = 'Headcount';
+$TRIRRow = find $Rows by RowLabel = 'TRIR';
+$LTIFRRow = find $Rows by RowLabel = 'LTIFR';
+$UnusedRow = find $Rows by RowLabel = 'T10 retired without values';
+$UsedRow = find $Rows by RowLabel = 'T10 retired with values';
+/
+
+/**
+ * @test Totals stay blank when a selected contractor has no data
+ * @expect $HoursRow/PTDTotal = empty
+ * @expect $HeadcountRow/PTDTotal = empty
+ * @expect $TRIRRow/PTDTotal = empty
+ * @expect $LTIFRRow/PTDTotal = empty
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+if $ProjectExt = empty then
+  $NewProjectExt = create Statistics.ProjectExt (
+    StartDate = parseDateTimeUTC('2047-01-01', 'yyyy-MM-dd'),
+    ProjectExt_CoreProject = $Project
+  );
+  commit $NewProjectExt without events;
+else
+  change $ProjectExt (StartDate = parseDateTimeUTC('2047-01-01', 'yyyy-MM-dd'));
+  commit $ProjectExt without events;
+end if;
+$Report = create Statistics.MonthlyReport (
+  ReportMonth = 1,
+  ReportYear = 2047,
+  PeriodStart = parseDateTimeUTC('2047-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project,
+  MonthlyReport_SiteProfile = $Site
+);
+commit $Report without events;
+$Entry = create Statistics.WorkforceEntry (
+  ReportGroup = Statistics.ENUM_ReportingGroup.SE,
+  Headcount = 20,
+  ManHours = 100000.0,
+  WorkforceEntry_MonthlyReport = $Report
+);
+commit $Entry without events;
+retrieve $F from Statistics.IndicatorDefinition where Code = 'F' first;
+retrieve $LTCDef from Statistics.IndicatorDefinition where Code = 'LTC' first;
+retrieve $RWC from Statistics.IndicatorDefinition where Code = 'RWC' first;
+retrieve $MTC from Statistics.IndicatorDefinition where Code = 'MTC' first;
+$FValue = create Statistics.IndicatorValue (SE = 0.0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $F);
+commit $FValue without events;
+$LTCValue = create Statistics.IndicatorValue (SE = 1.0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $LTCDef);
+commit $LTCValue without events;
+$RWCValue = create Statistics.IndicatorValue (SE = 0.0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $RWC);
+commit $RWCValue without events;
+$MTCValue = create Statistics.IndicatorValue (SE = 0.0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $MTC);
+commit $MTCValue without events;
+$Contractor = create Statistics.Contractor (
+  Name = 'T10 contractor without data',
+  Category = Statistics.ENUM_ContractorCategory.Civil,
+  IsActive = true
+);
+commit $Contractor without events;
+$CivilSelection = create list of Statistics.Contractor;
+add $Contractor to $CivilSelection;
+change $Report (MonthlyReport_Civil = $CivilSelection) commit without events;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 1,
+  ReportYear = 2047,
+  DashboardSelection_CoreProject = $Project,
+  DashboardSelection_SiteProfiles = $Sites
+);
+$Rows = call microflow Statistics.DS_Dashboard_DetailRows(Selection = $Selection);
+$HoursRow = find $Rows by RowLabel = 'Hours Worked';
+$HeadcountRow = find $Rows by RowLabel = 'Headcount';
+$TRIRRow = find $Rows by RowLabel = 'TRIR';
+$LTIFRRow = find $Rows by RowLabel = 'LTIFR';
 /

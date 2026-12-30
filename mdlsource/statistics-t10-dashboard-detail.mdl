@@ -200,6 +200,77 @@ begin
 end;
 
 /**
+ * True when any of the reports has at least one selected contractor.
+ *
+ * @param $Reports The reports to inspect
+ * @returns Whether a contractor was selected
+ */
+create or modify microflow Statistics.SUB_Dashboard_HasContractors (
+  $Reports: list of Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Dashboard'
+begin
+  declare $Selected Integer = 0;
+  loop $Report in $Reports
+  begin
+    retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+    retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+    retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+    retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+    retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+    $CivilCount = count $Civil;
+    $ETCCount = count $ETC;
+    $MEPCount = count $MEP;
+    $SPLCount = count $SPL;
+    $SecurityCount = count $Security;
+    set $Selected = $Selected + $CivilCount + $ETCCount + $MEPCount + $SPLCount + $SecurityCount;
+  end loop;
+  return $Selected > 0;
+end;
+
+/**
+ * True when every selected contractor in every report has man-hours entered.
+ *
+ * @param $Reports The reports to inspect
+ * @returns Whether contractor man-hours are complete
+ */
+create or modify microflow Statistics.SUB_Dashboard_ContractorHoursComplete (
+  $Reports: list of Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Dashboard'
+begin
+  declare $Missing Integer = 0;
+  loop $Report in $Reports
+  begin
+    retrieve $Entries from $Report/Statistics.WorkforceEntry_MonthlyReport;
+    retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+    retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+    retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+    retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+    retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+    $WithETC = union $Civil with $ETC;
+    $WithMEP = union $WithETC with $MEP;
+    $WithSPL = union $WithMEP with $SPL;
+    $Selected = union $WithSPL with $Security;
+    $SelectedCount = count $Selected;
+    set $Missing = $Missing + $SelectedCount;
+    loop $Entry in $Entries
+    begin
+      retrieve $Contractor from $Entry/Statistics.WorkforceEntry_Contractor;
+      if $Contractor != empty and $Entry/ManHours != empty then
+        $IsSelected = contains $Contractor in $Selected;
+        if $IsSelected then
+          set $Missing = $Missing - 1;
+        end if;
+      end if;
+    end loop;
+  end loop;
+  return $Missing <= 0;
+end;
+
+/**
  * Returns submitted-only dashboard detail rows for the selected sites, with per-scope cumulative values in PTD.
  *
  * @param $Selection The dashboard project, sites and reporting period
@@ -338,12 +409,14 @@ begin
     PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
   );
 
+  $HasContractors = call microflow Statistics.SUB_Dashboard_HasContractors(Reports = $PtdReports);
+  $HoursComplete = call microflow Statistics.SUB_Dashboard_ContractorHoursComplete(Reports = $PtdReports);
   declare $PeriodHoursPTD Decimal = empty;
-  @caption 'PTD hours available?'
-  if $PtdSE/ManHours != empty or $PtdContractors/ManHours != empty then
-    set $PeriodHoursPTD = 0.0;
-    if $PtdSE/ManHours != empty then set $PeriodHoursPTD = $PeriodHoursPTD + $PtdSE/ManHours; end if;
-    if $PtdContractors/ManHours != empty then set $PeriodHoursPTD = $PeriodHoursPTD + $PtdContractors/ManHours; end if;
+  @caption 'No contractors selected?'
+  if not($HasContractors) then
+    set $PeriodHoursPTD = $PtdSE/ManHours;
+  elsif $HoursComplete and $PtdSE/ManHours != empty and $PtdContractors/ManHours != empty then
+    set $PeriodHoursPTD = $PtdSE/ManHours + $PtdContractors/ManHours;
   end if;
   $HoursPTD = create Statistics.DashboardDetailPTD (
     SE = $PtdSE/ManHours,
@@ -355,8 +428,10 @@ begin
     Security = $PtdSecuritySummary/ManHours
   );
   declare $PeriodHeadcountPTD Decimal = empty;
-  @caption 'Both PTD headcounts available?'
-  if $PtdSE/Headcount != empty and $PtdContractors/Headcount != empty then
+  @caption 'PTD headcount available?'
+  if not($HasContractors) then
+    set $PeriodHeadcountPTD = $PtdSE/Headcount;
+  elsif $PtdSE/Headcount != empty and $PtdContractors/Headcount != empty then
     set $PeriodHeadcountPTD = $PtdSE/Headcount + $PtdContractors/Headcount;
   end if;
   $HeadcountPTD = create Statistics.DashboardDetailPTD (
@@ -372,6 +447,7 @@ begin
   $HoursRow = create Statistics.DashboardDetailRow (
     RowLabel = 'Hours Worked',
     Section = 'Lagging',
+    IndicatorType = Statistics.ENUM_IndicatorType.Lagging,
     SE = $PeriodSE/ManHours,
     Contractors = $PeriodContractors/ManHours,
     PTDTotal = $PeriodHoursPTD,
@@ -382,6 +458,7 @@ begin
   $HeadcountRow = create Statistics.DashboardDetailRow (
     RowLabel = 'Headcount',
     Section = 'Lagging',
+    IndicatorType = Statistics.ENUM_IndicatorType.Lagging,
     SE = $PeriodSE/Headcount,
     Contractors = $PeriodContractors/Headcount,
     PTDTotal = $PeriodHeadcountPTD,
@@ -595,27 +672,30 @@ begin
       if $CurrentSPL != empty then set $CurrentContractors = $CurrentContractors + $CurrentSPL; end if;
       if $CurrentSecurity != empty then set $CurrentContractors = $CurrentContractors + $CurrentSecurity; end if;
     end if;
-    $IndicatorPTD = call microflow Statistics.SUB_Dashboard_BuildIndicatorPTD(
-      Definition = $Definition,
-      ProjectIndicatorValues = $ProjectIndicatorValues,
-      PtdReports = $PtdReports
-    );
-    $DetailRow = create Statistics.DashboardDetailRow (
-      RowLabel = $Definition/Name,
-      Section = $Definition/Section,
-      IndicatorType = $Definition/IndicatorType,
-      SE = $CurrentSE,
-      Contractors = $CurrentContractors,
-      Civil = $CurrentCivil,
-      ETC = $CurrentETC,
-      MEP = $CurrentMEP,
-      SPL = $CurrentSPL,
-      Security = $CurrentSecurity,
-      PTDTotal = $PtdTotal,
-      DashboardDetailRow_PTD = $IndicatorPTD,
-      IsRate = false
-    );
-    add $DetailRow to $Rows;
+    @caption 'Active or has values?'
+    if $Definition/IsActive or $PtdTotal != empty then
+      $IndicatorPTD = call microflow Statistics.SUB_Dashboard_BuildIndicatorPTD(
+        Definition = $Definition,
+        ProjectIndicatorValues = $ProjectIndicatorValues,
+        PtdReports = $PtdReports
+      );
+      $DetailRow = create Statistics.DashboardDetailRow (
+        RowLabel = $Definition/Name,
+        Section = $Definition/Section,
+        IndicatorType = $Definition/IndicatorType,
+        SE = $CurrentSE,
+        Contractors = $CurrentContractors,
+        Civil = $CurrentCivil,
+        ETC = $CurrentETC,
+        MEP = $CurrentMEP,
+        SPL = $CurrentSPL,
+        Security = $CurrentSecurity,
+        PTDTotal = $PtdTotal,
+        DashboardDetailRow_PTD = $IndicatorPTD,
+        IsRate = false
+      );
+      add $DetailRow to $Rows;
+    end if;
   end loop;
 
   declare $TRIR Decimal = empty;
@@ -636,15 +716,19 @@ begin
     set $LTIFR = (($PeriodSE/LTIFR * $PeriodSE/ManHours) + ($PeriodContractors/LTIFR * $PeriodContractors/ManHours))
       div ($PeriodSE/ManHours + $PeriodContractors/ManHours);
   end if;
-  @caption 'PTD TRIR can be weighted?'
-  if $PtdSE/TRIR != empty and $PtdContractors/TRIR != empty
+  @caption 'PTD TRIR available?'
+  if not($HasContractors) then
+    set $PtdTRIR = $PtdSE/TRIR;
+  elsif $PtdSE/TRIR != empty and $PtdContractors/TRIR != empty
     and $PtdSE/ManHours != empty and $PtdContractors/ManHours != empty
     and ($PtdSE/ManHours + $PtdContractors/ManHours) > 0.0 then
     set $PtdTRIR = (($PtdSE/TRIR * $PtdSE/ManHours) + ($PtdContractors/TRIR * $PtdContractors/ManHours))
       div ($PtdSE/ManHours + $PtdContractors/ManHours);
   end if;
-  @caption 'PTD LTIFR can be weighted?'
-  if $PtdSE/LTIFR != empty and $PtdContractors/LTIFR != empty
+  @caption 'PTD LTIFR available?'
+  if not($HasContractors) then
+    set $PtdLTIFR = $PtdSE/LTIFR;
+  elsif $PtdSE/LTIFR != empty and $PtdContractors/LTIFR != empty
     and $PtdSE/ManHours != empty and $PtdContractors/ManHours != empty
     and ($PtdSE/ManHours + $PtdContractors/ManHours) > 0.0 then
     set $PtdLTIFR = (($PtdSE/LTIFR * $PtdSE/ManHours) + ($PtdContractors/LTIFR * $PtdContractors/ManHours))
