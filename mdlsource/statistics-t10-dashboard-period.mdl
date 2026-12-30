@@ -40,7 +40,9 @@ begin
     FromMonth = $FromMonth,
     FromYear = $FromYear,
     ToMonth = $ToMonth,
-    ToYear = $ToYear
+    ToYear = $ToYear,
+    FromPeriod = parseDateTimeUTC(formatDateTimeUTC($ProjectExt/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd'),
+    ToPeriod = parseDateTimeUTC(formatDateTimeUTC($PreviousMonth, 'yyyy-MM') + '-01', 'yyyy-MM-dd')
   ) refresh;
   return true;
 end;

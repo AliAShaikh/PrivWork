@@ -30,8 +30,8 @@
        - Done 2026-12-30, batch 1: Project Highlights content (confirmed in Studio Pro by the user).
        - Done 2026-12-30, batches 2 and 3: KPI legend and compact progress table (confirmed by the user).
        - 2026-12-30, spec check done. Batch A applied (EHSMIP "Multiple", PTD headcount, no-site message, "Sep 2026", card labels); not yet checked in Studio Pro.
-       - Next, batch B: month picker (date picker or dropdowns: not yet answered).
-       - Then batch C: card number formats, leading rows grouped by section, chart placeholder, Safe Man Hours on the PTD cards (see 07).
+       - Batch B applied: month date pickers on the dashboard; not yet checked in Studio Pro.
+       - Next, batch C: card number formats, leading rows grouped by section, chart placeholder, Safe Man Hours on the PTD cards (see 07).
        - Still open: Project Cumulative PTD scope.
        - Original list: 4) check against the spec, as below. Original batch 1 note: Project Highlights content on `Statistics.Home_Statistics`. Data view `dvHighlights` (source `DS_Dashboard_Highlights`,
          submitted report, 1 site + single month) shows only a hint. Add highlights text (`ReportHighlights`), images (`HighlightImage`),

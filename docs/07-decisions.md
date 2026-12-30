@@ -80,3 +80,4 @@
 - 2026-12-30 T10: Highlight images are shown as a grid (Gallery) instead of the spec's carousel, as no carousel widget is installed — confirmed by user: yes
 - 2026-12-30 T10: Add "Safe Man Hours" to the PTD cards, based on the fatality indicator (F) for now instead of LTC; planned for batch C — confirmed by user: yes
 - 2026-12-30 T10: Assumed for Safe Man Hours: shown on the two Total PTD cards; a fatality at any selected site in any group restarts both — confirmed by user: no
+- 2026-12-30 T10: Dashboard months are picked with date pickers showing "Sep 2026"; the chosen day is ignored — confirmed by user: yes

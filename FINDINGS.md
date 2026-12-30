@@ -2,6 +2,13 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-30 T10: batch B month pickers (not yet checked in the browser)
+
+- `DashboardSelection` has `ReportPeriod`/`FromPeriod`/`ToPeriod`; `ACT_Dashboard_MonthPicked` converts them to the month and year numbers the logic uses.
+- `statistics-t10-dashboard-batch-b-page.mdl` is a one-time patch.
+- "Start monthly entry" still has month and year number boxes.
+- Gates: docker check 0 errors; lint 0 errors, 423 warnings, 1014 info; report 8/100, no consistency errors; tests 40/40.
+
 ## 2026-12-30 T10: spec check, batch A (not yet checked in the browser)
 
 - Fixed: EHSMIP with all sites selected showed "Select a site"; Project-to-date averaged headcount instead of taking the latest month.

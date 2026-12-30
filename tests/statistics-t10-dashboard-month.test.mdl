@@ -1,0 +1,37 @@
+mdl 1;
+
+/**
+ * @test A picked date becomes its month and year; a cleared picker clears them
+ * @expect $Selection/ReportMonth = 9
+ * @expect $Selection/ReportYear = 2026
+ * @expect $Selection/FromMonth = 1
+ * @expect $Selection/ToMonth = 12
+ * @expect $Selection/ToYear = 2025
+ * @expect $Cleared/ReportMonth = empty
+ */
+$Selection = create Statistics.DashboardSelection (
+  ReportPeriod = parseDateTimeUTC('2026-09-30', 'yyyy-MM-dd'),
+  FromPeriod = parseDateTimeUTC('2025-01-01', 'yyyy-MM-dd'),
+  ToPeriod = parseDateTimeUTC('2025-12-31', 'yyyy-MM-dd')
+);
+$Picked = call microflow Statistics.ACT_Dashboard_MonthPicked(Selection = $Selection);
+$Cleared = create Statistics.DashboardSelection (ReportMonth = 9, ReportYear = 2026);
+$Again = call microflow Statistics.ACT_Dashboard_MonthPicked(Selection = $Cleared);
+/
+
+/**
+ * @test Project-to-date fills the range pickers
+ * @expect $Selection/FromPeriod != empty
+ * @expect $Selection/ToPeriod != empty
+ * @expect $FromText = '2052-03'
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+change $ProjectExt (StartDate = parseDateTimeUTC('2052-03-15', 'yyyy-MM-dd'));
+commit $ProjectExt without events;
+$Selection = create Statistics.DashboardSelection (UsePTD = true, DashboardSelection_CoreProject = $Project);
+$Changed = call microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $Selection);
+declare $FromText String = formatDateTimeUTC($Selection/FromPeriod, 'yyyy-MM');
+/
