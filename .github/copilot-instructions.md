@@ -20,7 +20,8 @@ The current model is INCOMPLETE; build it out for the whole module per docs/.
 
 ## Hard rules
 - Touch ONLY the module Statistics. Never edit other modules, app navigation, System/Administration, or the mxcli-generated AGENTS.md.
-- Host placeholders end in **`_toswap`** (Project_toswap, Site_toswap, Person_toswap; module roles EHSOfficer_toswap, Admin_toswap). Never use "-" in names.
+- Host data (since T14): projects are `Core.Project_Profile`, sites are `Training.SiteProfile` (read them, never change them). Statistics adds `ProjectExt` (start date, status) and `ProjectSiteContact` (PM/EHSMIP names).
+- The only remaining placeholders are the module roles **EHSOfficer_toswap** and **Admin_toswap**. Never use "-" in names.
 - No approval step: the officer submits their own data.
 - Before changing anything, inspect the current model (use the mxcli commands from AGENTS.md) and compare it to docs/02-domain-model.md.
   Output a DIFF LIST (add/rename/remove/fix) and WAIT for confirmation.

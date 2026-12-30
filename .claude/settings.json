@@ -21,6 +21,32 @@
       "Bash(./mxcli *)",
       "Bash(playwright-cli:*)",
       "Bash(playwright-cli *)"
+    ],
+    "ask": [
+      "Bash(./mxcli marketplace install*)",
+      "Bash(./mxcli marketplace update*)",
+      "Bash(git push*)"
+    ],
+    "deny": [
+      "Edit(SETSO-EHS.mpr)",
+      "Edit(mprcontents/**)"
     ]
+  },
+  "skillOverrides": {
+    "migrate-k2-nintex": "off",
+    "migrate-oracle-forms": "off",
+    "assess-migration": "off",
+    "connect-rapidminer-graph": "off",
+    "bootstrap-app": "off",
+    "genai-runtime": "off",
+    "agents": "off",
+    "mcp-server": "off",
+    "business-events": "off",
+    "change-data-capture": "off",
+    "catalog-search": "off",
+    "live-edit-with-studio-pro": "off",
+    "docker-workflow": "off",
+    "run-app": "off",
+    "project-brain": "off"
   }
 }
