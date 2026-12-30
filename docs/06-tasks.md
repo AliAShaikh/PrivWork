@@ -24,12 +24,9 @@
       Delete skipped; submit-warning gaps deferred by user (see 07-decisions.md). Studio Pro verification confirmed by user.
 -  T10 Dashboard: project + multi-site checkbox dropdown, KPIs + Detail Report (single/range/PTD; submitted only; aggregated over the
        selected sites), per-site progress, Highlights only for 1 site + single month
-       — [in progress]
-       - Handover 2026-12-31. Branch `feature/T10-navigation-fixes` (contains `feature/T10-dashboard`), committed, not pushed.
-       - Done and confirmed by the user: selection, progress rows, Detail Report and its speed-up, Project Highlights, KPI legend, compact progress table.
-       - Done, to be checked in Studio Pro: batches A-C, form navigation and compact tables, batch D (KPI cards with status badges,
-         Project Cumulative PTD over all sites, Safe Man Hours reset by a lost time injury, LTIFR fix).
-       - Out of scope here: report deletion (skipped), PDF export (T12), charts (phase 2).
+       — [done 2026-12-31]
+       - Verified by the user in Studio Pro 2026-12-31. Branch `feature/T10-navigation-fixes`, not pushed.
+       - Left out: report deletion (skipped), PDF export (T12), charts (phase 2); highlight images are a grid, not a carousel.
 -  T11 Admin pages
 -  T12 Export PDF (cards + Detail Report for the selected sites + Highlights for 1 site + single month)
 -  T13 Charts — PHASE 2, BLOCKED until approved (see 07 OPEN)
