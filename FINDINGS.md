@@ -4,6 +4,7 @@ Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md
 
 ## 2026-12-30 - Dashboard Detail Report was very slow (fixed in part)
 
+- User confirmed in Studio Pro: works as described, column checkboxes included.
 - User saw 2.2 min to load, 1.8 min per column checkbox. Reproduced with generated data (3 sites x 12 months, all indicators): one calculation about 67 s, run twice per change.
 - Causes: each indicator re-read every indicator value and retrieved its report and 5 contractor lists per value; both tables called the calculation; checkboxes recalculated.
 - Fix: values are filtered in memory, `DS_Dashboard_Detail` calculates once for both tables, checkboxes only change visibility (`$dvDashboard/ShowX`). One calculation is now about 6 s.
