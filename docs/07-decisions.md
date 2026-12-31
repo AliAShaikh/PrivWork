@@ -100,3 +100,4 @@
 - 2026-12-31 T15: Highlight boxes (Incidents, FAC, Near Miss, Observations, added metrics) of indicators with 0 occurrences are greyed, locked and one line high, on Form 4 and the dashboard, so users see which incidents occurred; typed text is kept; the general Incidents box greys only when every lagging indicator is 0 — confirmed by user: yes
 - 2026-12-31 T15: Highlight images stay limited to 1920 px; click opens the image full size; Mendix's Marketplace Carousel widget is installed (replaces the grid) — confirmed by user: yes
 - 2026-12-31 T15: The app user role EHSOfficer has the module role Statistics.EHSOfficer_toswap (added by the user in Studio Pro; project security, this project only) — confirmed by user: yes
+- 2026-12-31 T15: Add Metric is a popup with a search box on the metric name; dashboard indicator names are right aligned and grouped as on Forms 2 and 3 (Health & Safety, Environmental & Social) — confirmed by user: yes

@@ -2,6 +2,14 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-31 T15: metric popup and dashboard grouping
+
+- A gallery text filter needs `attrChoice: 'linked'` with `attributes: [...]`; `Attribute:` is accepted and silently dropped.
+- Blank `Section` is `''`, not empty, in a microflow filter. The dashboard now tests for both.
+- The dashboard already used the forms' sort order; only the headings differed.
+- Browser check on a copy: order equal to both forms after drags, popup, search, add, remove. `statistics-t15-g.mdl` is a one-time patch.
+- Gates: docker check 0 errors; lint 0 errors, 484 warnings, 1044 info; report 6/100; tests 51/51 (one expectation updated for the new heading).
+
 ## 2026-12-31 T15: usability round
 
 - Drag sort is our own widget (`widgetsource/dragsort`, built package in `widgets/`). Rebuild: copy the folder outside the project, `npm install --legacy-peer-deps`, `npm run build`, copy the `.mpk` back. It depends on the classes `stat-grid-list`, `stat-drag-handle`, `stat-row-key`.

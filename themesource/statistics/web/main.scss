@@ -398,3 +398,15 @@
         border-bottom: 2px solid $brand-primary;
     }
 }
+
+// Detail Report: indicator names right aligned, as in the entry forms.
+.stat-detail-head .row > div:first-child,
+.stat-detail .row > div:first-child {
+    text-align: right;
+}
+
+// Add Metric popup: the list scrolls, the search box stays.
+.stat-metric-choices .widget-gallery-content {
+    max-height: 45vh;
+    overflow-y: auto;
+}
