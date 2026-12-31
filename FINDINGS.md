@@ -2,6 +2,11 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-31 T10: request state size warning (not fixed, deferred)
+
+- Selecting dashboard data logs "Request state size of 108 objects exceeds the threshold of 100": 96 are `DashboardMonth` (one per month from project start, per selection, made by `SUB_MonthOptions`). The rest are small.
+- Proposed: make the month list persistent and shared, and drop the two `DashboardMonth_*` links to the selections.
+
 ## 2026-12-31 T10: batch E, LTI rename and compact dashboard
 
 - The seed only creates missing indicators, so `SUB_SeedLaggingIndicators` now also renames an existing `LTC` row to `LTI`. The `Indicators` module still says LTC (not ours).
