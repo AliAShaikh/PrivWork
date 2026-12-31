@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<widget id="statistics.widget.dragsort.DragSort" pluginWidget="true" needsEntityContext="true" offlineCapable="false" supportedPlatform="Web"
+        xmlns="http://www.mendix.com/widget/1.0/">
+    <name>Drag sort</name>
+    <description>Reorder rows by dragging their handle. Put it once on a page inside the data view that holds the order attribute.</description>
+    <properties>
+        <propertyGroup caption="General">
+            <property key="orderAttribute" type="attribute">
+                <caption>Order attribute</caption>
+                <description>Receives the row keys of the dragged row's list in their new order, as key|key|key|</description>
+                <attributeTypes>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+            <property key="onReorder" type="action" required="false">
+                <caption>On reorder</caption>
+                <description>Runs after a row was dropped in a new place</description>
+            </property>
+        </propertyGroup>
+    </properties>
+</widget>

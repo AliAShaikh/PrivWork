@@ -2,6 +2,34 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-31 T15: Add popups with remove and restore
+
+- A popup does not reload the page under it: every save needs `change $Report () refresh` before `close page`.
+- Deleting an app copy while its `mxcli run --detach` is live removes its state file; stop it first, or kill the mxcli, mxbuild and java processes on those ports.
+- `statistics-t15-h*.mdl` are one-time patches.
+- Browser check on a copy (test login with the Administrator role): add, remove, restore for all three. Not checked: an officer login.
+- Gates: docker check 0 errors; lint 0 errors, 506 warnings (+22), 1054 info; report 6/100; tests 52/52.
+
+## 2026-12-31 T15: metric popup and dashboard grouping
+
+- A gallery text filter needs `attrChoice: 'linked'` with `attributes: [...]`; `Attribute:` is accepted and silently dropped.
+- Blank `Section` is `''`, not empty, in a microflow filter. The dashboard now tests for both.
+- The dashboard already used the forms' sort order; only the headings differed.
+- Browser check on a copy: order equal to both forms after drags, popup, search, add, remove. `statistics-t15-g.mdl` is a one-time patch.
+- Gates: docker check 0 errors; lint 0 errors, 484 warnings, 1044 info; report 6/100; tests 51/51 (one expectation updated for the new heading).
+
+## 2026-12-31 T15: usability round
+
+- Drag sort is our own widget (`widgetsource/dragsort`, built package in `widgets/`). Rebuild: copy the folder outside the project, `npm install --legacy-peer-deps`, `npm run build`, copy the `.mpk` back. It depends on the classes `stat-grid-list`, `stat-drag-handle`, `stat-row-key`.
+- Reordering renumbers the whole indicator type 10, 20, 30 (system wide). `DS_Lagging_Values` / `DS_Leading_Values` now sort by it; before, the order was that of the association.
+- `mxcli fix widgets` rewrites widgets in every module; a combobox added to the dashboard needed it (CE0463), so the status field is a built-in drop-down.
+- `mxcli layout --module` moved all 33 entities; positions were set back from the last commit with `alter entity ... set position`.
+- The Carousel widget's arrows show as the words "prev"/"next" (icon font not loaded); fixed in `main.scss`.
+- A check box cannot be stretched over its pill without naming `.mx-checkbox input` and using `!important` (Atlas rules win).
+- The `statistics-t15-*.mdl` scripts are one-time patches.
+- Browser checks on a copy, with a test login set only in that copy: pills, status drop-down, grey boxes, metric add/remove, carousel and full-size view, mouse drag on Forms 2 and 3. Not checked: narrow screens, touch dragging, the dashboard Detail Report order after a drag, an officer-only login.
+- Gates: docker check 0 errors; lint 0 errors, 483 warnings (+25), 1043 info; report 6/100 (was 7), no consistency errors; tests 51/51. Most new warnings are naming and documentation conventions.
+
 ## 2026-12-31 T10: request state size warning (not fixed, deferred)
 
 - Selecting dashboard data logs "Request state size of 108 objects exceeds the threshold of 100": 96 are `DashboardMonth` (one per month from project start, per selection, made by `SUB_MonthOptions`). The rest are small.

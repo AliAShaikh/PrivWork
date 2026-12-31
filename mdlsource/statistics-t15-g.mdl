@@ -1,0 +1,130 @@
+mdl 1;
+-- T15 follow-up: searchable Add Metric popup; dashboard indicator names right aligned and grouped as on the forms.
+
+create or modify page Statistics.Narrative_MetricPicker folder 'Report/Highlights' (
+  Title: 'Add Metric',
+  Layout: Atlas_Core.PopupLayout,
+  PopupWidth: 600,
+  Params: ( $MonthlyReport: Statistics.MonthlyReport )
+) {
+  layoutgrid lgMetricPicker (Width: FixedWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvMetricPicker (DataSource: $MonthlyReport, ReadOnlyStyle: Control) {
+          -- Context: $currentObject (Statistics.MonthlyReport)
+          dynamictext txtIncludedHeading (Content: 'Included in this report', RenderMode: H5)
+          listview lvIncludedMetrics (
+            DataSource: database from Statistics.IncidentNarrative where [Statistics.IncidentNarrative_MonthlyReport = $currentObject] sort by SortOrder asc,
+            PageSize: 100
+          ) {
+            -- Context: $currentObject (Statistics.IncidentNarrative), $lvIncludedMetrics (selection)
+            container cntIncludedRow (Class: 'stat-metric-row') {
+              dynamictext txtIncludedName (Content: '{1}', ContentParams: ({1} = Title))
+              actionbutton btnRemoveEmptyMetric (
+                Caption: 'Remove',
+                Action: call microflow Statistics.ACT_Narrative_Remove(Narrative = $currentObject),
+                ButtonStyle: Danger,
+                Visible: not($currentObject/IsDefault) and $currentObject/Description = empty and $currentObject/CorrectiveActions = empty
+              )
+              actionbutton btnRemoveWrittenMetric (
+                Caption: 'Remove',
+                Action: call microflow Statistics.ACT_Narrative_Remove(Narrative = $currentObject) with (Confirmation: 'Remove this box and the text written in it?', ProceedCaption: 'Remove', CancelCaption: 'Cancel'),
+                ButtonStyle: Danger,
+                Visible: not($currentObject/IsDefault) and ($currentObject/Description != empty or $currentObject/CorrectiveActions != empty)
+              )
+            }
+          }
+          dynamictext txtAddHeading (Content: 'Add', RenderMode: H5)
+          gallery galMetricChoices (
+            DataSource: database from Statistics.IndicatorDefinition where [IsActive = true and not(Statistics.IncidentNarrative_IndicatorDefinition/Statistics.IncidentNarrative[Statistics.IncidentNarrative_MonthlyReport = $currentObject])] sort by IndicatorType asc, SortOrder asc,
+            DesktopColumns: 1,
+            TabletColumns: 1,
+            PhoneColumns: 1,
+            Selection: None,
+            pageSize: 100,
+            Class: 'stat-metric-choices'
+          ) {
+            filter fltMetrics {
+              textfilter tfMetricSearch (attrChoice: 'linked', attributes: [Statistics.IndicatorDefinition.Name], placeholder: 'Search metrics')
+            }
+            template tplMetric {
+              container cntMetricRow (Class: 'stat-metric-row') {
+                dynamictext txtMetricName (Content: '{1}', ContentParams: ({1} = Name))
+                actionbutton btnSelectMetric (
+                  Caption: 'Add',
+                  Action: call microflow Statistics.ACT_Narrative_AddMetric(Report = $dvMetricPicker, Indicator = $currentObject),
+                  ButtonStyle: Primary
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+};
+
+grant view on page Statistics.Narrative_MetricPicker to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Leading table of the dashboard Detail Report, grouped as on Form 3: Health & Safety (rows without a section)
+ * first, then by section, with the heading set on the first row of each group.
+ */
+create or modify microflow Statistics.DS_Dashboard_LeadingRows (
+  $Detail: Statistics.DashboardDetail
+)
+returns List of Statistics.DashboardDetailRow
+folder 'Dashboard'
+begin
+  retrieve $Rows from $Detail/Statistics.DashboardDetail_LeadingRow;
+  $General = filter $Rows where $currentObject/Section = empty or $currentObject/Section = '';
+  $Sectioned = filter $Rows where $currentObject/Section != empty and $currentObject/Section != '';
+  $GeneralSorted = sort $General by RowOrder asc;
+  $SectionedSorted = sort $Sectioned by Section asc, RowOrder asc;
+  $FirstGeneral = head $GeneralSorted;
+  if $FirstGeneral != empty then
+    change $FirstGeneral (SectionHeading = 'Health & Safety');
+  end if;
+  declare $Previous String = '';
+  loop $Row in $SectionedSorted
+  begin
+    if $Row/Section != $Previous then
+      change $Row (SectionHeading = if $Row/Section = 'Environment and Social' then 'Environmental & Social' else $Row/Section);
+      set $Previous = $Row/Section;
+    end if;
+  end loop;
+  $Ordered = union $GeneralSorted with $SectionedSorted;
+  return $Ordered;
+end;
+
+grant execute on microflow Statistics.DS_Dashboard_LeadingRows to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+
+alter page Statistics.Home_Statistics {
+  set (Class: 'stat-detail-head') on lagHead;
+  set (Class: 'stat-detail-head') on leadHead;
+};
+
+/**
+ * Removes an added metric from the report's highlights. The four default boxes stay.
+ */
+create or modify microflow Statistics.ACT_Narrative_Remove (
+  $Narrative: Statistics.IncidentNarrative
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  retrieve $Report from $Narrative/Statistics.IncidentNarrative_MonthlyReport;
+  if $Report = empty or $Narrative/IsDefault then
+    return false;
+  end if;
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  delete $Narrative refresh;
+  change $Report () refresh;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Narrative_Remove to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

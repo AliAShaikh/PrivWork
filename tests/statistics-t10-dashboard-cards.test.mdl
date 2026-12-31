@@ -57,7 +57,8 @@ $LatestSiemens = find $LatestPtd by ScopeLabel = 'Siemens';
 
 /**
  * @test Leading rows are grouped by section, with the heading on the group's first row only
- * @expect $First/SectionHeading = 'Environment and Social'
+ * @expect $Top/SectionHeading = 'Health & Safety'
+ * @expect $First/SectionHeading = 'Environmental & Social'
  * @expect $Second/SectionHeading = empty
  */
 retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
@@ -72,4 +73,5 @@ $Detail = call microflow Statistics.DS_Dashboard_Detail(Selection = $Selection);
 $Rows = call microflow Statistics.DS_Dashboard_LeadingRows(Detail = $Detail);
 $First = find $Rows by RowLabel = 'Waste Disposal - Hazardous Waste';
 $Second = find $Rows by RowLabel = 'Liquid Waste Disposal';
+$Top = head $Rows;
 /

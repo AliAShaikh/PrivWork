@@ -1,6 +1,6 @@
 ---
 name: widgets
-description: "The pluggable and custom widgets installed in THIS project and how to write them in MDL — Badge, Badge button, Area chart, Bar chart, Bubble chart, Column chart, Heat map, Line chart, Pie chart, Time series, HTMLSnippet, HTMLSnippet with Context and 35 more. Use before placing any PLUGGABLEWIDGET or CUSTOMWIDGET on a page, or when a widget's property names, enumeration values or child blocks need checking."
+description: "The pluggable and custom widgets installed in THIS project and how to write them in MDL — Badge, Badge button, Carousel, Area chart, Bar chart, Bubble chart, Column chart, Heat map, Line chart, Pie chart, Time series, HTMLSnippet and 40 more. Use before placing any PLUGGABLEWIDGET or CUSTOMWIDGET on a page, or when a widget's property names, enumeration values or child blocks need checking."
 ---
 
 # Widgets in this project
@@ -14,6 +14,7 @@ this page.
 |--------|------|-----------|--------------|-------|
 | `PLUGGABLEWIDGET` | [BADGE](badge.md) | `com.mendix.widget.custom.badge.Badge` | Badge | 3 |
 | `PLUGGABLEWIDGET` | [BADGEBUTTON](badgebutton.md) | `com.mendix.widget.custom.badgebutton.BadgeButton` | Badge button | 3 |
+| `PLUGGABLEWIDGET` | [CAROUSEL](carousel.md) | `com.mendix.widget.custom.carousel.Carousel` | Carousel | 9 |
 | `PLUGGABLEWIDGET` | [AREACHART](areachart.md) | `com.mendix.widget.web.areachart.AreaChart` | Area chart | 14 |
 | `PLUGGABLEWIDGET` | [BARCHART](barchart.md) | `com.mendix.widget.web.barchart.BarChart` | Bar chart | 15 |
 | `PLUGGABLEWIDGET` | [BUBBLECHART](bubblechart.md) | `com.mendix.widget.web.bubblechart.BubbleChart` | Bubble chart | 14 |
@@ -32,6 +33,7 @@ this page.
 | `PLUGGABLEWIDGET` | [SPRINTRFEEDBACK](sprintrfeedback.md) | `SprintrFeedbackWidget.SprintrFeedback` | Feedback | 47 |
 | `PLUGGABLEWIDGET` | [STARRATING](starrating.md) | `com.mendix.widget.custom.starrating.StarRating` | Rating | 6 |
 | `PLUGGABLEWIDGET` | [SWITCH](switch.md) | `com.mendix.widget.custom.switch.Switch` | Switch | 2 |
+| `PLUGGABLEWIDGET` | [RICHTEXT](richtext.md) | `com.mendix.widget.custom.richtext.RichText` | Rich Text | 44 |
 | `PLUGGABLEWIDGET` | [NATIVEFEEDBACK](nativefeedback.md) | `com.mendix.widget.native.feedback.Feedback` | Feedback | 0 |
 | `PLUGGABLEWIDGET` | [ACCESSIBILITYHELPER](accessibilityhelper.md) | `com.mendix.widget.web.accessibilityhelper.AccessibilityHelper` | Accessibility helper | 3 |
 | `PLUGGABLEWIDGET` | [ACCORDION](accordion.md) | `com.mendix.widget.web.accordion.Accordion` | Accordion | 10 |
@@ -44,6 +46,7 @@ this page.
 | `PLUGGABLEWIDGET` | [DATAGRIDTEXTFILTER](datagridtextfilter.md) | `com.mendix.widget.web.datagridtextfilter.DatagridTextFilter` | Text filter | 12 |
 | `PLUGGABLEWIDGET` | [DROPDOWNSORT](dropdownsort.md) | `com.mendix.widget.web.dropdownsort.DropdownSort` | Drop-down sort | 5 |
 | `PLUGGABLEWIDGET` | [FIELDSET](fieldset.md) | `com.mendix.widget.web.fieldset.Fieldset` | Fieldset | 2 |
+| `PLUGGABLEWIDGET` | [FILEUPLOADER](fileuploader.md) | `com.mendix.widget.web.fileuploader.FileUploader` | File uploader | 34 |
 | `PLUGGABLEWIDGET` | [GALLERY](gallery.md) | `com.mendix.widget.web.gallery.Gallery` | Gallery | 35 |
 | `PLUGGABLEWIDGET` | [HTMLELEMENT](htmlelement.md) | `com.mendix.widget.web.htmlelement.HTMLElement` | HTML Element | 11 |
 | `PLUGGABLEWIDGET` | [IMAGE](image.md) | `com.mendix.widget.web.image.Image` | Image | 17 |
@@ -57,8 +60,10 @@ this page.
 | `PLUGGABLEWIDGET` | [PAGEBREAK](pagebreak.md) | `com.mendix.widget.web.docgen.pagebreak.PageBreak` | Page break | 0 |
 | `PLUGGABLEWIDGET` | [REDIRECT](redirect.md) | `com.mendix.widget.web.docgen.redirect.Redirect` | Document Generation Redirect | 1 |
 | `PLUGGABLEWIDGET` | [IFRAMECOMPONENT](iframecomponent.md) | `mendix.iframecomponent.IFrameComponent` | IFrame Component | 11 |
+| `PLUGGABLEWIDGET` | [SEGMENTEDPROGRESSBARWEB](segmentedprogressbarweb.md) | `mendix.segmentedprogressbarweb.SegmentedProgressBarWeb` | Segmented Progress Bar | 14 |
 | `CUSTOMWIDGET` | [SNIPPETJS](snippetjs.md) | `snippetjs.widget.snippetjs` | JavaScript Snippet | 0 |
 | `CUSTOMWIDGET` | [SNIPPETJS_DATASOURCE](snippetjs_datasource.md) | `snippetjs.widget.snippetjs_datasource` | JavaScript Snippet (Data source) | 0 |
+| `PLUGGABLEWIDGET` | [DRAGSORT](dragsort.md) | `statistics.widget.dragsort.DragSort` | Drag sort | 2 |
 
 ## Usage in MDL
 

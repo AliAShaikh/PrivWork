@@ -225,9 +225,40 @@
     }
 }
 
-// At most 10 images and 10 per page, so the gallery never pages.
-.stat-highlight-images .widget-gallery-footer {
-    display: none;
+// Highlight images, one at a time and uncropped; a click shows the image full size.
+.stat-carousel {
+    max-width: 640px;
+    margin-bottom: 8px;
+    text-align: center;
+
+    img {
+        max-width: 100%;
+        max-height: 360px;
+        object-fit: contain;
+        cursor: zoom-in;
+    }
+
+    // The widget's arrow icon font does not load and shows the words "prev" and "next", so draw chevrons.
+    .swiper-button-prev::after,
+    .swiper-button-next::after {
+        font-family: inherit;
+        font-size: 28px;
+        line-height: 1;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        color: $brand-primary;
+        background-color: rgba(255, 255, 255, 0.9);
+        text-align: center;
+    }
+
+    .swiper-button-prev::after {
+        content: "\2039";
+    }
+
+    .swiper-button-next::after {
+        content: "\203A";
+    }
 }
 
 .stat-narratives.mx-listview > ul > li {
@@ -236,4 +267,158 @@
     h4 {
         margin: 0 0 4px;
     }
+}
+
+// Category pills: the whole pill toggles its checkbox. The checkbox lies invisibly over the pill,
+// and a drawn box in front of the name shows the state.
+.stat-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+
+    > .stat-chip {
+        padding: 4px 12px;
+        border: 1px solid #ced0d3;
+        border-radius: 16px;
+        background-color: #fff;
+    }
+}
+
+.stat-chip {
+    position: relative;
+    cursor: pointer;
+
+    .mx-checkbox {
+        position: static;
+        min-height: 0;
+        padding: 0;
+    }
+
+    // Atlas styles its checkbox with more specific rules, so these name the whole path.
+    .mx-checkbox input[type="checkbox"] {
+        position: absolute !important;
+        top: 0;
+        left: 0;
+        z-index: 1;
+        width: 100% !important;
+        height: 100% !important;
+        margin: 0 !important;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .mx-checkbox input[type="checkbox"]:disabled {
+        cursor: default;
+    }
+
+    &::before {
+        content: "";
+        width: 14px;
+        height: 14px;
+        border: 1px solid #a0a4ab;
+        border-radius: 3px;
+        font-size: 11px;
+        line-height: 12px;
+        text-align: center;
+    }
+
+    &:has(input:checked)::before {
+        content: "\2713";
+        color: #fff;
+        background-color: $brand-primary;
+        border-color: $brand-primary;
+    }
+
+    &:has(input:disabled) {
+        opacity: 0.55;
+        cursor: default;
+    }
+
+    &:has(input:focus-visible) {
+        outline: 2px solid $brand-primary;
+    }
+}
+
+// A highlight box whose indicator had no occurrence: one greyed line.
+.stat-narrative-none {
+    padding: 2px 12px;
+    color: #8a8f98;
+    background-color: #eceef1;
+    border-radius: 4px;
+}
+
+.stat-metric-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+// Reordering rows (Drag sort widget): a grip on the far left and a line where the row will land.
+.stat-grid-head > .stat-drag-space,
+.stat-grid-row > .stat-drag-handle {
+    flex: 0 0 18px;
+}
+
+.stat-grid-row > .stat-drag-handle {
+    color: #a0a4ab;
+    font-size: 18px;
+    text-align: center;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+.stat-grid-row > .stat-row-key {
+    display: none;
+}
+
+.stat-drag-active {
+    cursor: grabbing;
+    user-select: none;
+
+    .stat-drag-handle {
+        cursor: grabbing;
+    }
+}
+
+.stat-grid-list.mx-listview > ul > li {
+    border-top: 2px solid transparent;
+
+    &.stat-dragging {
+        opacity: 0.5;
+    }
+
+    &.stat-drop-before {
+        border-top-color: $brand-primary;
+    }
+
+    &.stat-drop-after {
+        border-bottom: 2px solid $brand-primary;
+    }
+}
+
+// Detail Report: indicator names right aligned, as in the entry forms.
+.stat-detail-head .row > div:first-child,
+.stat-detail .row > div:first-child {
+    text-align: right;
+}
+
+// Add Metric popup: the list scrolls, the search box stays.
+.stat-metric-choices .widget-gallery-content {
+    max-height: 45vh;
+    overflow-y: auto;
+}
+
+// Add popups: the entries in use and the removed ones scroll under the form.
+.stat-add-buttons {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.stat-manage-list {
+    max-height: 30vh;
+    overflow-y: auto;
 }

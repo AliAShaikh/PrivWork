@@ -1,0 +1,171 @@
+mdl 1;
+-- T15 batch F: drag indicator rows to reorder them, system wide. One-time patch.
+
+alter entity Statistics.IndicatorForm add attribute NewOrder: String(unlimited);
+grant create, delete, read *, write * on entity Statistics.IndicatorForm to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics.IndicatorForm to Statistics.EHSOfficer_toswap;
+
+/**
+ * Applies the order dropped on Form 2 or 3. NewOrder holds the indicator codes of one list as code|code|code|.
+ * Those indicators swap places among themselves; every other indicator of the type keeps its place.
+ * The type is renumbered 10, 20, 30, which also removes equal sort numbers.
+ */
+create or modify microflow Statistics.ACT_Indicator_Reorder (
+  $Form: Statistics.IndicatorForm,
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report'
+begin
+  if $Form/NewOrder = empty or $Form/NewOrder = '' then
+    return false;
+  end if;
+  retrieve $Definitions from Statistics.IndicatorDefinition
+    where IndicatorType = $Form/IndicatorType
+    sort by SortOrder asc;
+  declare $Listed String = '|' + $Form/NewOrder;
+  declare $Remaining String = $Form/NewOrder;
+  declare $Position Integer = 0;
+  $Changed = create list of Statistics.IndicatorDefinition;
+  loop $Definition in $Definitions
+  begin
+    set $Position = $Position + 10;
+    if contains($Listed, '|' + $Definition/Code + '|') and contains($Remaining, '|') then
+      declare $Code String = substring($Remaining, 0, find($Remaining, '|'));
+      set $Remaining = substring($Remaining, find($Remaining, '|') + 1);
+      $Next = find $Definitions where $currentObject/Code = $Code;
+      change $Next (SortOrder = $Position);
+      add $Next to $Changed;
+    else
+      change $Definition (SortOrder = $Position);
+      add $Definition to $Changed;
+    end if;
+  end loop;
+  commit $Changed without events;
+  change $Form (NewOrder = empty);
+  change $Report () refresh;
+  return true;
+end;
+grant execute on microflow Statistics.ACT_Indicator_Reorder to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Returns the lagging indicator rows of a monthly report in the indicators' sort order.
+ */
+create or modify microflow Statistics.DS_Lagging_Values (
+  $Report: Statistics.MonthlyReport
+)
+returns List of Statistics.IndicatorValue
+folder 'Report/Lagging'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $Definitions from Statistics.IndicatorDefinition
+    where IndicatorType = Statistics.ENUM_IndicatorType.Lagging
+    sort by SortOrder asc;
+  $Sorted = create list of Statistics.IndicatorValue;
+  loop $Definition in $Definitions
+  begin
+    $Value = find $Values where $currentObject/Statistics.IndicatorValue_IndicatorDefinition = $Definition;
+    if $Value != empty then
+      add $Value to $Sorted;
+    end if;
+  end loop;
+  return $Sorted;
+end;
+grant execute on microflow Statistics.DS_Lagging_Values to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+/**
+ * Returns the leading indicator rows of a monthly report in the indicators' sort order.
+ */
+create or modify microflow Statistics.DS_Leading_Values (
+  $Report: Statistics.MonthlyReport
+)
+returns List of Statistics.IndicatorValue
+folder 'Report/Leading'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $Definitions from Statistics.IndicatorDefinition
+    where IndicatorType = Statistics.ENUM_IndicatorType.Leading
+    sort by SortOrder asc;
+  $Sorted = create list of Statistics.IndicatorValue;
+  loop $Definition in $Definitions
+  begin
+    $Value = find $Values where $currentObject/Statistics.IndicatorValue_IndicatorDefinition = $Definition;
+    if $Value != empty then
+      add $Value to $Sorted;
+    end if;
+  end loop;
+  return $Sorted;
+end;
+grant execute on microflow Statistics.DS_Leading_Values to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Saves a new lagging or leading indicator and adds it to this report.
+ * 
+ * @param $Definition The indicator definition
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_Indicator_SaveNew (
+  $Definition: Statistics.IndicatorDefinition,
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Lagging'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  declare $Name String = trim($Definition/Name);
+  if $Name = '' then
+    show message 'Enter an indicator name.' type Error;
+    return false;
+  end if;
+  retrieve $Duplicate from Statistics.IndicatorDefinition
+    where [Name = $Name]
+    [id != $Definition]
+    first;
+  if $Duplicate != empty then
+    show message 'An indicator with this name already exists.' type Error;
+    return false;
+  end if;
+  retrieve $Existing from Statistics.IndicatorDefinition;
+  $Count = count $Existing;
+  retrieve $Last from Statistics.IndicatorDefinition
+    where [id != $Definition]
+    sort by SortOrder desc
+    first;
+  declare $NextOrder Integer = 10;
+  if $Last != empty and $Last/SortOrder != empty then
+    set $NextOrder = $Last/SortOrder + 10;
+  end if;
+  change $Definition (Name = $Name, Code = 'CUSTOM-' + toString($Count + 1), SortOrder = $NextOrder, Section = if $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Leading and $Definition/LeadingSection = Statistics.ENUM_LeadingSection.EnvironmentSocial then 'Environment and Social' else '');
+  commit $Definition without events;
+  call microflow Statistics.SUB_Report_EnsureRows(Report = $Report);
+  close page;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Indicator_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+alter page Statistics.Form2_Lagging {
+  insert after txtCategoryChips { dragsort dsIndicators (orderAttribute: NewOrder, onReorder: call microflow Statistics.ACT_Indicator_Reorder(Form = $currentObject, Report = $MonthlyReport), Visible: $MonthlyReport/CanEdit) };
+  insert before cntLaggingName {
+    dynamictext txtLaggingHandle (Content: '⠿', Class: 'stat-drag-handle', Visible: $MonthlyReport/CanEdit)
+    dynamictext txtLaggingKey (Content: '{1}', ContentParams: ({1} = Statistics.IndicatorValue_IndicatorDefinition/Code), Class: 'stat-row-key')
+  };
+  insert before txtLaggingHeadName { dynamictext txtLaggingHeadHandle (Content: ' ', Class: 'stat-drag-space', Visible: $MonthlyReport/CanEdit) };
+};
+
+alter page Statistics.Form3_Leading {
+  insert after txtCategoryChips { dragsort dsIndicators (orderAttribute: NewOrder, onReorder: call microflow Statistics.ACT_Indicator_Reorder(Form = $currentObject, Report = $MonthlyReport), Visible: $MonthlyReport/CanEdit) };
+  insert before cntLeadingName {
+    dynamictext txtLeadingHandle (Content: '⠿', Class: 'stat-drag-handle', Visible: $MonthlyReport/CanEdit)
+    dynamictext txtLeadingKey (Content: '{1}', ContentParams: ({1} = Statistics.IndicatorValue_IndicatorDefinition/Code), Class: 'stat-row-key')
+  };
+  insert before cntLeadingEnvName {
+    dynamictext txtLeadingEnvHandle (Content: '⠿', Class: 'stat-drag-handle', Visible: $MonthlyReport/CanEdit)
+    dynamictext txtLeadingEnvKey (Content: '{1}', ContentParams: ({1} = Statistics.IndicatorValue_IndicatorDefinition/Code), Class: 'stat-row-key')
+  };
+  insert before txtLeadingHeadName { dynamictext txtLeadingHeadHandle (Content: ' ', Class: 'stat-drag-space', Visible: $MonthlyReport/CanEdit) };
+};

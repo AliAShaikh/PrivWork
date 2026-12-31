@@ -1,0 +1,174 @@
+mdl 1;
+
+/**
+ * Saves a new lagging or leading indicator and adds it to this report.
+ * 
+ * @param $Definition The indicator definition
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_Indicator_SaveNew (
+  $Definition: Statistics.IndicatorDefinition,
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Lagging'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  declare $Name String = trim($Definition/Name);
+  if $Name = '' then
+    show message 'Enter an indicator name.' type Error;
+    return false;
+  end if;
+  retrieve $Duplicate from Statistics.IndicatorDefinition
+    where [Name = $Name]
+    [id != $Definition]
+    first;
+  if $Duplicate != empty then
+    show message 'An indicator with this name already exists. If it was removed, restore it from the list below.' type Error;
+    return false;
+  end if;
+  retrieve $Existing from Statistics.IndicatorDefinition;
+  $Count = count $Existing;
+  retrieve $Last from Statistics.IndicatorDefinition
+    where id != $Definition
+    sort by SortOrder desc
+    first;
+  declare $NextOrder Integer = 10;
+  if $Last != empty and $Last/SortOrder != empty then
+    set $NextOrder = $Last/SortOrder + 10;
+  end if;
+  change $Definition (Name = $Name, Code = 'CUSTOM-' + toString($Count + 1), SortOrder = $NextOrder, Section = if $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Leading and $Definition/LeadingSection = Statistics.ENUM_LeadingSection.EnvironmentSocial then 'Environment and Social' else '');
+  commit $Definition without events;
+  call microflow Statistics.SUB_Report_EnsureRows(Report = $Report);
+  change $Report () refresh;
+  close page;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Indicator_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Saves a new global hazard type and adds a zero count to this report.
+ * 
+ * @param $Hazard The hazard type
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_HazardType_SaveNew (
+  $Hazard: Statistics.HazardType,
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  declare $Name String = trim($Hazard/Name);
+  if $Name = '' then
+    show message 'Enter a hazard type name.' type Error;
+    return false;
+  end if;
+  retrieve $Duplicate from Statistics.HazardType
+    where [Name = $Name]
+    [id != $Hazard]
+    first;
+  if $Duplicate != empty then
+    show message 'A hazard type with this name already exists. If it was removed, restore it from the list below.' type Error;
+    return false;
+  end if;
+  retrieve $All from Statistics.HazardType;
+  $Count = count $All;
+  change $Hazard (Name = $Name, SortOrder = $Count + 1);
+  commit $Hazard;
+  $HazardCount = create Statistics.HazardCount (CaseCount = 0, HazardCount_MonthlyReport = $Report, HazardCount_HazardType = $Hazard);
+  commit $HazardCount;
+  change $Report () refresh;
+  close page;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_HazardType_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Creates a new global contractor and selects it on the report category.
+ * 
+ * @param $Contractor The new contractor object
+ * @param $Report The monthly report
+ */
+create or modify microflow Statistics.ACT_Contractor_SaveNew (
+  $Contractor: Statistics.Contractor,
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Workforce'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  @caption 'Report is view-only?'
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  declare $Name String = trim($Contractor/Name);
+  @caption 'Name required?'
+  if $Name = '' then
+    show message 'Enter a contractor name.' type Error;
+    return false;
+  end if;
+  @caption 'Category required?'
+  if $Contractor/Category = empty then
+    show message 'Select a contractor category.' type Error;
+    return false;
+  end if;
+  retrieve $Duplicate from Statistics.Contractor
+    where [Name = $Name]
+    [id != $Contractor]
+    first;
+  @caption 'Duplicate contractor?'
+  if $Duplicate != empty then
+    show message 'A contractor with this name already exists. If it was removed, restore it from the list below.' type Error;
+    return false;
+  end if;
+  change $Contractor (Name = $Name);
+  commit $Contractor;
+  @caption 'Add to selected category'
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.Civil then
+    retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+    add $Contractor to $Civil;
+    change $Report (Statistics.MonthlyReport_Civil = $Civil);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.ETC then
+    retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+    add $Contractor to $ETC;
+    change $Report (Statistics.MonthlyReport_ETC = $ETC);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.MEP then
+    retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+    add $Contractor to $MEP;
+    change $Report (Statistics.MonthlyReport_MEP = $MEP);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.SPL then
+    retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+    add $Contractor to $SPL;
+    change $Report (Statistics.MonthlyReport_SPL = $SPL);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.Security then
+    retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+    add $Contractor to $Security;
+    change $Report (Statistics.MonthlyReport_Security = $Security);
+  end if;
+  commit $Report;
+  call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
+  change $Report () refresh;
+  close page;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Contractor_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

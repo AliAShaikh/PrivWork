@@ -1,0 +1,139 @@
+mdl 1;
+-- T15 batch D: the Project status dropdown changes the selected project's status. One-time patch.
+
+alter entity Statistics.DashboardSelection add attribute ProjectStatus: Enumeration(Statistics.ENUM_ProjectStatus);
+grant create, delete, read *, write * on entity Statistics.DashboardSelection to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics.DashboardSelection to Statistics.EHSOfficer_toswap;
+grant read *, write (Status) on entity Statistics.ProjectExt to Statistics.EHSOfficer_toswap;
+
+/**
+ * Stores the status picked on the dashboard on the selected project. A project without reporting details
+ * keeps no status, and an emptied dropdown goes back to the stored one.
+ */
+create or modify microflow Statistics.ACT_Dashboard_StatusChanged (
+  $Selection: Statistics.DashboardSelection
+)
+returns Boolean
+folder 'Dashboard'
+begin
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  if $Project = empty then
+    return false;
+  end if;
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where Statistics.ProjectExt_CoreProject = $Project
+    first;
+  if $ProjectExt = empty then
+    return false;
+  end if;
+  if $Selection/ProjectStatus = empty then
+    change $Selection (ProjectStatus = $ProjectExt/Status) refresh;
+    return false;
+  end if;
+  change $ProjectExt (Status = $Selection/ProjectStatus) commit;
+  change $Selection (ProjectStatus = $ProjectExt/Status) refresh;
+  return true;
+end;
+grant execute on microflow Statistics.ACT_Dashboard_StatusChanged to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Selects every site in a newly selected project and resets the selected-site count.
+ */
+create or modify microflow Statistics.ACT_Dashboard_ProjectChanged (
+  $Selection: Statistics.DashboardSelection
+)
+returns Boolean
+folder 'Dashboard'
+begin
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  if $Project = empty then
+    $EmptySites = create list of Training.SiteProfile;
+    change $Selection (Statistics.DashboardSelection_SiteProfiles = $EmptySites, SelectedSiteCount = 0);
+    $PeriodUpdatedNoProject = call microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $Selection);
+    return true;
+  end if;
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where Statistics.ProjectExt_CoreProject = $Project
+    first;
+  if $ProjectExt = empty then
+    change $Selection (ProjectStatus = empty);
+  else
+    change $Selection (ProjectStatus = $ProjectExt/Status);
+  end if;
+  retrieve $Config from Statistics.ModuleConfig
+    first;
+  retrieve $Sites from Training.SiteProfile
+    where Training.SiteProfile_Project_Profile = $Project
+    sort by SiteName asc;
+  @caption 'Restricted access?'
+  if $Config != empty and $Config/RestrictAccessByProject then
+    $Accessible = create list of Training.SiteProfile;
+    retrieve $Grant from Statistics.OfficerProjectAccess
+    where [Statistics.OfficerProjectAccess_Account = '[%CurrentUser%]']
+    [Statistics.OfficerProjectAccess_CoreProject = $Project]
+    first;
+    if $Grant != empty then
+      loop $Site in $Sites
+      begin
+        add $Site to $Accessible;
+      end loop;
+    end if;
+    set $Sites = $Accessible;
+  end if;
+  $SiteCount = count $Sites;
+  change $Selection (Statistics.DashboardSelection_SiteProfiles = $Sites, SelectedSiteCount = $SiteCount);
+  $PeriodUpdatedForProject = call microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $Selection);
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Dashboard_ProjectChanged to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+
+/**
+ * Creates the dashboard context, restoring this session's last selections.
+ */
+create or modify microflow Statistics.DS_DashboardSelection ()
+returns Statistics.DashboardSelection
+folder 'Dashboard'
+begin
+  $Selection = create Statistics.DashboardSelection (ReportMonth = empty, ReportYear = empty, UsePTD = false, IsRangeMode = false, SelectedSiteCount = 0);
+  retrieve $Memory from Statistics.DashboardMemory
+    where Statistics.DashboardMemory_Session = $currentSession
+    first;
+  if $Memory = empty then
+    return $Selection;
+  end if;
+  retrieve $Project from $Memory/Statistics.DashboardMemory_CoreProject;
+  if $Project = empty then
+    return $Selection;
+  end if;
+  change $Selection (Statistics.DashboardSelection_CoreProject = $Project);
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where Statistics.ProjectExt_CoreProject = $Project
+    first;
+  if $ProjectExt != empty then
+    change $Selection (ProjectStatus = $ProjectExt/Status);
+  end if;
+  $Allowed = call microflow Statistics.DS_Dashboard_SiteOptions(Selection = $Selection);
+  retrieve $Stored from $Memory/Statistics.DashboardMemory_SiteProfiles;
+  $Sites = intersect $Allowed with $Stored;
+  $SiteCount = count $Sites;
+  change $Selection (ReportMonth = $Memory/ReportMonth, ReportYear = $Memory/ReportYear, FromMonth = $Memory/FromMonth, FromYear = $Memory/FromYear, ToMonth = $Memory/ToMonth, ToYear = $Memory/ToYear, UsePTD = $Memory/UsePTD, IsRangeMode = $Memory/IsRangeMode, ShowCivil = $Memory/ShowCivil, ShowETC = $Memory/ShowETC, ShowMEP = $Memory/ShowMEP, ShowSPL = $Memory/ShowSPL, ShowSecurity = $Memory/ShowSecurity, Statistics.DashboardSelection_SiteProfiles = $Sites, SelectedSiteCount = $SiteCount);
+  $Options = call microflow Statistics.DS_Dashboard_MonthOptions(Selection = $Selection);
+  declare $ReportKey String = if $Memory/ReportYear = empty or $Memory/ReportMonth = empty then '' else toString($Memory/ReportYear) + '-' + toString($Memory/ReportMonth);
+  $ReportOption = find $Options where formatDateTimeUTC($currentObject/MonthStart, 'yyyy-M') = $ReportKey;
+  declare $FromKey String = if $Memory/FromYear = empty or $Memory/FromMonth = empty then '' else toString($Memory/FromYear) + '-' + toString($Memory/FromMonth);
+  $FromOption = find $Options where formatDateTimeUTC($currentObject/MonthStart, 'yyyy-M') = $FromKey;
+  declare $ToKey String = if $Memory/ToYear = empty or $Memory/ToMonth = empty then '' else toString($Memory/ToYear) + '-' + toString($Memory/ToMonth);
+  $ToOption = find $Options where formatDateTimeUTC($currentObject/MonthStart, 'yyyy-M') = $ToKey;
+  change $Selection (Statistics.DashboardSelection_ReportMonthOption = $ReportOption, Statistics.DashboardSelection_FromMonthOption = $FromOption, Statistics.DashboardSelection_ToMonthOption = $ToOption);
+  return $Selection;
+end;
+
+grant execute on microflow Statistics.DS_DashboardSelection to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+
+alter page Statistics.Home_Statistics {
+  insert after cbProject {
+    dropdown ddProjectStatus (Label: 'Project status', Attribute: ProjectStatus, OnChange: call microflow Statistics.ACT_Dashboard_StatusChanged(Selection = $currentObject), Editable: $currentObject/ProjectStatus != empty)
+  };
+  set (Content: '{1} | {2}', ContentParams: ({1} = $currentObject/ProjectCode, {2} = $currentObject/ProjectName)) on txtProjectHeader;
+};

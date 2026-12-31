@@ -1,0 +1,203 @@
+mdl 1;
+-- T15 batch A: category pills with counts, Health & Safety heading, section choice for new leading
+-- indicators, compact leading table. One-time patch (not re-runnable).
+
+create or modify enumeration Statistics.ENUM_LeadingSection (
+  HealthSafety 'Health & Safety',
+  EnvironmentSocial 'Environmental & Social'
+);
+
+alter entity Statistics.IndicatorDefinition add attribute LeadingSection: Enumeration(Statistics.ENUM_LeadingSection) default Statistics.ENUM_LeadingSection.HealthSafety;
+grant create, delete, read *, write * on entity Statistics.IndicatorDefinition to Statistics.Admin_toswap;
+grant create, read *, write * on entity Statistics.IndicatorDefinition to Statistics.EHSOfficer_toswap;
+
+create association Statistics.DashboardCategoryCounts_DashboardSelection from Statistics.DashboardCategoryCounts to Statistics.DashboardSelection;
+grant create, delete, read *, write * on entity Statistics.DashboardCategoryCounts to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics.DashboardCategoryCounts to Statistics.EHSOfficer_toswap;
+
+/**
+ * Counts the distinct contractors per category in submitted reports of the selected sites and period.
+ * 
+ * @param $Selection The dashboard project, sites and reporting period
+ * @returns Counts for the contractor column toggles
+ */
+create or modify microflow Statistics.DS_Dashboard_CategoryCounts (
+  $Selection: Statistics.DashboardSelection
+)
+returns Statistics.DashboardCategoryCounts
+folder 'Dashboard'
+begin
+  $Counts = create Statistics.DashboardCategoryCounts (CivilCount = 0, ETCCount = 0, MEPCount = 0, SPLCount = 0, SecurityCount = 0, DashboardCategoryCounts_DashboardSelection = $Selection);
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  retrieve $Sites from $Selection/Statistics.DashboardSelection_SiteProfiles;
+  @caption 'Project and sites selected?'
+  if $Project = empty or $Sites = empty then
+    return $Counts;
+  end if;
+  declare $FromMonth Integer = $Selection/ReportMonth;
+  declare $FromYear Integer = $Selection/ReportYear;
+  declare $ToMonth Integer = $Selection/ReportMonth;
+  declare $ToYear Integer = $Selection/ReportYear;
+  if $Selection/IsRangeMode then
+    set $FromMonth = $Selection/FromMonth;
+    set $FromYear = $Selection/FromYear;
+    set $ToMonth = $Selection/ToMonth;
+    set $ToYear = $Selection/ToYear;
+  end if;
+  @caption 'Valid reporting period?'
+  if $FromMonth = empty or $FromYear = empty or $ToMonth = empty or $ToYear = empty
+    or $FromMonth < 1 or $FromMonth > 12 or $ToMonth < 1 or $ToMonth > 12
+    or $FromYear < 2000 or $ToYear < 2000 then
+    return $Counts;
+  end if;
+  declare $FromDate DateTime = parseDateTimeUTC(toString($FromYear) + '-' + toString($FromMonth) + '-01', 'yyyy-M-dd');
+  declare $ToDate DateTime = parseDateTimeUTC(toString($ToYear) + '-' + toString($ToMonth) + '-01', 'yyyy-M-dd');
+  declare $AfterToDate DateTime = addMonthsUTC($ToDate, 1);
+  retrieve $Reports from Statistics.MonthlyReport
+    where [Statistics.MonthlyReport_CoreProject = $Project]
+    [Status = Statistics.ENUM_ReportStatus.Submitted]
+    [PeriodStart >= $FromDate]
+    [PeriodStart < $AfterToDate];
+  $AllCivil = create list of Statistics.Contractor;
+  $AllETC = create list of Statistics.Contractor;
+  $AllMEP = create list of Statistics.Contractor;
+  $AllSPL = create list of Statistics.Contractor;
+  $AllSecurity = create list of Statistics.Contractor;
+  loop $Report in $Reports
+  begin
+    retrieve $Site from $Report/Statistics.MonthlyReport_SiteProfile;
+    $SiteSelected = contains $Site in $Sites;
+    @merge(2260, 130)
+    if $SiteSelected then
+      retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+      retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+      retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+      retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+      retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+      call microflow Statistics.SUB_Dashboard_AddDistinct(Target = $AllCivil, Source = $Civil);
+      call microflow Statistics.SUB_Dashboard_AddDistinct(Target = $AllETC, Source = $ETC);
+      call microflow Statistics.SUB_Dashboard_AddDistinct(Target = $AllMEP, Source = $MEP);
+      call microflow Statistics.SUB_Dashboard_AddDistinct(Target = $AllSPL, Source = $SPL);
+      call microflow Statistics.SUB_Dashboard_AddDistinct(Target = $AllSecurity, Source = $Security);
+    end if;
+  end loop;
+  $Civils = count $AllCivil;
+  $ETCs = count $AllETC;
+  $MEPs = count $AllMEP;
+  $SPLs = count $AllSPL;
+  $Securities = count $AllSecurity;
+  change $Counts (CivilCount = $Civils, ETCCount = $ETCs, MEPCount = $MEPs, SPLCount = $SPLs, SecurityCount = $Securities);
+  return $Counts;
+end;
+
+grant execute on microflow Statistics.DS_Dashboard_CategoryCounts to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+
+/**
+ * Saves a new lagging or leading indicator and adds it to this report.
+ * 
+ * @param $Definition The indicator definition
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_Indicator_SaveNew (
+  $Definition: Statistics.IndicatorDefinition,
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Lagging'
+begin
+  @start(200, 200)
+  @position(310, 200)
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  @position(470, 200)
+  @curve(false: (from: (15, 0)))
+  if not($CanEdit) then
+    @position(640, 300)
+    show message 'This report is view-only.' type Warning;
+    @position(800, 300)
+    return false;
+  end if;
+  @position(910, 200)
+  declare $Name String = trim($Definition/Name);
+  @position(1070, 200)
+  if $Name = '' then
+    @position(1240, 300)
+    show message 'Enter an indicator name.' type Error;
+    @position(1400, 300)
+    return false;
+  end if;
+  @position(1240, 200)
+  retrieve $Duplicate from Statistics.IndicatorDefinition
+    where [Name = $Name]
+    [id != $Definition]
+    first;
+  @position(1495, 200)
+  if $Duplicate != empty then
+    @position(1665, 300)
+    show message 'An indicator with this name already exists.' type Error;
+    @position(1825, 300)
+    return false;
+  end if;
+  @position(1665, 200)
+  retrieve $Existing from Statistics.IndicatorDefinition;
+  @position(1825, 200)
+  $Count = count $Existing;
+  @position(1985, 200)
+  change $Definition (Name = $Name, Code = 'CUSTOM-' + toString($Count + 1), SortOrder = $Count + 100, Section = if $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Leading and $Definition/LeadingSection = Statistics.ENUM_LeadingSection.EnvironmentSocial then 'Environment and Social' else '');
+  @position(2145, 200)
+  commit $Definition without events;
+  @position(2305, 200)
+  call microflow Statistics.SUB_Report_EnsureRows(Report = $Report);
+  @position(2465, 200)
+  close page;
+  @position(2625, 200)
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Indicator_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+alter page Statistics.Indicator_NewEdit {
+  insert after cbAllowDecimals {
+    radiobuttons rbSection (Label: 'Category', Attribute: LeadingSection, Visible: $currentObject/IndicatorType = Statistics.ENUM_IndicatorType.Leading)
+  };
+};
+
+alter page Statistics.Form3_Leading {
+  insert before lvLeadingValues {
+    dynamictext txtHealthSafetyHeading (Content: 'Health & Safety', RenderMode: H4, Class: 'stat-grid-section')
+  };
+};
+
+alter page Statistics.Home_Statistics {
+  drop cbShowCivil, cbShowETC, cbShowMEP, cbShowSPL, cbShowSecurity;
+  replace dvCategoryCounts with {
+    dataview dvCategoryCounts (DataSource: microflow Statistics.DS_Dashboard_CategoryCounts(Selection = $currentObject), ReadOnlyStyle: Control, Visible: $currentObject/SelectedSiteCount > 0) {
+      dataview dvCategoryChips (DataSource: $currentObject/Statistics.DashboardCategoryCounts_DashboardSelection, ReadOnlyStyle: Control) {
+        container cntCategoryChips (Class: 'stat-chip-row') {
+      container cntChipCivil (Class: 'stat-chip') {
+        dynamictext txtChipCivil (Content: 'Civil · {1}', ContentParams: ({1} = $dvCategoryCounts/CivilCount))
+        checkbox cbShowCivil (Attribute: ShowCivil, OnChange: call microflow Statistics.ACT_DashboardMemory_Save(Selection = $currentObject))
+      }
+      container cntChipETC (Class: 'stat-chip') {
+        dynamictext txtChipETC (Content: 'ETC · {1}', ContentParams: ({1} = $dvCategoryCounts/ETCCount))
+        checkbox cbShowETC (Attribute: ShowETC, OnChange: call microflow Statistics.ACT_DashboardMemory_Save(Selection = $currentObject))
+      }
+      container cntChipMEP (Class: 'stat-chip') {
+        dynamictext txtChipMEP (Content: 'MEP · {1}', ContentParams: ({1} = $dvCategoryCounts/MEPCount))
+        checkbox cbShowMEP (Attribute: ShowMEP, OnChange: call microflow Statistics.ACT_DashboardMemory_Save(Selection = $currentObject))
+      }
+      container cntChipSPL (Class: 'stat-chip') {
+        dynamictext txtChipSPL (Content: 'SPL · {1}', ContentParams: ({1} = $dvCategoryCounts/SPLCount))
+        checkbox cbShowSPL (Attribute: ShowSPL, OnChange: call microflow Statistics.ACT_DashboardMemory_Save(Selection = $currentObject))
+      }
+      container cntChipSecurity (Class: 'stat-chip') {
+        dynamictext txtChipSecurity (Content: 'Security · {1}', ContentParams: ({1} = $dvCategoryCounts/SecurityCount))
+        checkbox cbShowSecurity (Attribute: ShowSecurity, OnChange: call microflow Statistics.ACT_DashboardMemory_Save(Selection = $currentObject))
+      }
+        }
+      }
+    }
+  };
+  set (Class: 'stat-detail') on leadRows;
+  set (Class: 'stat-detail-value') on leadGrid;
+};
