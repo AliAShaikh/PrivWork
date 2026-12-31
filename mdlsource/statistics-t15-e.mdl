@@ -1,0 +1,27 @@
+mdl 1;
+-- T15 batch E: highlight images in a carousel (Marketplace Carousel widget), full size on click. One-time patch.
+
+alter page Statistics.Home_Statistics {
+  replace glDashImages with {
+    carousel crsDashImages (
+      DataSource: database from Statistics.HighlightImage where [Statistics.HighlightImage_MonthlyReport = $currentObject] sort by SortOrder asc,
+      showPagination: true,
+      navigation: true,
+      autoplay: false,
+      loop: true,
+      animation: true,
+      Class: 'stat-carousel'
+    ) {
+      template slot1 {
+        image imgDashHighlight (Image: $currentObject, AlternativeText: 'Project highlight image', onClickType: enlarge)
+        dynamictext txtDashCaption (Content: '{1}', ContentParams: ({1} = $currentObject/Caption))
+      }
+    }
+  };
+};
+
+alter page Statistics.Form4_Highlights {
+  replace imgHighlight with {
+    image imgHighlight (Image: $currentObject, onClickType: enlarge, WidthUnit: pixels, Width: 192, HeightUnit: pixels, Height: 192)
+  };
+};
