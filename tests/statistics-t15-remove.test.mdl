@@ -1,0 +1,39 @@
+mdl 1;
+
+/**
+ * @test A removed indicator leaves the form unless it holds a figure, and system indicators stay
+ * @expect $SystemRemoved = false
+ * @expect $HiddenWhenEmpty = true
+ * @expect $ShownWithFigure = true
+ * @expect $BackAfterRestore = true
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Report = create Statistics.MonthlyReport (
+  ReportMonth = 6, ReportYear = 2050,
+  PeriodStart = parseDateTimeUTC('2050-06-01', 'yyyy-MM-dd'),
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $Report without events;
+call microflow Statistics.SUB_Report_EnsureRows(Report = $Report);
+retrieve $Fatal from Statistics.IndicatorDefinition where Code = 'F' first;
+retrieve $Fac from Statistics.IndicatorDefinition where Code = 'FAC' first;
+$SystemRemoved = call microflow Statistics.ACT_Indicator_SetActive(Indicator = $Fatal, Report = $Report, Active = false);
+$R1 = call microflow Statistics.ACT_Indicator_SetActive(Indicator = $Fac, Report = $Report, Active = false);
+$Empty = call microflow Statistics.DS_Lagging_Values(Report = $Report);
+$Gone = find $Empty where $currentObject/Statistics.IndicatorValue_IndicatorDefinition = $Fac;
+declare $HiddenWhenEmpty Boolean = $Gone = empty;
+retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+$Value = find $Values where $currentObject/Statistics.IndicatorValue_IndicatorDefinition = $Fac;
+change $Value (SE = 3);
+commit $Value;
+$Filled = call microflow Statistics.DS_Lagging_Values(Report = $Report);
+$Kept = find $Filled where $currentObject/Statistics.IndicatorValue_IndicatorDefinition = $Fac;
+declare $ShownWithFigure Boolean = $Kept != empty;
+change $Value (SE = empty);
+commit $Value;
+$R2 = call microflow Statistics.ACT_Indicator_SetActive(Indicator = $Fac, Report = $Report, Active = true);
+$Restored = call microflow Statistics.DS_Lagging_Values(Report = $Report);
+$Back = find $Restored where $currentObject/Statistics.IndicatorValue_IndicatorDefinition = $Fac;
+declare $BackAfterRestore Boolean = $Back != empty;
+/

@@ -410,3 +410,15 @@
     max-height: 45vh;
     overflow-y: auto;
 }
+
+// Add popups: the entries in use and the removed ones scroll under the form.
+.stat-add-buttons {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.stat-manage-list {
+    max-height: 30vh;
+    overflow-y: auto;
+}

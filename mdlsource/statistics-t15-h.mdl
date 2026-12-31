@@ -1,0 +1,745 @@
+mdl 1;
+-- T15 follow-up: the Add windows are popups that also remove and restore entries. One-time patch.
+
+/**
+ * Removes (retires) or restores an indicator for everyone. System indicators stay. Values already entered are kept.
+ */
+create or modify microflow Statistics.ACT_Indicator_SetActive (
+  $Indicator: Statistics.IndicatorDefinition,
+  $Report: Statistics.MonthlyReport,
+  $Active: Boolean
+)
+returns Boolean
+folder 'Report/Lagging'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  if $Indicator/IsSystem then
+    return false;
+  end if;
+  change $Indicator (IsActive = $Active) commit refresh;
+  if $Active then
+    call microflow Statistics.SUB_Report_EnsureRows(Report = $Report);
+  end if;
+  change $Report () refresh;
+  return true;
+end;
+grant execute on microflow Statistics.ACT_Indicator_SetActive to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Removes (retires) or restores a hazard type for everyone. Counts already entered are kept.
+ */
+create or modify microflow Statistics.ACT_HazardType_SetActive (
+  $Hazard: Statistics.HazardType,
+  $Report: Statistics.MonthlyReport,
+  $Active: Boolean
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  change $Hazard (IsActive = $Active) commit refresh;
+  change $Report () refresh;
+  return true;
+end;
+grant execute on microflow Statistics.ACT_HazardType_SetActive to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Removes (retires) or restores a contractor for everyone. Reports with entries for the contractor keep it.
+ */
+create or modify microflow Statistics.ACT_Contractor_SetActive (
+  $Contractor: Statistics.Contractor,
+  $Report: Statistics.MonthlyReport,
+  $Active: Boolean
+)
+returns Boolean
+folder 'Report/Workforce'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  change $Contractor (IsActive = $Active) commit refresh;
+  if not($Active) then
+    retrieve $Entries from $Report/Statistics.WorkforceEntry_MonthlyReport;
+    $Entry = find $Entries where $currentObject/Statistics.WorkforceEntry_Contractor = $Contractor;
+    declare $HasData Boolean = false;
+    if $Entry != empty then
+      set $HasData = $Entry/Headcount != empty or $Entry/ManHours != empty;
+    end if;
+    if not($HasData) then
+      if $Contractor/Category = Statistics.ENUM_ContractorCategory.Civil then
+        retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+        remove $Contractor from $Civil;
+        change $Report (Statistics.MonthlyReport_Civil = $Civil);
+      end if;
+      if $Contractor/Category = Statistics.ENUM_ContractorCategory.ETC then
+        retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+        remove $Contractor from $ETC;
+        change $Report (Statistics.MonthlyReport_ETC = $ETC);
+      end if;
+      if $Contractor/Category = Statistics.ENUM_ContractorCategory.MEP then
+        retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+        remove $Contractor from $MEP;
+        change $Report (Statistics.MonthlyReport_MEP = $MEP);
+      end if;
+      if $Contractor/Category = Statistics.ENUM_ContractorCategory.SPL then
+        retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+        remove $Contractor from $SPL;
+        change $Report (Statistics.MonthlyReport_SPL = $SPL);
+      end if;
+      if $Contractor/Category = Statistics.ENUM_ContractorCategory.Security then
+        retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+        remove $Contractor from $Security;
+        change $Report (Statistics.MonthlyReport_Security = $Security);
+      end if;
+      commit $Report;
+      call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
+    end if;
+  end if;
+  change $Report () refresh;
+  return true;
+end;
+grant execute on microflow Statistics.ACT_Contractor_SetActive to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Returns the lagging indicator rows of a monthly report in the indicators' sort order.
+ */
+create or modify microflow Statistics.DS_Lagging_Values (
+  $Report: Statistics.MonthlyReport
+)
+returns List of Statistics.IndicatorValue
+folder 'Report/Lagging'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $Definitions from Statistics.IndicatorDefinition
+    where IndicatorType = Statistics.ENUM_IndicatorType.Lagging
+    sort by SortOrder asc;
+  $Sorted = create list of Statistics.IndicatorValue;
+  loop $Definition in $Definitions
+  begin
+    $Value = find $Values where $currentObject/Statistics.IndicatorValue_IndicatorDefinition = $Definition;
+    if $Value != empty then
+      if $Definition/IsActive or ($Value/SE != empty and $Value/SE != 0) or ($Value/Civil != empty and $Value/Civil != 0) or ($Value/ETC != empty and $Value/ETC != 0) or ($Value/MEP != empty and $Value/MEP != 0) or ($Value/SPL != empty and $Value/SPL != 0) or ($Value/Security != empty and $Value/Security != 0) then
+        add $Value to $Sorted;
+      end if;
+    end if;
+  end loop;
+  return $Sorted;
+end;
+
+grant execute on microflow Statistics.DS_Lagging_Values to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Returns the leading indicator rows of a monthly report in the indicators' sort order.
+ */
+create or modify microflow Statistics.DS_Leading_Values (
+  $Report: Statistics.MonthlyReport
+)
+returns List of Statistics.IndicatorValue
+folder 'Report/Leading'
+begin
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  retrieve $Definitions from Statistics.IndicatorDefinition
+    where IndicatorType = Statistics.ENUM_IndicatorType.Leading
+    sort by SortOrder asc;
+  $Sorted = create list of Statistics.IndicatorValue;
+  loop $Definition in $Definitions
+  begin
+    $Value = find $Values where $currentObject/Statistics.IndicatorValue_IndicatorDefinition = $Definition;
+    if $Value != empty then
+      if $Definition/IsActive or ($Value/SE != empty and $Value/SE != 0) or ($Value/Civil != empty and $Value/Civil != 0) or ($Value/ETC != empty and $Value/ETC != 0) or ($Value/MEP != empty and $Value/MEP != 0) or ($Value/SPL != empty and $Value/SPL != 0) or ($Value/Security != empty and $Value/Security != 0) then
+        add $Value to $Sorted;
+      end if;
+    end if;
+  end loop;
+  return $Sorted;
+end;
+
+grant execute on microflow Statistics.DS_Leading_Values to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Returns hazard-count rows for the highlight form.
+ * 
+ * @param $Report The monthly report
+ * @returns HazardCount rows
+ */
+create or modify microflow Statistics.DS_Highlight_Hazards (
+  $Report: Statistics.MonthlyReport
+)
+returns List of Statistics.HazardCount
+folder 'Report/Highlights'
+begin
+  call microflow Statistics.SUB_Highlights_EnsureHazards(Report = $Report);
+  retrieve $Counts from $Report/Statistics.HazardCount_MonthlyReport;
+  $Shown = create list of Statistics.HazardCount;
+  loop $Count in $Counts
+  begin
+    retrieve $HazardType from $Count/Statistics.HazardCount_HazardType;
+    if $HazardType != empty then
+      if $HazardType/IsActive or ($Count/CaseCount != empty and $Count/CaseCount > 0) then
+        add $Count to $Shown;
+      end if;
+    end if;
+  end loop;
+  return $Shown;
+end;
+
+grant execute on microflow Statistics.DS_Highlight_Hazards to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Creates the child rows of a new MonthlyReport: highlights, the five report categories, the SE workforce row,
+ * the contractor selection and (empty) workforce rows carried over from the site's previous report,
+ * one IndicatorValue per active indicator, one HazardCount per active hazard type and the four default narratives.
+ * 
+ * @param $Report The freshly committed report (Site, Year, Month and PeriodStart are set)
+ */
+create or modify microflow Statistics.SUB_MonthlyReport_Initialize (
+  $Report: Statistics.MonthlyReport
+)
+folder 'Report'
+begin
+  retrieve $Site from $Report/Statistics.MonthlyReport_SiteProfile;
+  declare $PeriodStart DateTime = parseDateTimeUTC(toString($Report/ReportYear) + '-' + toString($Report/ReportMonth) + '-01', 'yyyy-M-dd');
+  retrieve $Previous from Statistics.MonthlyReport
+    where [Statistics.MonthlyReport_SiteProfile = $Site]
+    [PeriodStart < $PeriodStart]
+    [id != $Report]
+    sort by PeriodStart desc
+    first;
+  @caption 'Previous report?'
+  if $Previous != empty then
+    retrieve $PrevCivil from $Previous/Statistics.MonthlyReport_Civil;
+    retrieve $PrevETC from $Previous/Statistics.MonthlyReport_ETC;
+    retrieve $PrevMEP from $Previous/Statistics.MonthlyReport_MEP;
+    retrieve $PrevSPL from $Previous/Statistics.MonthlyReport_SPL;
+    retrieve $PrevSecurity from $Previous/Statistics.MonthlyReport_Security;
+    $ActiveCivil = filter $PrevCivil where $currentObject/IsActive;
+    $ActiveETC = filter $PrevETC where $currentObject/IsActive;
+    $ActiveMEP = filter $PrevMEP where $currentObject/IsActive;
+    $ActiveSPL = filter $PrevSPL where $currentObject/IsActive;
+    $ActiveSecurity = filter $PrevSecurity where $currentObject/IsActive;
+    change $Report (Statistics.MonthlyReport_Civil = $ActiveCivil, Statistics.MonthlyReport_ETC = $ActiveETC, Statistics.MonthlyReport_MEP = $ActiveMEP, Statistics.MonthlyReport_SPL = $ActiveSPL, Statistics.MonthlyReport_Security = $ActiveSecurity) commit;
+  end if;
+  retrieve $CivilList from $Report/Statistics.MonthlyReport_Civil;
+  retrieve $ETCList from $Report/Statistics.MonthlyReport_ETC;
+  retrieve $MEPList from $Report/Statistics.MonthlyReport_MEP;
+  retrieve $SPLList from $Report/Statistics.MonthlyReport_SPL;
+  retrieve $SecurityList from $Report/Statistics.MonthlyReport_Security;
+  $CivilCount = count $CivilList;
+  $ETCCount = count $ETCList;
+  $MEPCount = count $MEPList;
+  $SPLCount = count $SPLList;
+  $SecurityCount = count $SecurityList;
+  $Highlights = create Statistics.ReportHighlights (ReportHighlights_MonthlyReport = $Report) commit;
+  $CatCivil = create Statistics.ReportCategory (Category = Statistics.ENUM_ReportingGroup.Civil, HasContractors = $CivilCount > 0, ShowInLagging = $CivilCount > 0, ShowInLeading = $CivilCount > 0, ReportCategory_MonthlyReport = $Report);
+  $CatETC = create Statistics.ReportCategory (Category = Statistics.ENUM_ReportingGroup.ETC, HasContractors = $ETCCount > 0, ShowInLagging = $ETCCount > 0, ShowInLeading = $ETCCount > 0, ReportCategory_MonthlyReport = $Report);
+  $CatMEP = create Statistics.ReportCategory (Category = Statistics.ENUM_ReportingGroup.MEP, HasContractors = $MEPCount > 0, ShowInLagging = $MEPCount > 0, ShowInLeading = $MEPCount > 0, ReportCategory_MonthlyReport = $Report);
+  $CatSPL = create Statistics.ReportCategory (Category = Statistics.ENUM_ReportingGroup.SPL, HasContractors = $SPLCount > 0, ShowInLagging = $SPLCount > 0, ShowInLeading = $SPLCount > 0, ReportCategory_MonthlyReport = $Report);
+  $CatSecurity = create Statistics.ReportCategory (Category = Statistics.ENUM_ReportingGroup.Security, HasContractors = $SecurityCount > 0, ShowInLagging = $SecurityCount > 0, ShowInLeading = $SecurityCount > 0, ReportCategory_MonthlyReport = $Report);
+  $Categories = create list of Statistics.ReportCategory;
+  add $CatCivil to $Categories;
+  add $CatETC to $Categories;
+  add $CatMEP to $Categories;
+  add $CatSPL to $Categories;
+  add $CatSecurity to $Categories;
+  commit $Categories;
+  $SEEntry = create Statistics.WorkforceEntry (ReportGroup = Statistics.ENUM_ReportingGroup.SE, WorkforceEntry_MonthlyReport = $Report) commit;
+  $CivilETC = union $CivilList with $ETCList;
+  $WithMEP = union $CivilETC with $MEPList;
+  $WithSPL = union $WithMEP with $SPLList;
+  $AllContractors = union $WithSPL with $SecurityList;
+  $Entries = create list of Statistics.WorkforceEntry;
+  loop $Con in $AllContractors
+  begin
+    $ConGroup = call microflow Statistics.SUB_CategoryToGroup(Category = $Con/Category);
+    $ConEntry = create Statistics.WorkforceEntry (ReportGroup = $ConGroup, WorkforceEntry_MonthlyReport = $Report, WorkforceEntry_Contractor = $Con);
+    add $ConEntry to $Entries;
+  end loop;
+  commit $Entries;
+  retrieve $Defs from Statistics.IndicatorDefinition
+    where IsActive and EffectiveFrom <= $PeriodStart
+    sort by SortOrder asc;
+  $Values = create list of Statistics.IndicatorValue;
+  loop $Def in $Defs
+  begin
+    $Value = create Statistics.IndicatorValue (IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $Def);
+    add $Value to $Values;
+  end loop;
+  commit $Values;
+  retrieve $Hazards from Statistics.HazardType
+    where IsActive
+    and EffectiveFrom <= $PeriodStart
+    sort by SortOrder asc;
+  $HazardCounts = create list of Statistics.HazardCount;
+  loop $Hazard in $Hazards
+  begin
+    $HazardCount = create Statistics.HazardCount (HazardCount_MonthlyReport = $Report, HazardCount_HazardType = $Hazard);
+    add $HazardCount to $HazardCounts;
+  end loop;
+  commit $HazardCounts;
+  retrieve $FacDef from Statistics.IndicatorDefinition
+    where Code = 'FAC'
+    first;
+  retrieve $NmiDef from Statistics.IndicatorDefinition
+    where Code = 'NMI'
+    first;
+  retrieve $ObsDef from Statistics.IndicatorDefinition
+    where Code = 'OBS'
+    first;
+  $NarrIncidents = create Statistics.IncidentNarrative (Title = 'Incidents', IsDefault = true, SortOrder = 10, IncidentNarrative_MonthlyReport = $Report) commit;
+  $NarrFac = create Statistics.IncidentNarrative (Title = 'First Aid Cases', IsDefault = true, SortOrder = 20, IncidentNarrative_MonthlyReport = $Report, IncidentNarrative_IndicatorDefinition = $FacDef) commit;
+  $NarrNm = create Statistics.IncidentNarrative (Title = 'Near Misses', IsDefault = true, SortOrder = 30, IncidentNarrative_MonthlyReport = $Report, IncidentNarrative_IndicatorDefinition = $NmiDef) commit;
+  $NarrObs = create Statistics.IncidentNarrative (Title = 'Observations', IsDefault = true, SortOrder = 40, IncidentNarrative_MonthlyReport = $Report, IncidentNarrative_IndicatorDefinition = $ObsDef) commit;
+end;
+
+/**
+ * Builds the one submit warning for empty fields and hazard/OBS mismatch.
+ * 
+ * @param $Report The monthly report
+ * @returns The warning text
+ */
+create or modify microflow Statistics.VAL_Report_BeforeSubmit (
+  $Report: Statistics.MonthlyReport
+)
+returns String
+folder 'Report/Highlights'
+begin
+  declare $Warnings String = '';
+  retrieve $Workforce from $Report/Statistics.WorkforceEntry_MonthlyReport;
+  loop $Entry in $Workforce
+  begin
+    if $Entry/Headcount = empty or $Entry/ManHours = empty then
+      set $Warnings = $Warnings + 'Workforce data has blank headcount or man-hours.&#10;';
+    end if;
+  end loop;
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  declare $OBSValue Decimal = 0.0;
+  declare $OBSSeen Boolean = false;
+  declare $HazardTotal Integer = 0;
+  loop $Value in $Values
+  begin
+    retrieve $Definition from $Value/Statistics.IndicatorValue_IndicatorDefinition;
+    if $Definition != empty and $Definition/IsActive and ($Value/SE = empty or $Value/Civil = empty or $Value/ETC = empty or $Value/MEP = empty or $Value/SPL = empty or $Value/Security = empty) then
+      set $Warnings = $Warnings + 'At least one indicator field is blank: ' + $Definition/Name + '.&#10;';
+    end if;
+    if $Definition != empty and $Definition/Code = 'OBS' then
+      set $OBSSeen = true;
+      if $Value/SE != empty then
+        set $OBSValue = $OBSValue + $Value/SE;
+      end if;
+      if $Value/Civil != empty then
+        set $OBSValue = $OBSValue + $Value/Civil;
+      end if;
+      if $Value/ETC != empty then
+        set $OBSValue = $OBSValue + $Value/ETC;
+      end if;
+      if $Value/MEP != empty then
+        set $OBSValue = $OBSValue + $Value/MEP;
+      end if;
+      if $Value/SPL != empty then
+        set $OBSValue = $OBSValue + $Value/SPL;
+      end if;
+      if $Value/Security != empty then
+        set $OBSValue = $OBSValue + $Value/Security;
+      end if;
+    end if;
+  end loop;
+  retrieve $Hazards from $Report/Statistics.HazardCount_MonthlyReport;
+  loop $Hazard in $Hazards
+  begin
+    retrieve $HazardType from $Hazard/Statistics.HazardCount_HazardType;
+    if $HazardType != empty and $Hazard/CaseCount != empty then
+      set $HazardTotal = $HazardTotal + $Hazard/CaseCount;
+    end if;
+  end loop;
+  if $OBSSeen and $HazardTotal != round($OBSValue) then
+    set $Warnings = $Warnings + 'Hazard-type Total differs from the OBS indicator value.&#10;';
+  end if;
+  declare $HighlightsMissing Boolean = true;
+  retrieve $HighlightsList from Statistics.ReportHighlights
+    where Statistics.ReportHighlights_MonthlyReport = $Report;
+  loop $Highlights in $HighlightsList
+  begin
+    set $HighlightsMissing = $Highlights/HighlightsText = empty;
+  end loop;
+  if $HighlightsMissing then
+    set $Warnings = $Warnings + 'Project Highlights is blank.&#10;';
+  end if;
+  if $Warnings = '' then
+    return 'No submit warnings.';
+  end if;
+  return $Warnings;
+end;
+
+grant execute on microflow Statistics.VAL_Report_BeforeSubmit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Saves a new lagging or leading indicator and adds it to this report.
+ * 
+ * @param $Definition The indicator definition
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_Indicator_SaveNew (
+  $Definition: Statistics.IndicatorDefinition,
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Lagging'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  declare $Name String = trim($Definition/Name);
+  if $Name = '' then
+    show message 'Enter an indicator name.' type Error;
+    return false;
+  end if;
+  retrieve $Duplicate from Statistics.IndicatorDefinition
+    where [Name = $Name]
+    [id != $Definition]
+    first;
+  if $Duplicate != empty then
+    show message 'An indicator with this name already exists. If it was removed, restore it from the list below.' type Error;
+    return false;
+  end if;
+  retrieve $Existing from Statistics.IndicatorDefinition;
+  $Count = count $Existing;
+  retrieve $Last from Statistics.IndicatorDefinition
+    where id != $Definition
+    sort by SortOrder desc
+    first;
+  declare $NextOrder Integer = 10;
+  if $Last != empty and $Last/SortOrder != empty then
+    set $NextOrder = $Last/SortOrder + 10;
+  end if;
+  change $Definition (Name = $Name, Code = 'CUSTOM-' + toString($Count + 1), SortOrder = $NextOrder, Section = if $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Leading and $Definition/LeadingSection = Statistics.ENUM_LeadingSection.EnvironmentSocial then 'Environment and Social' else '');
+  commit $Definition without events;
+  call microflow Statistics.SUB_Report_EnsureRows(Report = $Report);
+  close page;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Indicator_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Saves a new global hazard type and adds a zero count to this report.
+ * 
+ * @param $Hazard The hazard type
+ * @param $Report The monthly report
+ * @returns Whether the save succeeded
+ */
+create or modify microflow Statistics.ACT_HazardType_SaveNew (
+  $Hazard: Statistics.HazardType,
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  declare $Name String = trim($Hazard/Name);
+  if $Name = '' then
+    show message 'Enter a hazard type name.' type Error;
+    return false;
+  end if;
+  retrieve $Duplicate from Statistics.HazardType
+    where [Name = $Name]
+    [id != $Hazard]
+    first;
+  if $Duplicate != empty then
+    show message 'A hazard type with this name already exists. If it was removed, restore it from the list below.' type Error;
+    return false;
+  end if;
+  retrieve $All from Statistics.HazardType;
+  $Count = count $All;
+  change $Hazard (Name = $Name, SortOrder = $Count + 1);
+  commit $Hazard;
+  $HazardCount = create Statistics.HazardCount (CaseCount = 0, HazardCount_MonthlyReport = $Report, HazardCount_HazardType = $Hazard);
+  commit $HazardCount;
+  close page;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_HazardType_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Creates a new global contractor and selects it on the report category.
+ * 
+ * @param $Contractor The new contractor object
+ * @param $Report The monthly report
+ */
+create or modify microflow Statistics.ACT_Contractor_SaveNew (
+  $Contractor: Statistics.Contractor,
+  $Report: Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Report/Workforce'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  @caption 'Report is view-only?'
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  declare $Name String = trim($Contractor/Name);
+  @caption 'Name required?'
+  if $Name = '' then
+    show message 'Enter a contractor name.' type Error;
+    return false;
+  end if;
+  @caption 'Category required?'
+  if $Contractor/Category = empty then
+    show message 'Select a contractor category.' type Error;
+    return false;
+  end if;
+  retrieve $Duplicate from Statistics.Contractor
+    where [Name = $Name]
+    [id != $Contractor]
+    first;
+  @caption 'Duplicate contractor?'
+  if $Duplicate != empty then
+    show message 'A contractor with this name already exists. If it was removed, restore it from the list below.' type Error;
+    return false;
+  end if;
+  change $Contractor (Name = $Name);
+  commit $Contractor;
+  @caption 'Add to selected category'
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.Civil then
+    retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+    add $Contractor to $Civil;
+    change $Report (Statistics.MonthlyReport_Civil = $Civil);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.ETC then
+    retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+    add $Contractor to $ETC;
+    change $Report (Statistics.MonthlyReport_ETC = $ETC);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.MEP then
+    retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+    add $Contractor to $MEP;
+    change $Report (Statistics.MonthlyReport_MEP = $MEP);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.SPL then
+    retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+    add $Contractor to $SPL;
+    change $Report (Statistics.MonthlyReport_SPL = $SPL);
+  end if;
+  if $Contractor/Category = Statistics.ENUM_ContractorCategory.Security then
+    retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+    add $Contractor to $Security;
+    change $Report (Statistics.MonthlyReport_Security = $Security);
+  end if;
+  commit $Report;
+  call microflow Statistics.ACT_Workforce_SyncContractors(Report = $Report);
+  close page;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Contractor_SaveNew to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Popup for adding an officer-defined lagging or leading indicator.
+ */
+create or modify page Statistics.Indicator_NewEdit folder 'Report/Lagging' (
+  Title: 'Add Indicator',
+  Layout: Atlas_Core.PopupLayout,
+  PopupWidth: 600,
+  Params: ( $IndicatorDefinition: Statistics.IndicatorDefinition, $MonthlyReport: Statistics.MonthlyReport )
+) {
+  layoutgrid lgIndicatorPopup (Width: FixedWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvIndicator (DataSource: $IndicatorDefinition, ReadOnlyStyle: Control) {
+          -- Context: $currentObject (Statistics.IndicatorDefinition)
+          textbox txtIndicatorName (Label: 'Indicator Name', Attribute: Name)
+          checkbox cbAllowDecimals (Label: 'Allow decimals', Attribute: AllowDecimals)
+          radiobuttons rbSection (
+            Label: 'Category',
+            Attribute: LeadingSection,
+            Visible: $currentObject/IndicatorType = Statistics.ENUM_IndicatorType.Leading
+          )
+          container cntAddButtons (Class: 'stat-add-buttons') {
+            actionbutton btnSaveIndicator (
+              Caption: 'Add Indicator',
+              Action: call microflow Statistics.ACT_Indicator_SaveNew(Definition = $IndicatorDefinition, Report = $MonthlyReport),
+              ButtonStyle: Primary
+            )
+            actionbutton btnCancelIndicator (Caption: 'Cancel', Action: close page)
+          }
+          dynamictext txtActiveIndicatorHeading (Content: 'In use', RenderMode: H5)
+          listview lvActiveIndicator (DataSource: database from Statistics.IndicatorDefinition where [IndicatorType = $currentObject/IndicatorType and IsSystem = false and IsActive = true] sort by SortOrder asc, PageSize: 200, Class: 'stat-manage-list') {
+            container cntActiveIndicatorRow (Class: 'stat-metric-row') {
+              dynamictext txtActiveIndicatorName (Content: '{1}', ContentParams: ({1} = Name))
+              actionbutton btnActiveIndicator (Caption: 'Remove', Action: call microflow Statistics.ACT_Indicator_SetActive(Indicator = $currentObject, Report = $MonthlyReport, Active = false) with (Confirmation: 'Remove this indicator for everyone? Values already entered are kept, and you can restore it here.', ProceedCaption: 'Remove'), ButtonStyle: Danger)
+            }
+          }
+          dynamictext txtRemovedIndicatorHeading (Content: 'Removed', RenderMode: H5)
+          listview lvRemovedIndicator (DataSource: database from Statistics.IndicatorDefinition where [IndicatorType = $currentObject/IndicatorType and IsSystem = false and IsActive = false] sort by SortOrder asc, PageSize: 200, Class: 'stat-manage-list') {
+            container cntRemovedIndicatorRow (Class: 'stat-metric-row') {
+              dynamictext txtRemovedIndicatorName (Content: '{1}', ContentParams: ({1} = Name))
+              actionbutton btnRemovedIndicator (Caption: 'Restore', Action: call microflow Statistics.ACT_Indicator_SetActive(Indicator = $currentObject, Report = $MonthlyReport, Active = true), ButtonStyle: Default)
+            }
+          }
+        }
+      }
+    }
+  }
+};
+
+grant view on page Statistics.Indicator_NewEdit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+create or modify page Statistics.HazardType_NewEdit folder 'Report/Highlights' (
+  Title: 'Add Hazard Type',
+  Layout: Atlas_Core.PopupLayout,
+  PopupWidth: 600,
+  Params: ( $HazardType: Statistics.HazardType, $MonthlyReport: Statistics.MonthlyReport )
+) {
+  layoutgrid lgHazardPopup (Width: FixedWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvHazard (DataSource: $HazardType, ReadOnlyStyle: Control) {
+          -- Context: $currentObject (Statistics.HazardType)
+          textbox txtHazardName (Label: 'Hazard Type', Attribute: Name)
+          container cntAddButtons (Class: 'stat-add-buttons') {
+            actionbutton btnSaveHazard (
+              Caption: 'Add',
+              Action: call microflow Statistics.ACT_HazardType_SaveNew(Hazard = $HazardType, Report = $MonthlyReport),
+              ButtonStyle: Primary
+            )
+            actionbutton btnCancelHazard (Caption: 'Cancel', Action: close page)
+          }
+          dynamictext txtActiveHazardHeading (Content: 'In use', RenderMode: H5)
+          listview lvActiveHazard (DataSource: database from Statistics.HazardType where [IsActive = true] sort by SortOrder asc, PageSize: 200, Class: 'stat-manage-list') {
+            container cntActiveHazardRow (Class: 'stat-metric-row') {
+              dynamictext txtActiveHazardName (Content: '{1}', ContentParams: ({1} = Name))
+              actionbutton btnActiveHazard (Caption: 'Remove', Action: call microflow Statistics.ACT_HazardType_SetActive(Hazard = $currentObject, Report = $MonthlyReport, Active = false) with (Confirmation: 'Remove this hazard type for everyone? Counts already entered are kept, and you can restore it here.', ProceedCaption: 'Remove'), ButtonStyle: Danger)
+            }
+          }
+          dynamictext txtRemovedHazardHeading (Content: 'Removed', RenderMode: H5)
+          listview lvRemovedHazard (DataSource: database from Statistics.HazardType where [IsActive = false] sort by SortOrder asc, PageSize: 200, Class: 'stat-manage-list') {
+            container cntRemovedHazardRow (Class: 'stat-metric-row') {
+              dynamictext txtRemovedHazardName (Content: '{1}', ContentParams: ({1} = Name))
+              actionbutton btnRemovedHazard (Caption: 'Restore', Action: call microflow Statistics.ACT_HazardType_SetActive(Hazard = $currentObject, Report = $MonthlyReport, Active = true), ButtonStyle: Default)
+            }
+          }
+        }
+      }
+    }
+  }
+};
+
+grant view on page Statistics.HazardType_NewEdit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+/**
+ * Popup for creating a global contractor and selecting its category.
+ */
+create or modify page Statistics.Contractor_NewEdit folder 'Report/Workforce' (
+  Title: 'Add Contractor',
+  Layout: Atlas_Core.PopupLayout,
+  PopupWidth: 600,
+  Params: ( $Contractor: Statistics.Contractor, $MonthlyReport: Statistics.MonthlyReport )
+) {
+  layoutgrid lgContractorPopup (Width: FixedWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvContractor (DataSource: $Contractor, ReadOnlyStyle: Control) {
+          -- Context: $currentObject (Statistics.Contractor)
+          textbox txtName (Label: 'Contractor Name', Attribute: Name)
+          combobox cbCategory (Label: 'Category', Attribute: Category)
+          container cntAddButtons (Class: 'stat-add-buttons') {
+            actionbutton btnSaveContractor (
+              Caption: 'Add Contractor',
+              Action: call microflow Statistics.ACT_Contractor_SaveNew(Contractor = $Contractor, Report = $MonthlyReport),
+              ButtonStyle: Primary
+            )
+            actionbutton btnCancelContractor (Caption: 'Cancel', Action: close page)
+          }
+          dynamictext txtActiveContractorHeading (Content: 'In use', RenderMode: H5)
+          listview lvActiveContractor (DataSource: database from Statistics.Contractor where [IsActive = true] sort by Category asc, Name asc, PageSize: 200, Class: 'stat-manage-list') {
+            container cntActiveContractorRow (Class: 'stat-metric-row') {
+              dynamictext txtActiveContractorName (Content: '{1} ({2})', ContentParams: ({1} = Name, {2} = Category))
+              actionbutton btnActiveContractor (Caption: 'Remove', Action: call microflow Statistics.ACT_Contractor_SetActive(Contractor = $currentObject, Report = $MonthlyReport, Active = false) with (Confirmation: 'Remove this contractor for everyone? Reports with entries keep it, and you can restore it here.', ProceedCaption: 'Remove'), ButtonStyle: Danger)
+            }
+          }
+          dynamictext txtRemovedContractorHeading (Content: 'Removed', RenderMode: H5)
+          listview lvRemovedContractor (DataSource: database from Statistics.Contractor where [IsActive = false] sort by Category asc, Name asc, PageSize: 200, Class: 'stat-manage-list') {
+            container cntRemovedContractorRow (Class: 'stat-metric-row') {
+              dynamictext txtRemovedContractorName (Content: '{1} ({2})', ContentParams: ({1} = Name, {2} = Category))
+              actionbutton btnRemovedContractor (Caption: 'Restore', Action: call microflow Statistics.ACT_Contractor_SetActive(Contractor = $currentObject, Report = $MonthlyReport, Active = true), ButtonStyle: Default)
+            }
+          }
+        }
+      }
+    }
+  }
+};
+
+grant view on page Statistics.Contractor_NewEdit to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+alter page Statistics.Form1_Workforce {
+  replace cbCivil with {
+                combobox cbCivil (
+                  Label: 'Civil',
+                  Association: MonthlyReport_Civil,
+                  DataSource: database from Statistics.Contractor where [Category = 'Civil' and (IsActive = true or Statistics.MonthlyReport_Civil/Statistics.MonthlyReport = $currentObject)] sort by Name asc,
+                  CaptionAttribute: Name,
+                  OnChange: call microflow Statistics.ACT_Workforce_SyncContractors(Report = $currentObject),
+                  Editable: $currentObject/CanEdit
+                )
+  };
+  replace cbETC with {
+                combobox cbETC (
+                  Label: 'ETC',
+                  Association: MonthlyReport_ETC,
+                  DataSource: database from Statistics.Contractor where [Category = 'ETC' and (IsActive = true or Statistics.MonthlyReport_ETC/Statistics.MonthlyReport = $currentObject)] sort by Name asc,
+                  CaptionAttribute: Name,
+                  OnChange: call microflow Statistics.ACT_Workforce_SyncContractors(Report = $currentObject),
+                  Editable: $currentObject/CanEdit
+                )
+  };
+  replace cbMEP with {
+                combobox cbMEP (
+                  Label: 'MEP',
+                  Association: MonthlyReport_MEP,
+                  DataSource: database from Statistics.Contractor where [Category = 'MEP' and (IsActive = true or Statistics.MonthlyReport_MEP/Statistics.MonthlyReport = $currentObject)] sort by Name asc,
+                  CaptionAttribute: Name,
+                  OnChange: call microflow Statistics.ACT_Workforce_SyncContractors(Report = $currentObject),
+                  Editable: $currentObject/CanEdit
+                )
+  };
+  replace cbSPL with {
+                combobox cbSPL (
+                  Label: 'SPL',
+                  Association: MonthlyReport_SPL,
+                  DataSource: database from Statistics.Contractor where [Category = 'SPL' and (IsActive = true or Statistics.MonthlyReport_SPL/Statistics.MonthlyReport = $currentObject)] sort by Name asc,
+                  CaptionAttribute: Name,
+                  OnChange: call microflow Statistics.ACT_Workforce_SyncContractors(Report = $currentObject),
+                  Editable: $currentObject/CanEdit
+                )
+  };
+  replace cbSecurity with {
+                combobox cbSecurity (
+                  Label: 'Security',
+                  Association: MonthlyReport_Security,
+                  DataSource: database from Statistics.Contractor where [Category = 'Security' and (IsActive = true or Statistics.MonthlyReport_Security/Statistics.MonthlyReport = $currentObject)] sort by Name asc,
+                  CaptionAttribute: Name,
+                  OnChange: call microflow Statistics.ACT_Workforce_SyncContractors(Report = $currentObject),
+                  Editable: $currentObject/CanEdit
+                )
+  };
+};

@@ -2,6 +2,14 @@
 
 Entries dated before 2026-12-28 are in [FINDINGS-archive.md](FINDINGS-archive.md).
 
+## 2026-12-31 T15: Add popups with remove and restore
+
+- A popup does not reload the page under it: every save needs `change $Report () refresh` before `close page`.
+- Deleting an app copy while its `mxcli run --detach` is live removes its state file; stop it first, or kill the mxcli, mxbuild and java processes on those ports.
+- `statistics-t15-h*.mdl` are one-time patches.
+- Browser check on a copy (test login with the Administrator role): add, remove, restore for all three. Not checked: an officer login.
+- Gates: docker check 0 errors; lint 0 errors, 506 warnings (+22), 1054 info; report 6/100; tests 52/52.
+
 ## 2026-12-31 T15: metric popup and dashboard grouping
 
 - A gallery text filter needs `attrChoice: 'linked'` with `attributes: [...]`; `Attribute:` is accepted and silently dropped.

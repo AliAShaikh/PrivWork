@@ -101,3 +101,6 @@
 - 2026-12-31 T15: Highlight images stay limited to 1920 px; click opens the image full size; Mendix's Marketplace Carousel widget is installed (replaces the grid) — confirmed by user: yes
 - 2026-12-31 T15: The app user role EHSOfficer has the module role Statistics.EHSOfficer_toswap (added by the user in Studio Pro; project security, this project only) — confirmed by user: yes
 - 2026-12-31 T15: Add Metric is a popup with a search box on the metric name; dashboard indicator names are right aligned and grouped as on Forms 2 and 3 (Health & Safety, Environmental & Social) — confirmed by user: yes
+- 2026-12-31 T15: The Add Indicator, Add Hazard Type and Add Contractor windows are popups with Remove on their entries — confirmed by user: yes
+- 2026-12-31 T15 assumption: Remove retires the entry system wide (IsActive = false, nothing deleted) and can be undone with Restore; system indicators (used for TRIR/LTIFR) cannot be removed; officers may remove seeded entries too — confirmed by user: no
+- 2026-12-31 T15 assumption: A removed indicator or hazard type still shows on a report that holds a figure for it; a removed contractor stays on reports with headcount or man hours and is not carried into new reports — confirmed by user: no
