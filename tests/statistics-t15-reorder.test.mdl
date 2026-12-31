@@ -1,0 +1,37 @@
+mdl 1;
+
+/**
+ * @test Dropping rows swaps only those indicators, and the form lists follow the new order
+ * @expect $Result = true
+ * @expect $FirstCode = 'LTI'
+ * @expect $SecondCode = 'F'
+ * @expect $ThirdCode = 'LTD'
+ * @expect $ListHead = 'LTI'
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Report = create Statistics.MonthlyReport (
+  ReportMonth = 5, ReportYear = 2050,
+  PeriodStart = parseDateTimeUTC('2050-05-01', 'yyyy-MM-dd'),
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $Report without events;
+call microflow Statistics.SUB_Report_EnsureRows(Report = $Report);
+$Form = create Statistics.IndicatorForm (IndicatorType = Statistics.ENUM_IndicatorType.Lagging, NewOrder = 'LTI|F|');
+$Result = call microflow Statistics.ACT_Indicator_Reorder(Form = $Form, Report = $Report);
+retrieve $Definitions from Statistics.IndicatorDefinition
+  where IndicatorType = Statistics.ENUM_IndicatorType.Lagging
+  sort by SortOrder asc;
+$First = head $Definitions;
+declare $FirstCode String = $First/Code;
+$Rest = tail $Definitions;
+$Second = head $Rest;
+declare $SecondCode String = $Second/Code;
+$Rest2 = tail $Rest;
+$Third = head $Rest2;
+declare $ThirdCode String = $Third/Code;
+$Values = call microflow Statistics.DS_Lagging_Values(Report = $Report);
+$HeadValue = head $Values;
+retrieve $HeadDefinition from $HeadValue/Statistics.IndicatorValue_IndicatorDefinition;
+declare $ListHead String = $HeadDefinition/Code;
+/

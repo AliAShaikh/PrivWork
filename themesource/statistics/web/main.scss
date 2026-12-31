@@ -354,3 +354,47 @@
     justify-content: space-between;
     gap: 8px;
 }
+
+// Reordering rows (Drag sort widget): a grip on the far left and a line where the row will land.
+.stat-grid-head > .stat-drag-space,
+.stat-grid-row > .stat-drag-handle {
+    flex: 0 0 18px;
+}
+
+.stat-grid-row > .stat-drag-handle {
+    color: #a0a4ab;
+    font-size: 18px;
+    text-align: center;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+.stat-grid-row > .stat-row-key {
+    display: none;
+}
+
+.stat-drag-active {
+    cursor: grabbing;
+    user-select: none;
+
+    .stat-drag-handle {
+        cursor: grabbing;
+    }
+}
+
+.stat-grid-list.mx-listview > ul > li {
+    border-top: 2px solid transparent;
+
+    &.stat-dragging {
+        opacity: 0.5;
+    }
+
+    &.stat-drop-before {
+        border-top-color: $brand-primary;
+    }
+
+    &.stat-drop-after {
+        border-bottom: 2px solid $brand-primary;
+    }
+}

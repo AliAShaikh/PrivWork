@@ -1,0 +1,11 @@
+{
+  "name": "drag-sort",
+  "widgetName": "DragSort",
+  "version": "1.0.0",
+  "description": "Reorder rows by dragging their handle",
+  "license": "Apache-2.0",
+  "config": { "projectPath": "./tests/testProject", "mendixHost": "http://localhost:8080", "developmentPort": 3000 },
+  "packagePath": "statistics.widget",
+  "scripts": { "build": "pluggable-widgets-tools build:web" },
+  "devDependencies": { "@mendix/pluggable-widgets-tools": "^10.24.0" }
+}
