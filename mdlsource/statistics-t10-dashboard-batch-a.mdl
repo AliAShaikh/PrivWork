@@ -1,0 +1,7 @@
+mdl 1;
+
+-- Run before statistics-t10-dashboard-header.mdl, which fills the new attribute.
+alter entity Statistics."DashboardHeader" add attribute if not exists "PeriodCaption": String(100);
+
+grant create, delete, read *, write * on entity Statistics."DashboardHeader" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."DashboardHeader" to Statistics."EHSOfficer_toswap";

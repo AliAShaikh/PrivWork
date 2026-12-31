@@ -1,0 +1,10 @@
+mdl 1;
+
+-- One-time patch: month dropdown in Start monthly entry.
+alter page Statistics.ReportSelection_New {
+  replace txtMonth with {
+    combobox cbEntryMonth (Label: 'Reporting month', Association: ReportSelection_MonthOption, DataSource: microflow Statistics.DS_ReportSelection_MonthOptions(ReportSelection = $currentObject), CaptionAttribute: Caption, OnChange: call microflow Statistics.ACT_ReportSelection_MonthPicked(ReportSelection = $currentObject), ariaRequired: true)
+  };
+  drop txtYear;
+  set (Content: 'Select one of the sites chosen on the dashboard and the reporting month.') on txtHelp;
+};

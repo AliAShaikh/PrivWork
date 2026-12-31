@@ -1,0 +1,39 @@
+mdl 1;
+
+-- One-time patch: KPI legend and the compact progress table for more than 3 sites.
+alter page Statistics.Home_Statistics {
+  insert after lvDashboardSummaries {
+    container ctKpiLegend (Class: 'mx-spacing-bottom-medium') {
+      dynamictext txtLegendTitle (Content: 'KPI legend:', Class: 'mx-spacing-right-small')
+      dynamictext txtLegendOnTarget (Content: 'On target', Class: 'label label-success mx-spacing-right-small')
+      dynamictext txtLegendReview (Content: 'Review', Class: 'label label-warning mx-spacing-right-small')
+      dynamictext txtLegendAttention (Content: 'Immediate attention', Class: 'label label-danger mx-spacing-right-small')
+      dynamictext txtLegendNotConfigured (Content: 'Not configured', Class: 'label label-default')
+    }
+  };
+  set (Visible: $currentObject/SelectedSiteCount = empty or $currentObject/SelectedSiteCount <= 3) on lvProgress;
+  insert after lvProgress {
+    container ctProgressCompact (Visible: $currentObject/SelectedSiteCount != empty and $currentObject/SelectedSiteCount > 3) {
+      layoutgrid lgCompactHead {
+        row {
+          column (DesktopWidth: 4) { dynamictext cmpHSite (Content: 'Site (report status)', RenderMode: H5) }
+          column (DesktopWidth: 2) { dynamictext cmpHWorkforce (Content: 'Workforce', RenderMode: H5) }
+          column (DesktopWidth: 2) { dynamictext cmpHLagging (Content: 'Lagging', RenderMode: H5) }
+          column (DesktopWidth: 2) { dynamictext cmpHLeading (Content: 'Leading', RenderMode: H5) }
+          column (DesktopWidth: 2) { dynamictext cmpHHighlights (Content: 'Highlights', RenderMode: H5) }
+        }
+      }
+      listview lvProgressCompact (DataSource: microflow Statistics.DS_Dashboard_ProgressRows(Selection = $currentObject), PageSize: 100) {
+        layoutgrid lgCompactRow {
+          row {
+            column (DesktopWidth: 4) { dynamictext cmpVSite (Content: '{1} ({2})', ContentParams: ({1} = SiteName, {2} = ReportStatus)) }
+            column (DesktopWidth: 2) { dynamictext cmpVWorkforce (Content: '{1}', ContentParams: ({1} = WorkforceStatus)) }
+            column (DesktopWidth: 2) { dynamictext cmpVLagging (Content: '{1}', ContentParams: ({1} = LaggingStatus)) }
+            column (DesktopWidth: 2) { dynamictext cmpVLeading (Content: '{1}', ContentParams: ({1} = LeadingStatus)) }
+            column (DesktopWidth: 2) { dynamictext cmpVHighlights (Content: '{1}', ContentParams: ({1} = HighlightsStatus)) }
+          }
+        }
+      }
+    }
+  };
+};

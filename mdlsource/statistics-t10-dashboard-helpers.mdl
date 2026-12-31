@@ -1,0 +1,114 @@
+mdl 1;
+
+/** Project and site labels plus read-only status for the dashboard header. */
+create or modify non-persistent entity Statistics."DashboardHeader" (
+  "ProjectCode": String(200),
+  "ProjectName": String(200),
+  "ProjectStatus": String(50),
+  "SiteCaption": String(200),
+  "PMName": String(200),
+  "EHSMIPName": String(200),
+  "CanStartMonthlyEntry": Boolean
+);
+
+/** One row per selected site, including sites without a report for the selected month. */
+@Position(977, 298)
+create or modify non-persistent entity Statistics."DashboardProgress" (
+  "SiteName": String(200),
+  "ReportStatus": String(50),
+  "WorkforceStatus": String(50),
+  "LaggingStatus": String(50),
+  "LeadingStatus": String(50),
+  "HighlightsStatus": String(50),
+  "HasReport": Boolean
+);
+
+create or modify association Statistics."DashboardProgress_SiteProfile"
+  from Statistics."DashboardProgress" to Training."SiteProfile"
+  type Reference;
+
+create or modify association Statistics."DashboardProgress_MonthlyReport"
+  from Statistics."DashboardProgress" to Statistics."MonthlyReport"
+  type Reference;
+
+/** One KPI card row for a reporting scope and period. */
+create or modify non-persistent entity Statistics."DashboardSummary" (
+  "ScopeLabel": String(100),
+  "PeriodLabel": String(100),
+  "ManHours": Decimal,
+  "Headcount": Decimal,
+  "TRIR": Decimal,
+  "LTIFR": Decimal,
+  "TRIRStatus": String(50),
+  "LTIFRStatus": String(50),
+  "HeadcountIncomplete": Boolean
+);
+
+/** Distinct selected contractor counts for the dashboard's reporting period. */
+create or modify non-persistent entity Statistics."DashboardCategoryCounts" (
+  "CivilCount": Integer,
+  "ETCCount": Integer,
+  "MEPCount": Integer,
+  "SPLCount": Integer,
+  "SecurityCount": Integer
+);
+
+/** Cumulative project-to-date values for one dashboard detail row. */
+create or modify non-persistent entity Statistics."DashboardDetailPTD" (
+  "SE": Decimal,
+  "Contractors": Decimal,
+  "Civil": Decimal,
+  "ETC": Decimal,
+  "MEP": Decimal,
+  "SPL": Decimal,
+  "Security": Decimal
+);
+
+/** One detail-report row with current-period values and a separate PTD object. */
+create or modify non-persistent entity Statistics."DashboardDetailRow" (
+  "RowLabel": String(200),
+  "Section": String(100),
+  "IndicatorType": Enumeration(Statistics."ENUM_IndicatorType"),
+  "SE": Decimal,
+  "Contractors": Decimal,
+  "Civil": Decimal,
+  "ETC": Decimal,
+  "MEP": Decimal,
+  "SPL": Decimal,
+  "Security": Decimal,
+  "PTDTotal": Decimal,
+  "IsRate": Boolean
+);
+
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDSE";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDContractors";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDCivil";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDETC";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDMEP";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDSPL";
+alter entity Statistics."DashboardDetailRow" drop attribute if exists "PTDSecurity";
+
+create or modify association Statistics."DashboardDetailRow_PTD"
+  from Statistics."DashboardDetailRow" to Statistics."DashboardDetailPTD"
+  type Reference;
+
+alter entity Statistics."DashboardDetailRow" set position (620, 2300);
+alter entity Statistics."DashboardDetailPTD" set position (1400, 2300);
+
+grant create, delete, read *, write * on entity Statistics."DashboardHeader" to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics."DashboardHeader" to Statistics.EHSOfficer_toswap;
+
+grant create, delete, read *, write * on entity Statistics."DashboardProgress" to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics."DashboardProgress" to Statistics.EHSOfficer_toswap;
+
+grant create, delete, read *, write * on entity Statistics."DashboardSummary" to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics."DashboardSummary" to Statistics.EHSOfficer_toswap;
+
+grant create, delete, read *, write * on entity Statistics."DashboardCategoryCounts" to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics."DashboardCategoryCounts" to Statistics.EHSOfficer_toswap;
+
+grant create, delete, read *, write * on entity Statistics."DashboardDetailPTD" to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics."DashboardDetailPTD" to Statistics.EHSOfficer_toswap;
+
+grant create, delete, read *, write * on entity Statistics."DashboardDetailRow" to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics."DashboardDetailRow" to Statistics.EHSOfficer_toswap;

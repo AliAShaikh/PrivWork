@@ -1,0 +1,108 @@
+mdl 1;
+
+/**
+ * Builds the dashboard's read-only project, contact and site-selection header.
+ */
+create or modify microflow Statistics.DS_Dashboard_Header (
+  $Selection: Statistics.DashboardSelection
+)
+returns Statistics.DashboardHeader
+folder 'Dashboard'
+begin
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  if $Project = empty then
+    return empty;
+  end if;
+
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where [Statistics.ProjectExt_CoreProject = $Project]
+    first;
+  retrieve $PM from Statistics.ProjectSiteContact
+    where [Statistics.ProjectSiteContact_Project = $Project]
+    [PersonType = Statistics.ENUM_PersonType.ProjectManager]
+    first;
+
+  declare $ProjectStatus String = 'Not configured';
+  declare $PMName String = 'Not configured';
+  declare $CanStart Boolean = false;
+  @caption 'Project details available?'
+  if $ProjectExt != empty then
+    @caption 'Project active?'
+    if $ProjectExt/Status = Statistics.ENUM_ProjectStatus.Active then
+      set $ProjectStatus = 'Active';
+      set $CanStart = $Selection/SelectedSiteCount > 0;
+    else
+      set $ProjectStatus = 'Inactive';
+    end if;
+  end if;
+  if $PM != empty then
+    set $PMName = $PM/FullName;
+  end if;
+
+  retrieve $AllSites from Training.SiteProfile
+    where [Training.SiteProfile_Project_Profile = $Project];
+  $AllSiteCount = count $AllSites;
+  retrieve $SelectedSites from $Selection/Statistics.DashboardSelection_SiteProfiles;
+  declare $SiteCaption String = 'Select sites';
+  declare $EHSMIPName String = 'Select a site';
+
+  @caption 'Any sites selected?'
+  if $Selection/SelectedSiteCount > 0 then
+    @caption 'Exactly one site?'
+    if $Selection/SelectedSiteCount = 1 then
+      $OnlySite = head $SelectedSites;
+      set $SiteCaption = $OnlySite/SiteName;
+      retrieve $EHSMIP from Statistics.ProjectSiteContact
+        where [Statistics.ProjectSiteContact_Site = $OnlySite]
+        [PersonType = Statistics.ENUM_PersonType.EHSMIP]
+        first;
+      if $EHSMIP != empty then
+        set $EHSMIPName = $EHSMIP/FullName;
+      else
+        set $EHSMIPName = 'Not configured';
+      end if;
+    else
+      set $SiteCaption = toString($Selection/SelectedSiteCount) + ' sites';
+      set $EHSMIPName = 'Multiple';
+    end if;
+    @caption 'All sites selected?'
+    if $Selection/SelectedSiteCount = $AllSiteCount then
+      set $SiteCaption = 'All sites (' + toString($AllSiteCount) + ')';
+    end if;
+  end if;
+
+  declare $FromMonth Integer = $Selection/ReportMonth;
+  declare $FromYear Integer = $Selection/ReportYear;
+  declare $ToMonth Integer = $Selection/ReportMonth;
+  declare $ToYear Integer = $Selection/ReportYear;
+  if $Selection/IsRangeMode then
+    set $FromMonth = $Selection/FromMonth;
+    set $FromYear = $Selection/FromYear;
+    set $ToMonth = $Selection/ToMonth;
+    set $ToYear = $Selection/ToYear;
+  end if;
+  declare $PeriodCaption String = '-';
+  @caption 'Valid reporting period?'
+  if $FromMonth != empty and $FromYear != empty and $ToMonth != empty and $ToYear != empty
+    and $FromMonth >= 1 and $FromMonth <= 12 and $ToMonth >= 1 and $ToMonth <= 12
+    and $FromYear >= 2000 and $ToYear >= 2000 then
+    set $PeriodCaption = formatDateTimeUTC(parseDateTimeUTC(toString($FromYear) + '-' + toString($FromMonth) + '-01', 'yyyy-M-dd'), 'MMM yyyy');
+    if $Selection/IsRangeMode then
+      set $PeriodCaption = $PeriodCaption + ' - ' + formatDateTimeUTC(parseDateTimeUTC(toString($ToYear) + '-' + toString($ToMonth) + '-01', 'yyyy-M-dd'), 'MMM yyyy');
+    end if;
+  end if;
+
+  $Header = create Statistics.DashboardHeader (
+    ProjectCode = $Project/Project_Order_No,
+    ProjectName = $Project/Project_Description,
+    ProjectStatus = $ProjectStatus,
+    SiteCaption = $SiteCaption,
+    PMName = $PMName,
+    EHSMIPName = $EHSMIPName,
+    CanStartMonthlyEntry = $CanStart,
+    PeriodCaption = $PeriodCaption
+  );
+  return $Header;
+end;
+
+grant execute on microflow Statistics.DS_Dashboard_Header to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;

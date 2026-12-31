@@ -1,0 +1,37 @@
+mdl 1;
+
+/**
+ * Returns all sites belonging to the selected project, subject to the optional project grant.
+ * Inactive project sites remain available for viewing existing reports.
+ */
+create or modify microflow Statistics.DS_Dashboard_SiteOptions (
+  $Selection: Statistics.DashboardSelection
+)
+returns list of Training.SiteProfile
+folder 'Dashboard'
+begin
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  $EmptySites = create list of Training.SiteProfile;
+  if $Project = empty then
+    return $EmptySites;
+  end if;
+
+  retrieve $Config from Statistics.ModuleConfig first;
+  @caption 'Project restriction enabled?'
+  if $Config != empty and $Config/RestrictAccessByProject then
+    retrieve $Grant from Statistics.OfficerProjectAccess
+      where [Statistics.OfficerProjectAccess_Account = '[%CurrentUser%]']
+      [Statistics.OfficerProjectAccess_CoreProject = $Project]
+      first;
+    if $Grant = empty then
+      return $EmptySites;
+    end if;
+  end if;
+
+  retrieve $Sites from Training.SiteProfile
+    where [Training.SiteProfile_Project_Profile = $Project]
+    sort by SiteName asc;
+  return $Sites;
+end;
+
+grant execute on microflow Statistics.DS_Dashboard_SiteOptions to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;

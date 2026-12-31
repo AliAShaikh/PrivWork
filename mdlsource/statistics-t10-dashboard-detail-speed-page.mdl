@@ -1,0 +1,81 @@
+mdl 1;
+
+-- One-time patch: run once after statistics-t10-dashboard-detail-sources.mdl.
+alter page Statistics.Home_Statistics {
+  drop widget lagHead;
+  drop widget lagRows;
+  drop widget leadTitle;
+  drop widget leadHead;
+  drop widget leadRows;
+  replace lagTitle with {
+    dataview dvDetailRows (DataSource: microflow Statistics.DS_Dashboard_Detail(Selection = $currentObject), ReadOnlyStyle: Control) {
+      dynamictext lagTitle (Content: 'Lagging indicators', RenderMode: H4)
+      layoutgrid lagHead {
+        row {
+            column (DesktopWidth: 3) { dynamictext lagHIndicator (Content: 'Indicator', RenderMode: H5) }
+            column (DesktopWidth: 1) { dynamictext lagHSE (Content: 'SE', RenderMode: H5) }
+            column (DesktopWidth: 2) { dynamictext lagHContractors (Content: 'Subcontractors', RenderMode: H5) }
+            column (DesktopWidth: 1) { dynamictext lagHCivil (Content: 'Civil', RenderMode: H5, Visible: $dvDashboard/ShowCivil) }
+            column (DesktopWidth: 1) { dynamictext lagHETC (Content: 'ETC', RenderMode: H5, Visible: $dvDashboard/ShowETC) }
+            column (DesktopWidth: 1) { dynamictext lagHMEP (Content: 'MEP', RenderMode: H5, Visible: $dvDashboard/ShowMEP) }
+            column (DesktopWidth: 1) { dynamictext lagHSPL (Content: 'SPL', RenderMode: H5, Visible: $dvDashboard/ShowSPL) }
+            column (DesktopWidth: 1) { dynamictext lagHSecurity (Content: 'Security', RenderMode: H5, Visible: $dvDashboard/ShowSecurity) }
+            column (DesktopWidth: 1) { dynamictext lagHPTDTotal (Content: 'PTD (Total)', RenderMode: H5) }
+        }
+      }
+      listview lagRows (DataSource: microflow Statistics.DS_Dashboard_LaggingRows(Detail = $currentObject), PageSize: 100) {
+        layoutgrid lagGrid {
+          row {
+            column (DesktopWidth: 3) {
+              dynamictext lagLabel (Content: '{1}', ContentParams: ({1} = $currentObject/RowLabel + (if $currentObject/IndicatorType = Statistics.ENUM_IndicatorType.Leading and $currentObject/Section != empty then ' (' + $currentObject/Section + ')' else '')))
+            }
+            column (DesktopWidth: 1) { dynamictext lagVSE (Content: '{1}', ContentParams: ({1} = SEText)) }
+            column (DesktopWidth: 2) { dynamictext lagVContractors (Content: '{1}', ContentParams: ({1} = ContractorsText)) }
+            column (DesktopWidth: 1) { dynamictext lagVCivil (Content: '{1}', ContentParams: ({1} = CivilText), Visible: $dvDashboard/ShowCivil) }
+            column (DesktopWidth: 1) { dynamictext lagVETC (Content: '{1}', ContentParams: ({1} = ETCText), Visible: $dvDashboard/ShowETC) }
+            column (DesktopWidth: 1) { dynamictext lagVMEP (Content: '{1}', ContentParams: ({1} = MEPText), Visible: $dvDashboard/ShowMEP) }
+            column (DesktopWidth: 1) { dynamictext lagVSPL (Content: '{1}', ContentParams: ({1} = SPLText), Visible: $dvDashboard/ShowSPL) }
+            column (DesktopWidth: 1) { dynamictext lagVSecurity (Content: '{1}', ContentParams: ({1} = SecurityText), Visible: $dvDashboard/ShowSecurity) }
+            column (DesktopWidth: 1) { dynamictext lagVPTDTotal (Content: '{1}', ContentParams: ({1} = PTDTotalText)) }
+          }
+        }
+      }
+      dynamictext leadTitle (Content: 'Leading indicators', RenderMode: H4)
+      layoutgrid leadHead {
+        row {
+            column (DesktopWidth: 3) { dynamictext leadHIndicator (Content: 'Indicator', RenderMode: H5) }
+            column (DesktopWidth: 1) { dynamictext leadHSE (Content: 'SE', RenderMode: H5) }
+            column (DesktopWidth: 2) { dynamictext leadHContractors (Content: 'Subcontractors', RenderMode: H5) }
+            column (DesktopWidth: 1) { dynamictext leadHCivil (Content: 'Civil', RenderMode: H5, Visible: $dvDashboard/ShowCivil) }
+            column (DesktopWidth: 1) { dynamictext leadHETC (Content: 'ETC', RenderMode: H5, Visible: $dvDashboard/ShowETC) }
+            column (DesktopWidth: 1) { dynamictext leadHMEP (Content: 'MEP', RenderMode: H5, Visible: $dvDashboard/ShowMEP) }
+            column (DesktopWidth: 1) { dynamictext leadHSPL (Content: 'SPL', RenderMode: H5, Visible: $dvDashboard/ShowSPL) }
+            column (DesktopWidth: 1) { dynamictext leadHSecurity (Content: 'Security', RenderMode: H5, Visible: $dvDashboard/ShowSecurity) }
+            column (DesktopWidth: 1) { dynamictext leadHPTDTotal (Content: 'PTD (Total)', RenderMode: H5) }
+        }
+      }
+      listview leadRows (DataSource: microflow Statistics.DS_Dashboard_LeadingRows(Detail = $currentObject), PageSize: 100) {
+        layoutgrid leadGrid {
+          row {
+            column (DesktopWidth: 3) {
+              dynamictext leadLabel (Content: '{1}', ContentParams: ({1} = $currentObject/RowLabel + (if $currentObject/IndicatorType = Statistics.ENUM_IndicatorType.Leading and $currentObject/Section != empty then ' (' + $currentObject/Section + ')' else '')))
+            }
+            column (DesktopWidth: 1) { dynamictext leadVSE (Content: '{1}', ContentParams: ({1} = SEText)) }
+            column (DesktopWidth: 2) { dynamictext leadVContractors (Content: '{1}', ContentParams: ({1} = ContractorsText)) }
+            column (DesktopWidth: 1) { dynamictext leadVCivil (Content: '{1}', ContentParams: ({1} = CivilText), Visible: $dvDashboard/ShowCivil) }
+            column (DesktopWidth: 1) { dynamictext leadVETC (Content: '{1}', ContentParams: ({1} = ETCText), Visible: $dvDashboard/ShowETC) }
+            column (DesktopWidth: 1) { dynamictext leadVMEP (Content: '{1}', ContentParams: ({1} = MEPText), Visible: $dvDashboard/ShowMEP) }
+            column (DesktopWidth: 1) { dynamictext leadVSPL (Content: '{1}', ContentParams: ({1} = SPLText), Visible: $dvDashboard/ShowSPL) }
+            column (DesktopWidth: 1) { dynamictext leadVSecurity (Content: '{1}', ContentParams: ({1} = SecurityText), Visible: $dvDashboard/ShowSecurity) }
+            column (DesktopWidth: 1) { dynamictext leadVPTDTotal (Content: '{1}', ContentParams: ({1} = PTDTotalText)) }
+          }
+        }
+      }
+    }
+  };
+  replace cbShowCivil with { checkbox cbShowCivil (Label: 'Civil column', Attribute: ShowCivil) };
+  replace cbShowETC with { checkbox cbShowETC (Label: 'ETC column', Attribute: ShowETC) };
+  replace cbShowMEP with { checkbox cbShowMEP (Label: 'MEP column', Attribute: ShowMEP) };
+  replace cbShowSPL with { checkbox cbShowSPL (Label: 'SPL column', Attribute: ShowSPL) };
+  replace cbShowSecurity with { checkbox cbShowSecurity (Label: 'Security column', Attribute: ShowSecurity) };
+};

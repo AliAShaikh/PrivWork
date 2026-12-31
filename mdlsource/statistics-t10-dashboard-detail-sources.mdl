@@ -1,0 +1,232 @@
+mdl 1;
+
+alter entity Statistics.DashboardDetailRow add attribute if not exists RowOrder: Integer;
+
+alter entity Statistics.DashboardDetailRow add attribute if not exists SEText: String(30);
+alter entity Statistics.DashboardDetailRow add attribute if not exists ContractorsText: String(30);
+alter entity Statistics.DashboardDetailRow add attribute if not exists CivilText: String(30);
+alter entity Statistics.DashboardDetailRow add attribute if not exists ETCText: String(30);
+alter entity Statistics.DashboardDetailRow add attribute if not exists MEPText: String(30);
+alter entity Statistics.DashboardDetailRow add attribute if not exists SPLText: String(30);
+alter entity Statistics.DashboardDetailRow add attribute if not exists SecurityText: String(30);
+alter entity Statistics.DashboardDetailRow add attribute if not exists PTDTotalText: String(30);
+
+/**
+ * Display text for one detail report cell.
+ *
+ * @param $Value The number, or empty when not reported
+ * @param $IsRate Rates use two decimals and show when inputs are awaited
+ */
+create or modify microflow Statistics.SUB_Dashboard_FormatValue (
+  $Value: Decimal,
+  $IsRate: Boolean
+)
+returns String
+folder 'Dashboard'
+begin
+  if $Value = empty then
+    if $IsRate then
+      return 'Awaiting inputs';
+    end if;
+    return '-';
+  end if;
+  if $IsRate then
+    return formatDecimal($Value, '#,##0.00');
+  end if;
+  return formatDecimal($Value, '#,##0.##');
+end;
+
+/**
+ * Adds each contractor to the target list once.
+ *
+ * @param $Target The list being collected
+ * @param $Source Contractors to add
+ */
+create or modify microflow Statistics.SUB_Dashboard_AddDistinct (
+  $Target: list of Statistics.Contractor,
+  $Source: list of Statistics.Contractor
+)
+folder 'Dashboard'
+begin
+  loop $Contractor in $Source
+  begin
+    $Known = contains $Contractor in $Target;
+    if not($Known) then
+      add $Contractor to $Target;
+    end if;
+  end loop;
+end;
+
+/**
+ * Counts the distinct contractors per category in submitted reports of the selected sites and period.
+ *
+ * @param $Selection The dashboard project, sites and reporting period
+ * @returns Counts for the contractor column toggles
+ */
+create or modify microflow Statistics.DS_Dashboard_CategoryCounts (
+  $Selection: Statistics.DashboardSelection
+)
+returns Statistics.DashboardCategoryCounts
+folder 'Dashboard'
+begin
+  $Counts = create Statistics.DashboardCategoryCounts (CivilCount = 0, ETCCount = 0, MEPCount = 0, SPLCount = 0, SecurityCount = 0);
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  retrieve $Sites from $Selection/Statistics.DashboardSelection_SiteProfiles;
+  @caption 'Project and sites selected?'
+  if $Project = empty or $Sites = empty then
+    return $Counts;
+  end if;
+
+  declare $FromMonth Integer = $Selection/ReportMonth;
+  declare $FromYear Integer = $Selection/ReportYear;
+  declare $ToMonth Integer = $Selection/ReportMonth;
+  declare $ToYear Integer = $Selection/ReportYear;
+  if $Selection/IsRangeMode then
+    set $FromMonth = $Selection/FromMonth;
+    set $FromYear = $Selection/FromYear;
+    set $ToMonth = $Selection/ToMonth;
+    set $ToYear = $Selection/ToYear;
+  end if;
+  @caption 'Valid reporting period?'
+  if $FromMonth = empty or $FromYear = empty or $ToMonth = empty or $ToYear = empty
+    or $FromMonth < 1 or $FromMonth > 12 or $ToMonth < 1 or $ToMonth > 12
+    or $FromYear < 2000 or $ToYear < 2000 then
+    return $Counts;
+  end if;
+  declare $FromDate DateTime = parseDateTimeUTC(toString($FromYear) + '-' + toString($FromMonth) + '-01', 'yyyy-M-dd');
+  declare $ToDate DateTime = parseDateTimeUTC(toString($ToYear) + '-' + toString($ToMonth) + '-01', 'yyyy-M-dd');
+  declare $AfterToDate DateTime = addMonthsUTC($ToDate, 1);
+
+  retrieve $Reports from Statistics.MonthlyReport
+    where [Statistics.MonthlyReport_CoreProject = $Project]
+    [Status = Statistics.ENUM_ReportStatus.Submitted]
+    [PeriodStart >= $FromDate]
+    [PeriodStart < $AfterToDate];
+  $AllCivil = create list of Statistics.Contractor;
+  $AllETC = create list of Statistics.Contractor;
+  $AllMEP = create list of Statistics.Contractor;
+  $AllSPL = create list of Statistics.Contractor;
+  $AllSecurity = create list of Statistics.Contractor;
+  loop $Report in $Reports
+  begin
+    retrieve $Site from $Report/Statistics.MonthlyReport_SiteProfile;
+    $SiteSelected = contains $Site in $Sites;
+    if $SiteSelected then
+      retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+      retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+      retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+      retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+      retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+      call microflow Statistics.SUB_Dashboard_AddDistinct(Target = $AllCivil, Source = $Civil);
+      call microflow Statistics.SUB_Dashboard_AddDistinct(Target = $AllETC, Source = $ETC);
+      call microflow Statistics.SUB_Dashboard_AddDistinct(Target = $AllMEP, Source = $MEP);
+      call microflow Statistics.SUB_Dashboard_AddDistinct(Target = $AllSPL, Source = $SPL);
+      call microflow Statistics.SUB_Dashboard_AddDistinct(Target = $AllSecurity, Source = $Security);
+    end if;
+  end loop;
+
+  $Civils = count $AllCivil;
+  $ETCs = count $AllETC;
+  $MEPs = count $AllMEP;
+  $SPLs = count $AllSPL;
+  $Securities = count $AllSecurity;
+  change $Counts (CivilCount = $Civils, ETCCount = $ETCs, MEPCount = $MEPs, SPLCount = $SPLs, SecurityCount = $Securities);
+  return $Counts;
+end;
+
+/** The calculated detail report: one calculation fills both tables. */
+@Position(210, 1500)
+create or modify non-persistent entity Statistics.DashboardDetail ();
+create or modify association Statistics.DashboardDetail_LaggingRow
+from Statistics.DashboardDetail to Statistics.DashboardDetailRow type ReferenceSet;
+create or modify association Statistics.DashboardDetail_LeadingRow
+from Statistics.DashboardDetail to Statistics.DashboardDetailRow type ReferenceSet;
+grant create, delete, read *, write * on entity Statistics.DashboardDetail to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics.DashboardDetail to Statistics.EHSOfficer_toswap;
+
+/**
+ * Calculates the Detail Report once and splits its rows into the two tables.
+ *
+ * @param $Selection The dashboard selection
+ */
+create or modify microflow Statistics.DS_Dashboard_Detail (
+  $Selection: Statistics.DashboardSelection
+)
+returns Statistics.DashboardDetail
+folder 'Dashboard'
+begin
+  $AllRows = call microflow Statistics.DS_Dashboard_DetailRows(Selection = $Selection);
+  $LaggingRows = create list of Statistics.DashboardDetailRow;
+  $LeadingRows = create list of Statistics.DashboardDetailRow;
+  declare $Position Integer = 0;
+  loop $Row in $AllRows
+  begin
+    set $Position = $Position + 1;
+    $TextSE = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/SE, IsRate = $Row/IsRate);
+    $TextContractors = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/Contractors, IsRate = $Row/IsRate);
+    $TextCivil = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/Civil, IsRate = $Row/IsRate);
+    $TextETC = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/ETC, IsRate = $Row/IsRate);
+    $TextMEP = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/MEP, IsRate = $Row/IsRate);
+    $TextSPL = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/SPL, IsRate = $Row/IsRate);
+    $TextSecurity = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/Security, IsRate = $Row/IsRate);
+    $TextPTDTotal = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Row/PTDTotal, IsRate = $Row/IsRate);
+    change $Row (
+      RowOrder = $Position,
+      SEText = $TextSE,
+      ContractorsText = $TextContractors,
+      CivilText = $TextCivil,
+      ETCText = $TextETC,
+      MEPText = $TextMEP,
+      SPLText = $TextSPL,
+      SecurityText = $TextSecurity,
+      PTDTotalText = $TextPTDTotal
+    );
+    if $Row/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+      add $Row to $LaggingRows;
+    else
+      add $Row to $LeadingRows;
+    end if;
+  end loop;
+  $Detail = create Statistics.DashboardDetail (
+    Statistics.DashboardDetail_LaggingRow = $LaggingRows,
+    Statistics.DashboardDetail_LeadingRow = $LeadingRows
+  );
+  return $Detail;
+end;
+
+/**
+ * Lagging table of the dashboard Detail Report, in report order.
+ *
+ * @param $Detail The calculated detail report
+ */
+create or modify microflow Statistics.DS_Dashboard_LaggingRows (
+  $Detail: Statistics.DashboardDetail
+)
+returns list of Statistics.DashboardDetailRow
+folder 'Dashboard'
+begin
+  retrieve $Rows from $Detail/Statistics.DashboardDetail_LaggingRow;
+  $Sorted = sort $Rows by RowOrder asc;
+  return $Sorted;
+end;
+
+/**
+ * Leading table of the dashboard Detail Report, in report order.
+ *
+ * @param $Detail The calculated detail report
+ */
+create or modify microflow Statistics.DS_Dashboard_LeadingRows (
+  $Detail: Statistics.DashboardDetail
+)
+returns list of Statistics.DashboardDetailRow
+folder 'Dashboard'
+begin
+  retrieve $Rows from $Detail/Statistics.DashboardDetail_LeadingRow;
+  $Sorted = sort $Rows by RowOrder asc;
+  return $Sorted;
+end;
+
+grant execute on microflow Statistics.DS_Dashboard_CategoryCounts to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+grant execute on microflow Statistics.DS_Dashboard_Detail to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+grant execute on microflow Statistics.DS_Dashboard_LaggingRows to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+grant execute on microflow Statistics.DS_Dashboard_LeadingRows to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;

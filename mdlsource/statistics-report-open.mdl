@@ -14,10 +14,13 @@ returns Statistics.ReportSelection
 folder 'Report'
 begin
   retrieve $Project from $DashboardSelection/Statistics.DashboardSelection_CoreProject;
-  $ReportSelection = create Statistics.ReportSelection (ReportSelection_CoreProject = $Project);
+  retrieve $Sites from $DashboardSelection/Statistics.DashboardSelection_SiteProfiles;
+  $ReportSelection = create Statistics.ReportSelection (
+    ReportSelection_CoreProject = $Project,
+    ReportSelection_AllowedSites = $Sites
+  );
   @caption 'Exactly one site?'
   if $DashboardSelection/SelectedSiteCount = 1 then
-    retrieve $Sites from $DashboardSelection/Statistics.DashboardSelection_SiteProfiles;
     $OnlySite = head $Sites;
     change $ReportSelection (ReportSelection_SiteProfile = $OnlySite);
   end if;

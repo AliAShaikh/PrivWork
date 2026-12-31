@@ -1,0 +1,152 @@
+mdl 1;
+
+/**
+ * @test Category counts are distinct across the period and ignore drafts and unselected sites
+ * @expect $OtherSite != empty
+ * @expect $Counts/CivilCount = 2
+ * @expect $Counts/ETCCount = 0
+ * @expect $Counts/SecurityCount = 0
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+retrieve $OtherSite from Training.SiteProfile
+  where [Training.SiteProfile_Project_Profile = $Project][SiteName != 'Islamabad Site']
+  first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+if $ProjectExt = empty then
+  $NewProjectExt = create Statistics.ProjectExt (StartDate = parseDateTimeUTC('2048-01-01', 'yyyy-MM-dd'), ProjectExt_CoreProject = $Project);
+  commit $NewProjectExt without events;
+else
+  change $ProjectExt (StartDate = parseDateTimeUTC('2048-01-01', 'yyyy-MM-dd'));
+  commit $ProjectExt without events;
+end if;
+$A = create Statistics.Contractor (Name = 'T10 count A', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
+commit $A without events;
+$B = create Statistics.Contractor (Name = 'T10 count B', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
+commit $B without events;
+$C = create Statistics.Contractor (Name = 'T10 count C', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
+commit $C without events;
+$D = create Statistics.Contractor (Name = 'T10 count D', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
+commit $D without events;
+$ListA = create list of Statistics.Contractor;
+add $A to $ListA;
+$ListAB = create list of Statistics.Contractor;
+add $A to $ListAB;
+$ListC = create list of Statistics.Contractor;
+add $C to $ListC;
+$ListD = create list of Statistics.Contractor;
+add $D to $ListD;
+add $B to $ListAB;
+$R1 = create Statistics.MonthlyReport (
+  ReportMonth = 1, ReportYear = 2048,
+  PeriodStart = parseDateTimeUTC('2048-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R1 without events;
+change $R1 (MonthlyReport_Civil = $ListA) commit without events;
+$R2 = create Statistics.MonthlyReport (
+  ReportMonth = 2, ReportYear = 2048,
+  PeriodStart = parseDateTimeUTC('2048-02-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R2 without events;
+change $R2 (MonthlyReport_Civil = $ListAB) commit without events;
+$R3 = create Statistics.MonthlyReport (
+  ReportMonth = 3, ReportYear = 2048,
+  PeriodStart = parseDateTimeUTC('2048-03-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Draft,
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R3 without events;
+change $R3 (MonthlyReport_Civil = $ListC) commit without events;
+$R4 = create Statistics.MonthlyReport (
+  ReportMonth = 1, ReportYear = 2048,
+  PeriodStart = parseDateTimeUTC('2048-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $OtherSite
+);
+commit $R4 without events;
+change $R4 (MonthlyReport_Civil = $ListD) commit without events;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 1, ReportYear = 2048,
+  DashboardSelection_CoreProject = $Project,
+  DashboardSelection_SiteProfiles = $Sites,
+  IsRangeMode = true, FromMonth = 1, FromYear = 2048, ToMonth = 3, ToYear = 2048
+);
+$Counts = call microflow Statistics.DS_Dashboard_CategoryCounts(Selection = $Selection);
+/
+
+/**
+ * @test Lagging and leading rows are separated, in report order
+ * @expect $LaggingHours != empty
+ * @expect $LaggingRate != empty
+ * @expect $LeadingHours = empty
+ * @expect $LeadingWalks != empty
+ * @expect $LaggingWalks = empty
+ * @expect $FirstLagging/RowLabel = 'Hours Worked'
+ * @expect $LaggingRate/SEText = 'Awaiting inputs'
+ * @expect $LaggingHours/CivilText = '-'
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+retrieve $OtherSite from Training.SiteProfile
+  where [Training.SiteProfile_Project_Profile = $Project][SiteName != 'Islamabad Site']
+  first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+if $ProjectExt = empty then
+  $NewProjectExt = create Statistics.ProjectExt (StartDate = parseDateTimeUTC('2049-01-01', 'yyyy-MM-dd'), ProjectExt_CoreProject = $Project);
+  commit $NewProjectExt without events;
+else
+  change $ProjectExt (StartDate = parseDateTimeUTC('2049-01-01', 'yyyy-MM-dd'));
+  commit $ProjectExt without events;
+end if;
+$None = create list of Statistics.Contractor;
+$R1 = create Statistics.MonthlyReport (
+  ReportMonth = 1, ReportYear = 2049,
+  PeriodStart = parseDateTimeUTC('2049-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R1 without events;
+change $R1 (MonthlyReport_Civil = $None) commit without events;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 1, ReportYear = 2049,
+  DashboardSelection_CoreProject = $Project,
+  DashboardSelection_SiteProfiles = $Sites,
+  ShowCivil = true
+);
+$Detail = call microflow Statistics.DS_Dashboard_Detail(Selection = $Selection);
+$Lagging = call microflow Statistics.DS_Dashboard_LaggingRows(Detail = $Detail);
+$Leading = call microflow Statistics.DS_Dashboard_LeadingRows(Detail = $Detail);
+$FirstLagging = head($Lagging);
+$LaggingHours = find $Lagging by RowLabel = 'Hours Worked';
+$LaggingRate = find $Lagging by RowLabel = 'TRIR';
+$LeadingHours = find $Leading by RowLabel = 'Hours Worked';
+$LeadingWalks = find $Leading by RowLabel = 'Number of TBT by EHS/Supervisor';
+$LaggingWalks = find $Lagging by RowLabel = 'Number of TBT by EHS/Supervisor';
+/
+
+/**
+ * @test Detail cells use thousands separators, two-decimal rates and placeholders
+ * @expect $Hours = '100,000'
+ * @expect $Training = '12.5'
+ * @expect $Rate = '2.00'
+ * @expect $NoRate = 'Awaiting inputs'
+ * @expect $NoCount = '-'
+ */
+$Hours = call microflow Statistics.SUB_Dashboard_FormatValue(Value = 100000.0, IsRate = false);
+$Training = call microflow Statistics.SUB_Dashboard_FormatValue(Value = 12.5, IsRate = false);
+$Rate = call microflow Statistics.SUB_Dashboard_FormatValue(Value = 2.0, IsRate = true);
+$NoRate = call microflow Statistics.SUB_Dashboard_FormatValue(Value = empty, IsRate = true);
+$NoCount = call microflow Statistics.SUB_Dashboard_FormatValue(Value = empty, IsRate = false);
+/

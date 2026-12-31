@@ -1,0 +1,571 @@
+mdl 1;
+
+-- T10 batch D: Project Cumulative PTD card and Safe Man Hours reset by a lost time injury.
+-- Run after: RENAME MICROFLOW Statistics.SUB_Dashboard_ReportsSinceFatality TO SUB_Dashboard_ReportsSinceLTI
+alter entity Statistics."DashboardSummary" add attribute if not exists "TRIRCases": Decimal;
+alter entity Statistics."DashboardSummary" add attribute if not exists "LTICases": Decimal;
+alter entity Statistics."DashboardSummary" add attribute if not exists "IsCumulative": Boolean default false;
+
+grant create, delete, read *, write * on entity Statistics."DashboardSummary" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."DashboardSummary" to Statistics."EHSOfficer_toswap";
+
+/**
+ * The reports of the months after the last month with a lost time injury (indicator LTC or F) in any group
+ * at any of the given reports. All reports when there was none. Deselected contractor categories don't count.
+ */
+create or modify microflow Statistics.SUB_Dashboard_ReportsSinceLTI (
+  $Project: Core.Project_Profile,
+  $Reports: List of Statistics.MonthlyReport
+)
+returns List of Statistics.MonthlyReport
+folder 'Dashboard'
+begin
+  retrieve $Values from Statistics.IndicatorValue
+    where [Statistics.IndicatorValue_IndicatorDefinition/Statistics.IndicatorDefinition[Code = 'F' or Code = 'LTC']]
+    [Statistics.IndicatorValue_MonthlyReport/Statistics.MonthlyReport/Statistics.MonthlyReport_CoreProject = $Project];
+  declare $LastLTIMonth DateTime = empty;
+  loop $Value in $Values
+  begin
+    retrieve $Report from $Value/Statistics.IndicatorValue_MonthlyReport;
+    $Included = contains $Report in $Reports;
+    @merge(3080, 230)
+    if $Included then
+      retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+      retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+      retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+      retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+      retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+      $CivilCount = count $Civil;
+      $ETCCount = count $ETC;
+      $MEPCount = count $MEP;
+      $SPLCount = count $SPL;
+      $SecurityCount = count $Security;
+      declare $Injuries Decimal = (if $Value/SE = empty then 0 else $Value/SE)
+        + (if $CivilCount = 0 or $Value/Civil = empty then 0 else $Value/Civil)
+        + (if $ETCCount = 0 or $Value/ETC = empty then 0 else $Value/ETC)
+        + (if $MEPCount = 0 or $Value/MEP = empty then 0 else $Value/MEP)
+        + (if $SPLCount = 0 or $Value/SPL = empty then 0 else $Value/SPL)
+        + (if $SecurityCount = 0 or $Value/Security = empty then 0 else $Value/Security);
+      if $Injuries > 0 then
+        if $LastLTIMonth = empty or $Report/PeriodStart > $LastLTIMonth then
+          set $LastLTIMonth = $Report/PeriodStart;
+        end if;
+      end if;
+    end if;
+  end loop;
+  $Since = create list of Statistics.MonthlyReport;
+  loop $Candidate in $Reports
+  begin
+    @merge(500, 130)
+    if $LastLTIMonth = empty or $Candidate/PeriodStart > $LastLTIMonth then
+      add $Candidate to $Since;
+    end if;
+  end loop;
+  return $Since;
+end;
+
+/**
+ * Aggregates submitted-report KPI values for one workforce scope or contractor category and a calendar period.
+ * Range headcount is averaged by month; PTD headcount uses the final month in the period.
+ */
+create or modify microflow Statistics.SUB_Dashboard_BuildSummary (
+  $CandidateReports: List of Statistics.MonthlyReport,
+  $Sites: List of Training.SiteProfile,
+  $Scope: String,
+  $ScopeLabel: String,
+  $PeriodLabel: String,
+  $FromDate: DateTime,
+  $ToDate: DateTime,
+  $AverageHeadcount: Boolean
+)
+returns Statistics.DashboardSummary
+folder 'Dashboard'
+begin
+  declare $TotalHours Decimal = 0.0;
+  declare $HoursComplete Boolean = true;
+  declare $Fatalities Decimal = 0.0;
+  declare $LTC Decimal = 0.0;
+  declare $RWC Decimal = 0.0;
+  declare $MTC Decimal = 0.0;
+  declare $TRIRInputsComplete Boolean = true;
+  declare $LTIFRInputsComplete Boolean = true;
+  retrieve $LaggingDefinitions from Statistics.IndicatorDefinition
+    where IndicatorType = Statistics.ENUM_IndicatorType.Lagging;
+  loop $Report in $CandidateReports
+  begin
+    retrieve $Entries from $Report/Statistics.WorkforceEntry_MonthlyReport;
+    retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+    retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+    retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+    retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+    retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+    $CivilCount = count $Civil;
+    $ETCCount = count $ETC;
+    $MEPCount = count $MEP;
+    $SPLCount = count $SPL;
+    $SecurityCount = count $Security;
+    $WithETC = union $Civil with $ETC;
+    $WithMEP = union $WithETC with $MEP;
+    $WithSPL = union $WithMEP with $SPL;
+    $SelectedContractors = union $WithSPL with $Security;
+    loop $Entry in $Entries
+    begin
+      retrieve $Contractor from $Entry/Statistics.WorkforceEntry_Contractor;
+      if $Scope = 'SE' then
+        @merge(1080, 580)
+        if $Contractor = empty then
+          if $Entry/ManHours = empty then
+            set $HoursComplete = false;
+          else
+            set $TotalHours = $TotalHours + $Entry/ManHours;
+          end if;
+        end if;
+      @merge(3310, 1130)
+      elsif $Contractor != empty then
+        declare $IsSelectedContractor Boolean = false;
+        if $Scope = 'Contractors' then
+          $EntryInContractors = contains $Contractor in $SelectedContractors;
+          set $IsSelectedContractor = $EntryInContractors;
+        elsif $Scope = 'Civil' then
+          $EntryInCivil = contains $Contractor in $Civil;
+          set $IsSelectedContractor = $EntryInCivil;
+        elsif $Scope = 'ETC' then
+          $EntryInETC = contains $Contractor in $ETC;
+          set $IsSelectedContractor = $EntryInETC;
+        elsif $Scope = 'MEP' then
+          $EntryInMEP = contains $Contractor in $MEP;
+          set $IsSelectedContractor = $EntryInMEP;
+        elsif $Scope = 'SPL' then
+          $EntryInSPL = contains $Contractor in $SPL;
+          set $IsSelectedContractor = $EntryInSPL;
+        elsif $Scope = 'Security' then
+          $EntryInSecurity = contains $Contractor in $Security;
+          set $IsSelectedContractor = $EntryInSecurity;
+        end if;
+        if $IsSelectedContractor then
+          if $Entry/ManHours = empty then
+            set $HoursComplete = false;
+          else
+            set $TotalHours = $TotalHours + $Entry/ManHours;
+          end if;
+        end if;
+      end if;
+    end loop;
+    retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+    declare $ReportF Decimal = empty;
+    declare $ReportLTC Decimal = empty;
+    declare $ReportRWC Decimal = empty;
+    declare $ReportMTC Decimal = empty;
+    loop $Value in $Values
+    begin
+      $Definition = find $LaggingDefinitions where $currentObject = $Value/Statistics.IndicatorValue_IndicatorDefinition;
+      @merge(8470, 930)
+      @caption 'Lagging definition?'
+      if $Definition != empty and $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+        if $Scope = 'SE' then
+          if $Definition/Code = 'F' then
+            set $ReportF = $Value/SE;
+          end if;
+          if $Definition/Code = 'LTC' then
+            set $ReportLTC = $Value/SE;
+          end if;
+          if $Definition/Code = 'RWC' then
+            set $ReportRWC = $Value/SE;
+          end if;
+          if $Definition/Code = 'MTC' then
+            set $ReportMTC = $Value/SE;
+          end if;
+        else
+          declare $ReportContractorValue Decimal = 0.0;
+          if $Scope = 'Contractors' then
+            declare $HasReportContractorCategory Boolean = false;
+            if $CivilCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/Civil = empty then
+                set $ReportContractorValue = empty;
+              else
+                set $ReportContractorValue = $ReportContractorValue + $Value/Civil;
+              end if;
+            end if;
+            if $ETCCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/ETC = empty then
+                set $ReportContractorValue = empty;
+              elsif $ReportContractorValue != empty then
+                set $ReportContractorValue = $ReportContractorValue + $Value/ETC;
+              end if;
+            end if;
+            if $MEPCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/MEP = empty then
+                set $ReportContractorValue = empty;
+              elsif $ReportContractorValue != empty then
+                set $ReportContractorValue = $ReportContractorValue + $Value/MEP;
+              end if;
+            end if;
+            if $SPLCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/SPL = empty then
+                set $ReportContractorValue = empty;
+              elsif $ReportContractorValue != empty then
+                set $ReportContractorValue = $ReportContractorValue + $Value/SPL;
+              end if;
+            end if;
+            if $SecurityCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/Security = empty then
+                set $ReportContractorValue = empty;
+              elsif $ReportContractorValue != empty then
+                set $ReportContractorValue = $ReportContractorValue + $Value/Security;
+              end if;
+            end if;
+            if not($HasReportContractorCategory) then
+              set $ReportContractorValue = 0.0;
+            end if;
+          elsif $Scope = 'Civil' then
+            @caption 'Civil category selected?'
+            if $CivilCount > 0 then
+              set $ReportContractorValue = $Value/Civil;
+            end if;
+          elsif $Scope = 'ETC' then
+            @caption 'ETC category selected?'
+            if $ETCCount > 0 then
+              set $ReportContractorValue = $Value/ETC;
+            end if;
+          elsif $Scope = 'MEP' then
+            @caption 'MEP category selected?'
+            if $MEPCount > 0 then
+              set $ReportContractorValue = $Value/MEP;
+            end if;
+          elsif $Scope = 'SPL' then
+            @caption 'SPL category selected?'
+            if $SPLCount > 0 then
+              set $ReportContractorValue = $Value/SPL;
+            end if;
+          elsif $Scope = 'Security' then
+            @caption 'Security category selected?'
+            if $SecurityCount > 0 then
+              set $ReportContractorValue = $Value/Security;
+            end if;
+          end if;
+          if $Definition/Code = 'F' then
+            set $ReportF = $ReportContractorValue;
+          end if;
+          if $Definition/Code = 'LTC' then
+            set $ReportLTC = $ReportContractorValue;
+          end if;
+          if $Definition/Code = 'RWC' then
+            set $ReportRWC = $ReportContractorValue;
+          end if;
+          if $Definition/Code = 'MTC' then
+            set $ReportMTC = $ReportContractorValue;
+          end if;
+        end if;
+      end if;
+    end loop;
+    @caption 'All rate counts available?'
+    if $ReportF = empty or $ReportLTC = empty or $ReportRWC = empty or $ReportMTC = empty then
+      set $TRIRInputsComplete = false;
+    else
+      set $Fatalities = $Fatalities + $ReportF;
+            set $RWC = $RWC + $ReportRWC;
+      set $MTC = $MTC + $ReportMTC;
+    end if;
+    @merge(16590, 980)
+    if $ReportLTC = empty then
+      set $LTIFRInputsComplete = false;
+    else
+      set $LTC = $LTC + $ReportLTC;
+    end if;
+  end loop;
+  $CandidateReportCount = count $CandidateReports;
+  declare $HasCandidateReports Boolean = $CandidateReportCount > 0;
+  if $CandidateReportCount = 0 then
+    set $HoursComplete = false;
+    set $TRIRInputsComplete = false;
+    set $LTIFRInputsComplete = false;
+  end if;
+  declare $MonthCursor DateTime = $FromDate;
+  declare $MonthCount Integer = calendarMonthsBetween($FromDate, $ToDate) + 1;
+  declare $MonthsProcessed Integer = 0;
+  declare $HeadcountTotal Decimal = 0.0;
+  declare $LastMonthHeadcount Decimal = empty;
+  declare $LastMonthComplete Boolean = false;
+  declare $HeadcountIncomplete Boolean = false;
+  while $MonthsProcessed < $MonthCount
+  begin
+    declare $NextMonth DateTime = addMonthsUTC($MonthCursor, 1);
+    $MonthReports = create list of Statistics.MonthlyReport;
+    loop $PeriodCandidate in $CandidateReports
+    begin
+      @merge(500, 130)
+      @caption 'Report in this month?'
+      if $PeriodCandidate/PeriodStart >= $MonthCursor and $PeriodCandidate/PeriodStart < $NextMonth then
+        add $PeriodCandidate to $MonthReports;
+      end if;
+    end loop;
+    $MonthReportCount = count $MonthReports;
+    $SelectedSiteCount = count $Sites;
+    declare $MonthHeadcount Decimal = 0.0;
+    declare $MonthComplete Boolean = $MonthReportCount = $SelectedSiteCount;
+    loop $MonthReport in $MonthReports
+    begin
+      retrieve $MonthEntries from $MonthReport/Statistics.WorkforceEntry_MonthlyReport;
+      retrieve $MonthCivil from $MonthReport/Statistics.MonthlyReport_Civil;
+      retrieve $MonthETC from $MonthReport/Statistics.MonthlyReport_ETC;
+      retrieve $MonthMEP from $MonthReport/Statistics.MonthlyReport_MEP;
+      retrieve $MonthSPL from $MonthReport/Statistics.MonthlyReport_SPL;
+      retrieve $MonthSecurity from $MonthReport/Statistics.MonthlyReport_Security;
+      $MonthCivilCount = count $MonthCivil;
+      $MonthETCCount = count $MonthETC;
+      $MonthMEPCount = count $MonthMEP;
+      $MonthSPLCount = count $MonthSPL;
+      $MonthSecurityCount = count $MonthSecurity;
+      $MonthWithETC = union $MonthCivil with $MonthETC;
+      $MonthWithMEP = union $MonthWithETC with $MonthMEP;
+      $MonthWithSPL = union $MonthWithMEP with $MonthSPL;
+      $MonthSelectedContractors = union $MonthWithSPL with $MonthSecurity;
+      declare $ExpectedEntries Integer = 1;
+      if $Scope != 'SE' then
+        if $Scope = 'Contractors' then
+          $MonthSelectedContractorCount = count $MonthSelectedContractors;
+          set $ExpectedEntries = $MonthSelectedContractorCount;
+        elsif $Scope = 'Civil' then
+          set $ExpectedEntries = $MonthCivilCount;
+        elsif $Scope = 'ETC' then
+          set $ExpectedEntries = $MonthETCCount;
+        elsif $Scope = 'MEP' then
+          set $ExpectedEntries = $MonthMEPCount;
+        elsif $Scope = 'SPL' then
+          set $ExpectedEntries = $MonthSPLCount;
+        elsif $Scope = 'Security' then
+          set $ExpectedEntries = $MonthSecurityCount;
+        end if;
+      end if;
+      declare $FoundEntries Integer = 0;
+      loop $MonthEntry in $MonthEntries
+      begin
+        retrieve $MonthContractor from $MonthEntry/Statistics.WorkforceEntry_Contractor;
+        declare $UseEntry Boolean = false;
+        if $Scope = 'SE' then
+          set $UseEntry = $MonthContractor = empty;
+        elsif $MonthContractor != empty then
+          declare $SelectedEntry Boolean = false;
+          if $Scope = 'Contractors' then
+            $MonthEntryInContractors = contains $MonthContractor in $MonthSelectedContractors;
+            set $SelectedEntry = $MonthEntryInContractors;
+          elsif $Scope = 'Civil' then
+            $MonthEntryInCivil = contains $MonthContractor in $MonthCivil;
+            set $SelectedEntry = $MonthEntryInCivil;
+          elsif $Scope = 'ETC' then
+            $MonthEntryInETC = contains $MonthContractor in $MonthETC;
+            set $SelectedEntry = $MonthEntryInETC;
+          elsif $Scope = 'MEP' then
+            $MonthEntryInMEP = contains $MonthContractor in $MonthMEP;
+            set $SelectedEntry = $MonthEntryInMEP;
+          elsif $Scope = 'SPL' then
+            $MonthEntryInSPL = contains $MonthContractor in $MonthSPL;
+            set $SelectedEntry = $MonthEntryInSPL;
+          elsif $Scope = 'Security' then
+            $MonthEntryInSecurity = contains $MonthContractor in $MonthSecurity;
+            set $SelectedEntry = $MonthEntryInSecurity;
+          end if;
+          set $UseEntry = $SelectedEntry;
+        end if;
+        @merge(3870, 480)
+        if $UseEntry then
+          set $FoundEntries = $FoundEntries + 1;
+          if $MonthEntry/Headcount = empty then
+            set $MonthComplete = false;
+          else
+            set $MonthHeadcount = $MonthHeadcount + $MonthEntry/Headcount;
+          end if;
+        end if;
+      end loop;
+      @merge(9110, 530)
+      if $FoundEntries != $ExpectedEntries then
+        set $MonthComplete = false;
+      end if;
+    end loop;
+    if $MonthComplete then
+      set $HeadcountTotal = $HeadcountTotal + $MonthHeadcount;
+      set $LastMonthHeadcount = $MonthHeadcount;
+      set $LastMonthComplete = true;
+    else
+      set $HeadcountIncomplete = true;
+      set $LastMonthHeadcount = empty;
+      set $LastMonthComplete = false;
+    end if;
+    set $MonthCursor = $NextMonth;
+    set $MonthsProcessed = $MonthsProcessed + 1;
+  end while;
+  declare $Headcount Decimal = $LastMonthHeadcount;
+  if $AverageHeadcount then
+    @caption 'Range headcount complete?'
+    if not($HeadcountIncomplete) and $MonthCount > 0 then
+      set $Headcount = $HeadcountTotal div $MonthCount;
+    else
+      set $Headcount = empty;
+    end if;
+  else
+    set $HeadcountIncomplete = not($LastMonthComplete);
+  end if;
+  declare $ManHours Decimal = empty;
+  if $HasCandidateReports then
+    set $ManHours = $TotalHours;
+  end if;
+  declare $TRIR Decimal = empty;
+  declare $LTIFR Decimal = empty;
+  @caption 'TRIR inputs complete?'
+  if $HoursComplete and $TotalHours > 0.0 and $TRIRInputsComplete then
+    set $TRIR = (($Fatalities + $LTC + $RWC + $MTC) * 200000.0) div $TotalHours;
+  end if;
+  @caption 'LTIFR inputs complete?'
+  if $HoursComplete and $TotalHours > 0.0 and $LTIFRInputsComplete then
+    set $LTIFR = ($LTC * 200000.0) div $TotalHours;
+  end if;
+  $TRIRStatus = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'TRIR', Value = $TRIR);
+  $LTIFRStatus = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'LTIFR', Value = $LTIFR);
+  $Summary = create Statistics.DashboardSummary (ScopeLabel = $ScopeLabel, PeriodLabel = $PeriodLabel, ManHours = $ManHours, Headcount = $Headcount, TRIR = $TRIR, LTIFR = $LTIFR, TRIRStatus = $TRIRStatus, LTIFRStatus = $LTIFRStatus, HeadcountIncomplete = $HeadcountIncomplete, TRIRCases = if $HoursComplete and $TRIRInputsComplete then $Fatalities + $LTC + $RWC + $MTC else empty, LTICases = if $HoursComplete and $LTIFRInputsComplete then $LTC else empty);
+  return $Summary;
+end;
+
+/**
+ * Returns submitted-only selected-period and total-PTD summary rows for SE and contractors.
+ */
+create or modify microflow Statistics.DS_Dashboard_Summaries (
+  $Selection: Statistics.DashboardSelection
+)
+returns List of Statistics.DashboardSummary
+folder 'Dashboard'
+begin
+  $Summaries = create list of Statistics.DashboardSummary;
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  retrieve $Sites from $Selection/Statistics.DashboardSelection_SiteProfiles;
+  @caption 'Dashboard selection complete?'
+  if $Project = empty or $Sites = empty then
+    return $Summaries;
+  end if;
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where Statistics.ProjectExt_CoreProject = $Project
+    first;
+  if $ProjectExt = empty then
+    return $Summaries;
+  end if;
+  declare $FromMonth Integer = $Selection/ReportMonth;
+  declare $FromYear Integer = $Selection/ReportYear;
+  declare $ToMonth Integer = $Selection/ReportMonth;
+  declare $ToYear Integer = $Selection/ReportYear;
+  if $Selection/IsRangeMode then
+    set $FromMonth = $Selection/FromMonth;
+    set $FromYear = $Selection/FromYear;
+    set $ToMonth = $Selection/ToMonth;
+    set $ToYear = $Selection/ToYear;
+  end if;
+  @caption 'Reporting period valid?'
+  if $FromMonth = empty or $FromYear = empty or $ToMonth = empty or $ToYear = empty
+    or $FromMonth < 1 or $FromMonth > 12 or $ToMonth < 1 or $ToMonth > 12
+    or $FromYear < 2000 or $ToYear < 2000 then
+    return $Summaries;
+  end if;
+  declare $FromDate DateTime = parseDateTimeUTC(toString($FromYear) + '-' + toString($FromMonth) + '-01', 'yyyy-M-dd');
+  declare $ToDate DateTime = parseDateTimeUTC(toString($ToYear) + '-' + toString($ToMonth) + '-01', 'yyyy-M-dd');
+  if $ToDate < $FromDate then
+    return $Summaries;
+  end if;
+  declare $AfterToDate DateTime = addMonthsUTC($ToDate, 1);
+  retrieve $ProjectReports from Statistics.MonthlyReport
+    where [Statistics.MonthlyReport_CoreProject = $Project]
+    [Status = Statistics.ENUM_ReportStatus.Submitted]
+    [PeriodStart >= $FromDate]
+    [PeriodStart < $AfterToDate];
+  $SelectedReports = create list of Statistics.MonthlyReport;
+  loop $Candidate in $ProjectReports
+  begin
+    retrieve $ReportSite from $Candidate/Statistics.MonthlyReport_SiteProfile;
+    $ReportSiteSelected = contains $ReportSite in $Sites;
+    @merge(820, 130)
+    if $ReportSiteSelected then
+      add $Candidate to $SelectedReports;
+    end if;
+  end loop;
+  declare $RangeMode Boolean = $Selection/IsRangeMode;
+  @caption 'Average the headcount? Project-to-date takes the latest month'
+  declare $AverageHeadcount Boolean = $RangeMode and not($Selection/UsePTD);
+  declare $CurrentPeriodLabel String = formatDateTimeUTC($FromDate, 'MMM yyyy');
+  if $RangeMode then
+    set $CurrentPeriodLabel = formatDateTimeUTC($FromDate, 'MMM yyyy') + ' - ' + formatDateTimeUTC($ToDate, 'MMM yyyy');
+  end if;
+  $ContractorPeriod = call microflow Statistics.SUB_Dashboard_BuildSummary(CandidateReports = $SelectedReports, Sites = $Sites, Scope = 'Contractors', ScopeLabel = 'Subcontractors', PeriodLabel = $CurrentPeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount);
+  add $ContractorPeriod to $Summaries;
+  $SEPeriod = call microflow Statistics.SUB_Dashboard_BuildSummary(CandidateReports = $SelectedReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'Siemens', PeriodLabel = $CurrentPeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount);
+  add $SEPeriod to $Summaries;
+  declare $ProjectFromDate DateTime = parseDateTimeUTC(formatDateTimeUTC($ProjectExt/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
+  if $ToDate >= $ProjectFromDate then
+    retrieve $PtdProjectReports from Statistics.MonthlyReport
+    where [Statistics.MonthlyReport_CoreProject = $Project]
+    [Status = Statistics.ENUM_ReportStatus.Submitted]
+    [PeriodStart >= $ProjectFromDate]
+    [PeriodStart < $AfterToDate];
+    $PtdSelectedReports = create list of Statistics.MonthlyReport;
+    loop $PtdCandidate in $PtdProjectReports
+    begin
+      retrieve $PtdSite from $PtdCandidate/Statistics.MonthlyReport_SiteProfile;
+      $PtdSiteSelected = contains $PtdSite in $Sites;
+      @merge(820, 130)
+      if $PtdSiteSelected then
+        add $PtdCandidate to $PtdSelectedReports;
+      end if;
+    end loop;
+    $ContractorPTD = call microflow Statistics.SUB_Dashboard_BuildSummary(CandidateReports = $PtdSelectedReports, Sites = $Sites, Scope = 'Contractors', ScopeLabel = 'Subcontractors', PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false);
+    add $ContractorPTD to $Summaries;
+    $SEPTD = call microflow Statistics.SUB_Dashboard_BuildSummary(CandidateReports = $PtdSelectedReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'Siemens', PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false);
+    add $SEPTD to $Summaries;
+    $SafeReports = call microflow Statistics.SUB_Dashboard_ReportsSinceLTI(Project = $Project, Reports = $PtdSelectedReports);
+    $SESafe = call microflow Statistics.SUB_Dashboard_BuildSummary(CandidateReports = $SafeReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'Siemens', PeriodLabel = 'Safe', FromDate = $ToDate, ToDate = $ToDate, AverageHeadcount = false);
+    $ContractorSafe = call microflow Statistics.SUB_Dashboard_BuildSummary(CandidateReports = $SafeReports, Sites = $Sites, Scope = 'Contractors', ScopeLabel = 'Subcontractors', PeriodLabel = 'Safe', FromDate = $ToDate, ToDate = $ToDate, AverageHeadcount = false);
+    $PtdReportCount = count $PtdSelectedReports;
+    if $PtdReportCount > 0 then
+      change $SEPTD (SafeManHours = if $SESafe/ManHours = empty then 0 else $SESafe/ManHours);
+      change $ContractorPTD (SafeManHours = if $ContractorSafe/ManHours = empty then 0 else $ContractorSafe/ManHours);
+    end if;
+    retrieve $AllSites from Training.SiteProfile
+      where Training.SiteProfile_Project_Profile = $Project;
+    $SEAll = call microflow Statistics.SUB_Dashboard_BuildSummary(CandidateReports = $PtdProjectReports, Sites = $AllSites, Scope = 'SE', ScopeLabel = 'Siemens', PeriodLabel = 'All sites', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false);
+    $ContractorAll = call microflow Statistics.SUB_Dashboard_BuildSummary(CandidateReports = $PtdProjectReports, Sites = $AllSites, Scope = 'Contractors', ScopeLabel = 'Subcontractors', PeriodLabel = 'All sites', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false);
+    declare $AllHours Decimal = (if $SEAll/ManHours = empty then 0 else $SEAll/ManHours) + (if $ContractorAll/ManHours = empty then 0 else $ContractorAll/ManHours);
+    declare $AllHeadcount Decimal = empty;
+    declare $AllTRIR Decimal = empty;
+    declare $AllLTIFR Decimal = empty;
+    if $SEAll/Headcount != empty and $ContractorAll/Headcount != empty then
+      set $AllHeadcount = $SEAll/Headcount + $ContractorAll/Headcount;
+    end if;
+    if $AllHours > 0 and $SEAll/TRIRCases != empty and $ContractorAll/TRIRCases != empty then
+      set $AllTRIR = (($SEAll/TRIRCases + $ContractorAll/TRIRCases) * 200000.0) div $AllHours;
+    end if;
+    if $AllHours > 0 and $SEAll/LTICases != empty and $ContractorAll/LTICases != empty then
+      set $AllLTIFR = (($SEAll/LTICases + $ContractorAll/LTICases) * 200000.0) div $AllHours;
+    end if;
+    $AllTRIRStatus = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'TRIR', Value = $AllTRIR);
+    $AllLTIFRStatus = call microflow Statistics.SUB_Dashboard_KPIStatus(KPIName = 'LTIFR', Value = $AllLTIFR);
+    $Cumulative = create Statistics.DashboardSummary (ScopeLabel = 'Project Cumulative PTD', PeriodLabel = 'All sites', IsCumulative = true, Headcount = $AllHeadcount, TRIR = $AllTRIR, LTIFR = $AllLTIFR, TRIRStatus = $AllTRIRStatus, LTIFRStatus = $AllLTIFRStatus, HeadcountIncomplete = $SEAll/HeadcountIncomplete or $ContractorAll/HeadcountIncomplete);
+    $AllReportCount = count $PtdProjectReports;
+    if $AllReportCount > 0 then
+      $AllSafeReports = call microflow Statistics.SUB_Dashboard_ReportsSinceLTI(Project = $Project, Reports = $PtdProjectReports);
+      $SESafeAll = call microflow Statistics.SUB_Dashboard_BuildSummary(CandidateReports = $AllSafeReports, Sites = $AllSites, Scope = 'SE', ScopeLabel = 'Siemens', PeriodLabel = 'Safe', FromDate = $ToDate, ToDate = $ToDate, AverageHeadcount = false);
+      $ContractorSafeAll = call microflow Statistics.SUB_Dashboard_BuildSummary(CandidateReports = $AllSafeReports, Sites = $AllSites, Scope = 'Contractors', ScopeLabel = 'Subcontractors', PeriodLabel = 'Safe', FromDate = $ToDate, ToDate = $ToDate, AverageHeadcount = false);
+      change $Cumulative (SafeManHours = (if $SESafeAll/ManHours = empty then 0 else $SESafeAll/ManHours) + (if $ContractorSafeAll/ManHours = empty then 0 else $ContractorSafeAll/ManHours));
+    end if;
+    add $Cumulative to $Summaries;
+  end if;
+  loop $Summary in $Summaries
+  begin
+    $ManHoursText = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Summary/ManHours, IsRate = false);
+    $HeadcountText = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Summary/Headcount, IsRate = false);
+    $TRIRText = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Summary/TRIR, IsRate = true);
+    $LTIFRText = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Summary/LTIFR, IsRate = true);
+    $SafeText = call microflow Statistics.SUB_Dashboard_FormatValue(Value = $Summary/SafeManHours, IsRate = false);
+    change $Summary (ManHoursText = $ManHoursText, HeadcountText = $HeadcountText, TRIRText = $TRIRText, LTIFRText = $LTIFRText, SafeManHoursText = $SafeText);
+  end loop;
+  return $Summaries;
+end;

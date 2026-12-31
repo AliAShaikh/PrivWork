@@ -1,0 +1,90 @@
+mdl 1;
+-- T10: one-time patch (not re-runnable). Run after statistics-t10-dashboard-memory.mdl.
+
+alter microflow Statistics.ACT_Dashboard_SitesChanged {
+  insert before return true begin
+    call microflow Statistics.ACT_DashboardMemory_Save(Selection = $Selection);
+  end;
+};
+
+alter microflow Statistics.ACT_Dashboard_PeriodChanged {
+  insert before return true@1 begin
+    call microflow Statistics.ACT_DashboardMemory_Save(Selection = $Selection);
+  end;
+  insert before return true@2 begin
+    call microflow Statistics.ACT_DashboardMemory_Save(Selection = $Selection);
+  end;
+};
+
+alter page Statistics.Home_Statistics {
+  set (OnChange: call microflow Statistics.ACT_DashboardMemory_Save(Selection = $currentObject)) on cbShowCivil;
+  set (OnChange: call microflow Statistics.ACT_DashboardMemory_Save(Selection = $currentObject)) on cbShowETC;
+  set (OnChange: call microflow Statistics.ACT_DashboardMemory_Save(Selection = $currentObject)) on cbShowMEP;
+  set (OnChange: call microflow Statistics.ACT_DashboardMemory_Save(Selection = $currentObject)) on cbShowSPL;
+  set (OnChange: call microflow Statistics.ACT_DashboardMemory_Save(Selection = $currentObject)) on cbShowSecurity;
+};
+
+alter snippet Statistics.SNIPP_FormShell {
+  drop btnDashboard, lgSteps;
+};
+
+alter page Statistics.Form1_Workforce {
+  insert before scFormShell {
+    actionbutton btnDashboard (Caption: 'Dashboard', Action: call nanoflow Statistics.NAV_Workforce_Dashboard(Report = $MonthlyReport), ButtonStyle: Primary, Icon: 'Atlas_Core.Atlas.dashboard')
+    segmentedprogressbarweb spbSteps (title: 'Step 1 of 4', dataType: static, showPercentSum: false, showSummary: true, showSummaryTotal: false, summaryTextType: manual) {
+        staticsegmentlist step1 (staticSummaryCaption: 'Step 1', staticSummaryValue: 'Workforce (you are here)', staticValue: 25, staticColor: '''#264AE5''')
+        staticsegmentlist step2 (staticSummaryCaption: 'Step 2', staticSummaryValue: 'Lagging', staticValue: 25, staticColor: '''#CED0D3''')
+        staticsegmentlist step3 (staticSummaryCaption: 'Step 3', staticSummaryValue: 'Leading', staticValue: 25, staticColor: '''#CED0D3''')
+        staticsegmentlist step4 (staticSummaryCaption: 'Step 4', staticSummaryValue: 'Highlights', staticValue: 25, staticColor: '''#CED0D3''')
+    }
+  };
+};
+
+alter page Statistics.Form2_Lagging {
+  drop btnDashboard;
+};
+
+alter page Statistics.Form2_Lagging {
+  insert before scFormShell {
+    actionbutton btnDashboard (Caption: 'Dashboard', Action: call nanoflow Statistics.NAV_Lagging_Dashboard(Report = $MonthlyReport), ButtonStyle: Primary, Icon: 'Atlas_Core.Atlas.dashboard')
+    segmentedprogressbarweb spbSteps (title: 'Step 2 of 4', dataType: static, showPercentSum: false, showSummary: true, showSummaryTotal: false, summaryTextType: manual) {
+        staticsegmentlist step1 (staticSummaryCaption: 'Step 1', staticSummaryValue: 'Workforce', staticValue: 25, staticColor: '''#264AE5''')
+        staticsegmentlist step2 (staticSummaryCaption: 'Step 2', staticSummaryValue: 'Lagging (you are here)', staticValue: 25, staticColor: '''#264AE5''')
+        staticsegmentlist step3 (staticSummaryCaption: 'Step 3', staticSummaryValue: 'Leading', staticValue: 25, staticColor: '''#CED0D3''')
+        staticsegmentlist step4 (staticSummaryCaption: 'Step 4', staticSummaryValue: 'Highlights', staticValue: 25, staticColor: '''#CED0D3''')
+    }
+  };
+};
+
+alter page Statistics.Form3_Leading {
+  drop btnDashboard;
+};
+
+alter page Statistics.Form3_Leading {
+  insert before scFormShell {
+    actionbutton btnDashboard (Caption: 'Dashboard', Action: call nanoflow Statistics.NAV_Leading_Dashboard(Report = $MonthlyReport), ButtonStyle: Primary, Icon: 'Atlas_Core.Atlas.dashboard')
+    segmentedprogressbarweb spbSteps (title: 'Step 3 of 4', dataType: static, showPercentSum: false, showSummary: true, showSummaryTotal: false, summaryTextType: manual) {
+        staticsegmentlist step1 (staticSummaryCaption: 'Step 1', staticSummaryValue: 'Workforce', staticValue: 25, staticColor: '''#264AE5''')
+        staticsegmentlist step2 (staticSummaryCaption: 'Step 2', staticSummaryValue: 'Lagging', staticValue: 25, staticColor: '''#264AE5''')
+        staticsegmentlist step3 (staticSummaryCaption: 'Step 3', staticSummaryValue: 'Leading (you are here)', staticValue: 25, staticColor: '''#264AE5''')
+        staticsegmentlist step4 (staticSummaryCaption: 'Step 4', staticSummaryValue: 'Highlights', staticValue: 25, staticColor: '''#CED0D3''')
+    }
+  };
+};
+
+alter page Statistics.Form4_Highlights {
+  drop btnDashboard;
+};
+
+alter page Statistics.Form4_Highlights {
+  insert before scFormShell {
+    actionbutton btnDashboard (Caption: 'Dashboard', Action: call nanoflow Statistics.NAV_Highlights_Dashboard(Report = $MonthlyReport, Highlights = $currentObject), ButtonStyle: Primary, Icon: 'Atlas_Core.Atlas.dashboard')
+    segmentedprogressbarweb spbSteps (title: 'Step 4 of 4', dataType: static, showPercentSum: false, showSummary: true, showSummaryTotal: false, summaryTextType: manual) {
+        staticsegmentlist step1 (staticSummaryCaption: 'Step 1', staticSummaryValue: 'Workforce', staticValue: 25, staticColor: '''#264AE5''')
+        staticsegmentlist step2 (staticSummaryCaption: 'Step 2', staticSummaryValue: 'Lagging', staticValue: 25, staticColor: '''#264AE5''')
+        staticsegmentlist step3 (staticSummaryCaption: 'Step 3', staticSummaryValue: 'Leading', staticValue: 25, staticColor: '''#264AE5''')
+        staticsegmentlist step4 (staticSummaryCaption: 'Step 4', staticSummaryValue: 'Highlights (you are here)', staticValue: 25, staticColor: '''#264AE5''')
+    }
+  };
+};
+

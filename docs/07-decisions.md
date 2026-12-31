@@ -38,8 +38,6 @@
   Form 3 training block are design glitches.
 
 ### OPEN (don't implement until resolved)
-- Project Cumulative PTD card group: is it a duplicate of Total PTD (now over the selected sites), or always ALL sites of the project regardless of
-  the dropdown? Build the layout; leave the data source as TODO.
 - Missing modules: the agent reports them only; installing needs approval.
 - Charts (dashboard + PDF): phase 2 (will aggregate the selected sites). Planned: people-case donut, observations-by-hazard-type donut, SE vs contractor rate bars.
 - Host role mapping and entity swap for the _toswap items.
@@ -74,3 +72,24 @@
 - 2026-12-25 T14: Report IDs use Project_Order_No, the full SiteName and YYYYMM, rather than the earlier SiteCode format (current implementation); OPEN: the intended fixed ID and blank/duplicate site-name checks are not yet enforced, and the before-commit handler recalculates the ID on every commit — confirmed by user: no
 - 2026-12-25 T14: OPEN: one ProjectExt per project and one PM/EHSMIP contact per project/site are not enforced by the model (lookups currently select the first matching record) — confirmed by user: no
 - 2026-12-28 T9: Skip report deletion and defer submit-warning gaps for blank hazard counts and narratives and deselected contractor rows (user elected to finish T9 with these exceptions) — confirmed by user: yes
+- 2026-12-28 T10: In a reporting range, show headcount as incomplete/awaiting input if any month has no submitted headcount for the selected site set; do not treat missing values as zero — confirmed by user: yes
+- 2026-12-28 T10: Host sites inherit their project's Statistics.ProjectExt.Status; show inactive projects and their sites on the dashboard for read-only access, while report-entry rules continue to block edits/creation — confirmed by user: yes
+- 2026-12-30 T10: Dashboard Project Highlights come from a SUBMITTED report only; with one site and one month but none, the section says "No submitted report for this site and month". Hazard type counts are not shown on the dashboard — confirmed by user: yes
+- 2026-12-30 T10: Highlight images are shown as a grid (Gallery) instead of the spec's carousel, as no carousel widget is installed — confirmed by user: yes
+- 2026-12-30 T10: Add "Safe Man Hours" to the PTD cards, based on the fatality indicator (F) for now instead of LTC; planned for batch C — confirmed by user: yes
+- 2026-12-30 T10: Assumed for Safe Man Hours: shown on the two Total PTD cards; a fatality at any selected site in any group restarts both — confirmed by user: no
+- 2026-12-30 T10: Dashboard months are picked from dropdowns listing "MMM yyyy" from the project start to the current month (replaces the date pickers tried first) — confirmed by user: yes
+- 2026-12-30 T10: Month dropdowns list the newest month first; Start monthly entry uses the same dropdown instead of month and year boxes (so months after the current one can't be picked there) — confirmed by user: yes
+- 2026-12-30 T10 fixes: One-off exception to "Statistics only": add a card linking to the Statistics dashboard on Core.Home_Web — confirmed by user: yes
+- 2026-12-30 T10 fixes: Forms get Dashboard and Back buttons that save an editable report first; Form 1 has Dashboard only; Forms 2 and 3 use Atlas_Default — confirmed by user: yes
+- 2026-12-30 T10 fixes: Dashboard selections are kept per browser session in persistent `DashboardMemory` (no access rules, written only by microflows); login stays on — confirmed by user: yes
+- 2026-12-30 T10 fixes: Form steps use the Marketplace widget Segmented Progress Bar 3.0.0 (Siemens), display only — confirmed by user: yes
+- 2026-12-31 T10: Project Cumulative PTD covers all sites of the selected project whatever is selected (closes the former OPEN item) — confirmed by user: yes
+- 2026-12-31 T10: Safe Man Hours are man hours after the last month with a lost time injury (replaces the fatality-only rule of 2026-12-30) — confirmed by user: yes
+- 2026-12-31 T10: Assumed: a lost time injury is an LTC or a fatality (F), in any group at any site in the card's scope; man hours are the figures entered on Form 1 — confirmed by user: no
+- 2026-12-31 T10: Assumed: the cumulative card combines Siemens and subcontractors and ends at the same month as Total PTD; its headcount is incomplete if any project site lacks that month — confirmed by user: no
+- 2026-12-31 T10: KPI figures are shown as cards with coloured status badges — confirmed by user: yes
+- 2026-12-31 T10: "LTC / Lost Time Case" is renamed to "LTI / Lost Time Injury" (indicator code and name; docs 02-05 still say LTC) — confirmed by user: yes
+- 2026-12-31 T10: Safe Man Hours restart after an LTI or a fatality (confirms the earlier assumption) — confirmed by user: yes
+- 2026-12-31 T10: T10 is finished; further changes to it are treated as optimization, including the request state size warning — confirmed by user: yes
+- 2026-12-31 T10: Lagging table: TRIR and LTIFR are a highlighted footer; KPI cards show the status as a colour only; dashboard Highlights text has no toolbar and scrolls above a maximum height — confirmed by user: yes

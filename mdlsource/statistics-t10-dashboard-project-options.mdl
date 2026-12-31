@@ -1,0 +1,31 @@
+mdl 1;
+
+/**
+ * Returns all projects, or only projects explicitly granted to the current user when restriction is enabled.
+ */
+create or modify microflow Statistics.DS_Dashboard_ProjectOptions ()
+returns list of Core.Project_Profile
+folder 'Dashboard'
+begin
+  retrieve $Projects from Core.Project_Profile
+    sort by Project_Order_No asc;
+  retrieve $Config from Statistics.ModuleConfig first;
+  @caption 'Project restriction enabled?'
+  if $Config = empty or not($Config/RestrictAccessByProject) then
+    return $Projects;
+  end if;
+
+  retrieve $Grants from Statistics.OfficerProjectAccess
+    where [Statistics.OfficerProjectAccess_Account = '[%CurrentUser%]'];
+  $AccessibleProjects = create list of Core.Project_Profile;
+  loop $Project in $Projects
+  begin
+    $Grant = find $Grants where $currentObject/Statistics.OfficerProjectAccess_CoreProject = $Project;
+    if $Grant != empty then
+      add $Project to $AccessibleProjects;
+    end if;
+  end loop;
+  return $AccessibleProjects;
+end;
+
+grant execute on microflow Statistics.DS_Dashboard_ProjectOptions to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;

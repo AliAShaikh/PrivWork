@@ -1,0 +1,41 @@
+mdl 1;
+
+/**
+ * Returns the display status for a calculated rate and its configured threshold.
+ */
+create or modify microflow Statistics.SUB_Dashboard_KPIStatus (
+  $KPIName: String,
+  $Value: Decimal
+)
+returns String
+folder 'Dashboard'
+begin
+  retrieve $Threshold from Statistics.KPIThreshold
+    where [KPIName = $KPIName]
+    first;
+  if $Threshold = empty then
+    return 'Not configured';
+  end if;
+  if $Value = empty then
+    return 'Awaiting inputs';
+  end if;
+
+  if $Threshold/HigherIsBetter then
+    if $Value >= $Threshold/GreenLimit then
+      return 'On target';
+    end if;
+    if $Value >= $Threshold/AmberLimit then
+      return 'Review';
+    end if;
+  else
+    if $Value <= $Threshold/GreenLimit then
+      return 'On target';
+    end if;
+    if $Value <= $Threshold/AmberLimit then
+      return 'Review';
+    end if;
+  end if;
+  return 'Immediate attention';
+end;
+
+grant execute on microflow Statistics.SUB_Dashboard_KPIStatus to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;

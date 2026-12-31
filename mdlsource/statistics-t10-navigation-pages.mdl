@@ -1,0 +1,51 @@
+mdl 1;
+-- T10 bug fixes: one-time patch (not re-runnable). Run after statistics-t10-navigation-flows.mdl.
+
+alter page Statistics.Form1_Workforce {
+  insert before btnEditReport {
+    actionbutton btnDashboard (Caption: 'Dashboard', Action: call nanoflow Statistics.NAV_Workforce_Dashboard(Report = $MonthlyReport))
+  };
+};
+
+alter page Statistics.Form2_Lagging {
+  insert before btnEditReport {
+    actionbutton btnBack (Caption: 'Back', Action: call nanoflow Statistics.NAV_Lagging_Back(Report = $MonthlyReport))
+    actionbutton btnDashboard (Caption: 'Dashboard', Action: call nanoflow Statistics.NAV_Lagging_Dashboard(Report = $MonthlyReport))
+  };
+};
+
+alter page Statistics.Form3_Leading {
+  insert before btnEditReport {
+    actionbutton btnBack (Caption: 'Back', Action: call nanoflow Statistics.NAV_Leading_Back(Report = $MonthlyReport))
+    actionbutton btnDashboard (Caption: 'Dashboard', Action: call nanoflow Statistics.NAV_Leading_Dashboard(Report = $MonthlyReport))
+  };
+};
+
+alter page Statistics.Form4_Highlights {
+  insert before btnEditHighlights {
+    actionbutton btnBack (Caption: 'Back', Action: call nanoflow Statistics.NAV_Highlights_Back(Report = $MonthlyReport, Highlights = $currentObject))
+    actionbutton btnDashboard (Caption: 'Dashboard', Action: call nanoflow Statistics.NAV_Highlights_Dashboard(Report = $MonthlyReport, Highlights = $currentObject))
+  };
+};
+
+alter page Statistics.Form2_Lagging {
+  replace btnNextLeading with {
+    actionbutton btnNextLeading (Caption: 'Next', Action: call nanoflow Statistics.NAV_Lagging_Next(Report = $MonthlyReport), ButtonStyle: Primary)
+  };
+  set layout = Atlas_Core.Atlas_Default;
+};
+
+alter page Statistics.Form3_Leading {
+  set layout = Atlas_Core.Atlas_Default;
+};
+
+-- One-off exception to "Statistics only", approved by the user: card on the host landing page.
+alter page Core.Home_Web {
+  insert before image1 {
+    container cntStatisticsCard (Class: 'card') {
+      dynamictext txtStatisticsTitle (Content: 'EHS Statistics', RenderMode: H3)
+      dynamictext txtStatisticsText (Content: 'Monthly EHS reporting by project and site.')
+      actionbutton btnStatisticsDashboard (Caption: 'Open statistics dashboard', Action: show page Statistics.Home_Statistics, ButtonStyle: Primary)
+    }
+  };
+};

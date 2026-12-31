@@ -1,0 +1,54 @@
+mdl 1;
+
+/**
+ * Blank report-entry picker. The site options are limited to the sites selected on the dashboard.
+ */
+create or modify page Statistics.ReportSelection_New
+folder 'Dashboard'
+(
+  params: ( $DashboardSelection: Statistics.DashboardSelection ),
+  title: 'Start monthly entry',
+  layout: Atlas_Core.Atlas_Default
+)
+{
+  layoutgrid lgReportSelection (Width: FullWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvReportSelection (
+          DataSource: microflow Statistics.DS_ReportSelection(DashboardSelection = $DashboardSelection)
+        ) {
+          dynamictext txtTitle (Content: 'Start monthly entry', RenderMode: H2)
+          dynamictext txtProject (
+            Content: 'Project: {1} - {2}',
+            ContentParams: (
+              {1} = ReportSelection_CoreProject/Project_Order_No,
+              {2} = ReportSelection_CoreProject/Project_Description
+            )
+          )
+          combobox cbSite (
+            Label: 'Site',
+            Association: ReportSelection_SiteProfile,
+            optionsSourceAssociationDataSource: $currentObject/Statistics.ReportSelection_AllowedSites,
+            CaptionAttribute: SiteName,
+            ariaRequired: true
+          )
+          textbox txtMonth (Label: 'Month (1-12)', Attribute: ReportMonth, AriaRequired: true)
+          textbox txtYear (Label: 'Year', Attribute: ReportYear, AriaRequired: true)
+          dynamictext txtHelp (
+            Content: 'Select one of the sites chosen on the dashboard and enter the reporting month and year.',
+            RenderMode: P
+          )
+          footer {
+            actionbutton btnOpenReport (
+              Caption: 'Open report',
+              Action: Call Microflow Statistics.ACT_MonthlyReport_OpenOrCreate(ReportSelection = $currentObject),
+              ButtonStyle: Primary
+            )
+          }
+        }
+      }
+    }
+  }
+};
+
+grant view on page Statistics.ReportSelection_New to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

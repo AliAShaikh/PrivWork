@@ -1,0 +1,415 @@
+mdl 1;
+
+/**
+ * Creates a blank dashboard context.
+ */
+create or modify microflow Statistics.DS_DashboardSelection ()
+returns Statistics.DashboardSelection
+folder 'Dashboard'
+begin
+  $Selection = create Statistics.DashboardSelection (
+    ReportMonth = empty,
+    ReportYear = empty,
+    UsePTD = false,
+    IsRangeMode = false,
+    SelectedSiteCount = 0
+  );
+  return $Selection;
+end;
+
+/**
+ * Selects every site in a newly selected project and resets the selected-site count.
+ */
+create or modify microflow Statistics.ACT_Dashboard_ProjectChanged (
+  $Selection: Statistics.DashboardSelection
+)
+returns boolean
+folder 'Dashboard'
+begin
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  if $Project = empty then
+    $EmptySites = create list of Training.SiteProfile;
+    change $Selection (DashboardSelection_SiteProfiles = $EmptySites, SelectedSiteCount = 0);
+    $PeriodUpdatedNoProject = call microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $Selection);
+    return true;
+  end if;
+
+  retrieve $Config from Statistics.ModuleConfig first;
+  retrieve $Sites from Training.SiteProfile
+    where [Training.SiteProfile_Project_Profile = $Project]
+    sort by SiteName;
+
+  @caption 'Restricted access?'
+  if $Config != empty and $Config/RestrictAccessByProject then
+    $Accessible = create list of Training.SiteProfile;
+    retrieve $Grant from Statistics.OfficerProjectAccess
+      where [Statistics.OfficerProjectAccess_Account = '[%CurrentUser%]']
+      [Statistics.OfficerProjectAccess_CoreProject = $Project]
+      first;
+    if $Grant != empty then
+      loop $Site in $Sites
+      begin
+        add $Site to $Accessible;
+      end loop;
+    end if;
+    set $Sites = $Accessible;
+  end if;
+
+  $SiteCount = count $Sites;
+  change $Selection (DashboardSelection_SiteProfiles = $Sites, SelectedSiteCount = $SiteCount);
+  $PeriodUpdatedForProject = call microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $Selection);
+  return true;
+end;
+
+/**
+ * Updates the dashboard's selected-site count after the multi-select changes.
+ */
+create or modify microflow Statistics.ACT_Dashboard_SitesChanged (
+  $Selection: Statistics.DashboardSelection
+)
+returns boolean
+folder 'Dashboard'
+begin
+  retrieve $Sites from $Selection/Statistics.DashboardSelection_SiteProfiles;
+  $SiteCount = count $Sites;
+  change $Selection (SelectedSiteCount = $SiteCount) refresh;
+  return true;
+end;
+
+/**
+ * Returns submitted monthly reports for the selected project, selected sites and selected month.
+ */
+create or modify microflow Statistics.DS_Dashboard_Progress (
+  $Selection: Statistics.DashboardSelection
+)
+returns list of Statistics.MonthlyReport
+folder 'Dashboard'
+begin
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  retrieve $Sites from $Selection/Statistics.DashboardSelection_SiteProfiles;
+  @caption 'Selection complete?'
+  if $Project = empty or $Sites = empty or $Selection/ReportMonth = empty or $Selection/ReportYear = empty then
+    $EmptyReports = create list of Statistics.MonthlyReport;
+    return $EmptyReports;
+  end if;
+
+  retrieve $CandidateReports from Statistics.MonthlyReport
+    where [Statistics.MonthlyReport_CoreProject = $Project]
+    [ReportMonth = $Selection/ReportMonth]
+    [ReportYear = $Selection/ReportYear]
+    sort by PeriodStart desc;
+  $Reports = create list of Statistics.MonthlyReport;
+  loop $Report in $CandidateReports
+  begin
+    retrieve $Site from $Report/Statistics.MonthlyReport_SiteProfile;
+    $BelongsToSelection = contains $Site in $Sites;
+    if $BelongsToSelection then
+      add $Report to $Reports;
+    end if;
+  end loop;
+  return $Reports;
+end;
+
+/**
+ * Returns one report only for a single selected site and single-month mode.
+ */
+create or modify microflow Statistics.DS_Dashboard_Highlights (
+  $Selection: Statistics.DashboardSelection
+)
+returns Statistics.MonthlyReport
+folder 'Dashboard'
+begin
+  @caption 'Single-site and single-month view?'
+  if $Selection/SelectedSiteCount != 1 or $Selection/IsRangeMode then
+    return empty;
+  end if;
+  retrieve $Sites from $Selection/Statistics.DashboardSelection_SiteProfiles;
+  @caption 'Selection complete?'
+  if $Sites = empty or $Selection/ReportMonth = empty or $Selection/ReportYear = empty then
+    return empty;
+  end if;
+  $Site = head $Sites;
+  retrieve $Report from Statistics.MonthlyReport
+    where [Statistics.MonthlyReport_SiteProfile = $Site]
+    [ReportMonth = $Selection/ReportMonth]
+    [ReportYear = $Selection/ReportYear]
+    [Status = Statistics.ENUM_ReportStatus.Submitted]
+    first;
+  return $Report;
+end;
+
+/**
+ * Starts monthly entry from the dashboard. A report selection is used because a report always belongs to one site.
+ */
+create or modify microflow Statistics.ACT_Dashboard_StartEntry (
+  $Selection: Statistics.DashboardSelection
+)
+folder 'Dashboard'
+begin
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  if $Project = empty then
+    show message 'Select a project before starting monthly entry.' type Warning;
+    return;
+  end if;
+  @caption 'At least one site selected?'
+  if $Selection/SelectedSiteCount < 1 then
+    show message 'Select at least one site before starting monthly entry.' type Warning;
+    return;
+  end if;
+  show page Statistics.ReportSelection_New(DashboardSelection = $Selection);
+  return;
+end;
+
+/**
+ * Dashboard page for project and multi-site selection.
+ */
+create or modify page Statistics.Home_Statistics
+folder 'Dashboard'
+(
+  title: 'EHS Statistics Dashboard',
+  layout: Atlas_Core.Atlas_Default,
+  url: 'statistics-dashboard'
+)
+{
+  layoutgrid lgPage (Width: FullWidth) {
+    row {
+      column (DesktopWidth: 12) {
+        dataview dvDashboard (
+          DataSource: microflow Statistics.DS_DashboardSelection()
+        ) {
+          layoutgrid lgDashboard (Width: FullWidth) {
+      row {
+        column (DesktopWidth: 12) {
+          dynamictext txtTitle (Content: 'EHS Statistics Dashboard', RenderMode: H2)
+        }
+      }
+      row {
+        column (DesktopWidth: 4) {
+          combobox cbProject (
+            Label: 'Project',
+            Association: DashboardSelection_CoreProject,
+            optionsSourceAssociationDataSource: Microflow Statistics.DS_Dashboard_ProjectOptions(),
+            CaptionAttribute: Project_Order_No,
+            OnChange: Call Microflow Statistics.ACT_Dashboard_ProjectChanged(Selection = $currentObject)
+          )
+        }
+        column (DesktopWidth: 4) {
+          combobox cbSites (
+            Label: 'Sites',
+            Association: DashboardSelection_SiteProfiles,
+            optionsSourceAssociationDataSource: Microflow Statistics.DS_Dashboard_SiteOptions(Selection = $currentObject),
+            CaptionAttribute: SiteName,
+            selectionMethod: 'checkbox',
+            selectAllButton: true,
+            selectAllButtonCaption: 'Select all',
+            selectedItemsStyle: 'text',
+            OnChange: Call Microflow Statistics.ACT_Dashboard_SitesChanged(Selection = $currentObject)
+          )
+        }
+        column (DesktopWidth: 4) {
+          actionbutton btnStartEntry (
+            Caption: 'Start monthly entry',
+            Action: Call Microflow Statistics.ACT_Dashboard_StartEntry(Selection = $currentObject)
+          )
+        }
+      }
+      row {
+        column (DesktopWidth: 12) {
+          dataview dvDashboardHeader (
+            DataSource: Microflow Statistics.DS_Dashboard_Header(Selection = $currentObject)
+          ) {
+            dynamictext txtProjectHeader (
+              Content: '{1} | {2} | Project status: {3}',
+              ContentParams: (
+                {1} = ProjectCode,
+                {2} = ProjectName,
+                {3} = ProjectStatus
+              ),
+              RenderMode: H4
+            )
+            dynamictext txtContactHeader (
+              Content: 'Sites: {1} | PM: {2} | EHSMIP: {3}',
+              ContentParams: (
+                {1} = SiteCaption,
+                {2} = PMName,
+                {3} = EHSMIPName
+              ),
+              RenderMode: P
+            )
+          }
+        }
+      }
+      row {
+        column (DesktopWidth: 3) {
+          textbox txtMonth (Label: 'Reporting month', Attribute: ReportMonth, Visible: not($currentObject/IsRangeMode), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
+        }
+        column (DesktopWidth: 3) {
+          textbox txtYear (Label: 'Reporting year', Attribute: ReportYear, Visible: not($currentObject/IsRangeMode), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
+        }
+        column (DesktopWidth: 3) {
+          checkbox cbRange (
+            Label: 'Reporting period range',
+            Attribute: IsRangeMode,
+            OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject)
+          )
+        }
+        column (DesktopWidth: 3) {
+          checkbox cbPTD (
+            Label: 'Project-to-date',
+            Attribute: UsePTD,
+            OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject)
+          )
+        }
+      }
+      row {
+        column (DesktopWidth: 3) {
+          textbox txtFromMonth (Label: 'From month', Attribute: FromMonth, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
+        }
+        column (DesktopWidth: 3) {
+          textbox txtFromYear (Label: 'From year', Attribute: FromYear, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
+        }
+        column (DesktopWidth: 3) {
+          textbox txtToMonth (Label: 'To month', Attribute: ToMonth, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
+        }
+        column (DesktopWidth: 3) {
+          textbox txtToYear (Label: 'To year', Attribute: ToYear, Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD), OnChange: Call Microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $currentObject))
+        }
+      }
+      row {
+        column (DesktopWidth: 12) {
+          dynamictext txtPeriodHint (
+            Content: 'Select at least one site. Single month drives cards and the Detail Report. Range mode drives cards and the Detail Report only.',
+            RenderMode: P
+          )
+        }
+      }
+      row {
+        column (DesktopWidth: 12) {
+          dynamictext txtAtGlance (Content: 'At a Glance | selected period', RenderMode: H3)
+          listview lvDashboardSummaries (
+            DataSource: microflow Statistics.DS_Dashboard_Summaries(Selection = $currentObject)
+          ) {
+            dynamictext txtSummaryHeading (
+              Content: '{1} | {2}',
+              ContentParams: ({1} = ScopeLabel, {2} = PeriodLabel),
+              RenderMode: H4
+            )
+            dynamictext txtSummaryMetrics (
+              Content: 'Man hours: {1} | Headcount: {2} | TRIR: {3} ({4}) | LTIFR: {5} ({6})',
+              ContentParams: (
+                {1} = ManHours,
+                {2} = Headcount,
+                {3} = TRIR,
+                {4} = TRIRStatus,
+                {5} = LTIFR,
+                {6} = LTIFRStatus
+              )
+            )
+            dynamictext txtSummaryHeadcountIncomplete (
+              Content: 'Headcount: incomplete — at least one month lacks submitted headcount for the selected sites.',
+              Visible: $currentObject/HeadcountIncomplete,
+              RenderMode: H4
+            )
+          }
+          dynamictext txtCumulativePTDTodo (
+            Content: 'Project Cumulative PTD: TODO — data scope is still open; values intentionally omitted.',
+            RenderMode: P
+          )
+        }
+      }
+      row {
+        column (DesktopWidth: 12) {
+          dynamictext txtDetailReport (Content: 'Detail Report', RenderMode: H3)
+          dynamictext txtDetailPlaceholder (
+            Content: 'Lagging and leading detail aggregation is pending the T10 aggregation batch.',
+            RenderMode: P
+          )
+        }
+      }
+      row {
+        column (DesktopWidth: 12) {
+          dynamictext txtProgress (Content: 'Monthly report progress', RenderMode: H3)
+          listview lvProgress (
+            DataSource: microflow Statistics.DS_Dashboard_ProgressRows(Selection = $currentObject)
+          ) {
+            dynamictext txtProgressRow (Content: '{1} | {2}', ContentParams: ({1} = SiteName, {2} = ReportStatus), RenderMode: H4)
+            layoutgrid lgProgressForms {
+              row {
+                column (DesktopWidth: 6) {
+                  dynamictext txtWorkforceStatus (Content: 'Workforce: {1}', ContentParams: ({1} = WorkforceStatus))
+                }
+                column (DesktopWidth: 6) {
+                  actionbutton btnOpenWorkforce (
+                    Caption: 'Open workforce form',
+                    Action: Call Microflow Statistics.ACT_Dashboard_OpenProgressForm(Progress = $currentObject, Form = 'Workforce'),
+                    Visible: $currentObject/HasReport
+                  )
+                }
+              }
+              row {
+                column (DesktopWidth: 6) {
+                  dynamictext txtLaggingStatus (Content: 'Lagging: {1}', ContentParams: ({1} = LaggingStatus))
+                }
+                column (DesktopWidth: 6) {
+                  actionbutton btnOpenLagging (
+                    Caption: 'Open lagging form',
+                    Action: Call Microflow Statistics.ACT_Dashboard_OpenProgressForm(Progress = $currentObject, Form = 'Lagging'),
+                    Visible: $currentObject/HasReport
+                  )
+                }
+              }
+              row {
+                column (DesktopWidth: 6) {
+                  dynamictext txtLeadingStatus (Content: 'Leading: {1}', ContentParams: ({1} = LeadingStatus))
+                }
+                column (DesktopWidth: 6) {
+                  actionbutton btnOpenLeading (
+                    Caption: 'Open leading form',
+                    Action: Call Microflow Statistics.ACT_Dashboard_OpenProgressForm(Progress = $currentObject, Form = 'Leading'),
+                    Visible: $currentObject/HasReport
+                  )
+                }
+              }
+              row {
+                column (DesktopWidth: 6) {
+                  dynamictext txtHighlightsStatus (Content: 'Highlights: {1}', ContentParams: ({1} = HighlightsStatus))
+                }
+                column (DesktopWidth: 6) {
+                  actionbutton btnOpenHighlights (
+                    Caption: 'Open highlights form',
+                    Action: Call Microflow Statistics.ACT_Dashboard_OpenProgressForm(Progress = $currentObject, Form = 'Highlights'),
+                    Visible: $currentObject/HasReport
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+      row {
+        column (DesktopWidth: 12) {
+          dynamictext txtHighlights (Content: 'Project Highlights', RenderMode: H3)
+          dataview dvHighlights (
+            DataSource: microflow Statistics.DS_Dashboard_Highlights(Selection = $currentObject)
+          ) {
+            dynamictext txtHighlightHint (
+              Content: 'Project Highlights are shown only for one site and a single month.',
+              RenderMode: P
+            )
+          }
+        }
+      }
+          }
+        }
+      }
+    }
+  }
+};
+
+grant execute on microflow Statistics.DS_DashboardSelection to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+grant execute on microflow Statistics.ACT_Dashboard_ProjectChanged to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+grant execute on microflow Statistics.ACT_Dashboard_SitesChanged to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+grant execute on microflow Statistics.ACT_Dashboard_StartEntry to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+grant execute on microflow Statistics.DS_Dashboard_Progress to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+grant execute on microflow Statistics.DS_Dashboard_Highlights to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;
+grant view on page Statistics.Home_Statistics to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

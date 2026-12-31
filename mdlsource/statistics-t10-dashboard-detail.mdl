@@ -1,0 +1,650 @@
+mdl 1;
+
+/**
+ * True when any of the reports has at least one selected contractor.
+ *
+ * @param $Reports The reports to inspect
+ * @returns Whether a contractor was selected
+ */
+create or modify microflow Statistics.SUB_Dashboard_HasContractors (
+  $Reports: list of Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Dashboard'
+begin
+  declare $Selected Integer = 0;
+  loop $Report in $Reports
+  begin
+    retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+    retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+    retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+    retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+    retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+    $CivilCount = count $Civil;
+    $ETCCount = count $ETC;
+    $MEPCount = count $MEP;
+    $SPLCount = count $SPL;
+    $SecurityCount = count $Security;
+    set $Selected = $Selected + $CivilCount + $ETCCount + $MEPCount + $SPLCount + $SecurityCount;
+  end loop;
+  return $Selected > 0;
+end;
+
+/**
+ * True when every selected contractor in every report has man-hours entered.
+ *
+ * @param $Reports The reports to inspect
+ * @returns Whether contractor man-hours are complete
+ */
+create or modify microflow Statistics.SUB_Dashboard_ContractorHoursComplete (
+  $Reports: list of Statistics.MonthlyReport
+)
+returns Boolean
+folder 'Dashboard'
+begin
+  declare $Missing Integer = 0;
+  loop $Report in $Reports
+  begin
+    retrieve $Entries from $Report/Statistics.WorkforceEntry_MonthlyReport;
+    retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+    retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+    retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+    retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+    retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+    $WithETC = union $Civil with $ETC;
+    $WithMEP = union $WithETC with $MEP;
+    $WithSPL = union $WithMEP with $SPL;
+    $Selected = union $WithSPL with $Security;
+    $SelectedCount = count $Selected;
+    set $Missing = $Missing + $SelectedCount;
+    loop $Entry in $Entries
+    begin
+      retrieve $Contractor from $Entry/Statistics.WorkforceEntry_Contractor;
+      if $Contractor != empty and $Entry/ManHours != empty then
+        $IsSelected = contains $Contractor in $Selected;
+        if $IsSelected then
+          set $Missing = $Missing - 1;
+        end if;
+      end if;
+    end loop;
+  end loop;
+  return $Missing <= 0;
+end;
+
+/**
+ * Returns submitted-only dashboard detail rows for the selected sites, with per-scope cumulative values in PTD.
+ *
+ * @param $Selection The dashboard project, sites and reporting period
+ * @returns Detail rows for hours, headcount, indicators and rates
+ */
+create or modify microflow Statistics.DS_Dashboard_DetailRows (
+  $Selection: Statistics.DashboardSelection
+)
+returns list of Statistics.DashboardDetailRow
+folder 'Dashboard'
+begin
+  $Rows = create list of Statistics.DashboardDetailRow;
+  retrieve $Project from $Selection/Statistics.DashboardSelection_CoreProject;
+  retrieve $Sites from $Selection/Statistics.DashboardSelection_SiteProfiles;
+  @caption 'Project and sites selected?'
+  if $Project = empty or $Sites = empty then
+    return $Rows;
+  end if;
+
+  retrieve $ProjectExt from Statistics.ProjectExt
+    where [Statistics.ProjectExt_CoreProject = $Project]
+    first;
+  if $ProjectExt = empty then
+    return $Rows;
+  end if;
+
+  declare $FromMonth Integer = $Selection/ReportMonth;
+  declare $FromYear Integer = $Selection/ReportYear;
+  declare $ToMonth Integer = $Selection/ReportMonth;
+  declare $ToYear Integer = $Selection/ReportYear;
+  if $Selection/IsRangeMode then
+    set $FromMonth = $Selection/FromMonth;
+    set $FromYear = $Selection/FromYear;
+    set $ToMonth = $Selection/ToMonth;
+    set $ToYear = $Selection/ToYear;
+  end if;
+  @caption 'Valid reporting period?'
+  if $FromMonth = empty or $FromYear = empty or $ToMonth = empty or $ToYear = empty
+    or $FromMonth < 1 or $FromMonth > 12 or $ToMonth < 1 or $ToMonth > 12
+    or $FromYear < 2000 or $ToYear < 2000 then
+    return $Rows;
+  end if;
+
+  declare $FromDate DateTime = parseDateTimeUTC(toString($FromYear) + '-' + toString($FromMonth) + '-01', 'yyyy-M-dd');
+  declare $ToDate DateTime = parseDateTimeUTC(toString($ToYear) + '-' + toString($ToMonth) + '-01', 'yyyy-M-dd');
+  if $ToDate < $FromDate then
+    return $Rows;
+  end if;
+  declare $AfterToDate DateTime = addMonthsUTC($ToDate, 1);
+  declare $ProjectFromDate DateTime = parseDateTimeUTC(formatDateTimeUTC($ProjectExt/StartDate, 'yyyy-MM') + '-01', 'yyyy-MM-dd');
+  declare $MonthCount Integer = calendarMonthsBetween($FromDate, $ToDate) + 1;
+  declare $RangeMode Boolean = $Selection/IsRangeMode;
+  declare $AverageHeadcount Boolean = $RangeMode and not($Selection/UsePTD);
+  declare $PeriodLabel String = formatDateTimeUTC($FromDate, 'MMM yyyy');
+  if $RangeMode then
+    set $PeriodLabel = formatDateTimeUTC($FromDate, 'MMM yyyy') + ' - ' + formatDateTimeUTC($ToDate, 'MMM yyyy');
+  end if;
+
+  retrieve $ProjectReports from Statistics.MonthlyReport
+    where [Statistics.MonthlyReport_CoreProject = $Project]
+    [Status = Statistics.ENUM_ReportStatus.Submitted]
+    [PeriodStart >= $ProjectFromDate]
+    [PeriodStart < $AfterToDate];
+  $PtdReports = create list of Statistics.MonthlyReport;
+  $PeriodReports = create list of Statistics.MonthlyReport;
+  $CivilReports = create list of Statistics.MonthlyReport;
+  $ETCReports = create list of Statistics.MonthlyReport;
+  $MEPReports = create list of Statistics.MonthlyReport;
+  $SPLReports = create list of Statistics.MonthlyReport;
+  $SecurityReports = create list of Statistics.MonthlyReport;
+  loop $Candidate in $ProjectReports
+  begin
+    retrieve $CandidateSite from $Candidate/Statistics.MonthlyReport_SiteProfile;
+    $SiteSelected = contains $CandidateSite in $Sites;
+    if $SiteSelected then
+      add $Candidate to $PtdReports;
+      retrieve $CandidateCivil from $Candidate/Statistics.MonthlyReport_Civil;
+      $CandidateCivilCount = count $CandidateCivil;
+      @caption 'Civil contractors selected?'
+      if $CandidateCivilCount > 0 then
+        add $Candidate to $CivilReports;
+      end if;
+      retrieve $CandidateETC from $Candidate/Statistics.MonthlyReport_ETC;
+      $CandidateETCCount = count $CandidateETC;
+      @caption 'ETC contractors selected?'
+      if $CandidateETCCount > 0 then
+        add $Candidate to $ETCReports;
+      end if;
+      retrieve $CandidateMEP from $Candidate/Statistics.MonthlyReport_MEP;
+      $CandidateMEPCount = count $CandidateMEP;
+      @caption 'MEP contractors selected?'
+      if $CandidateMEPCount > 0 then
+        add $Candidate to $MEPReports;
+      end if;
+      retrieve $CandidateSPL from $Candidate/Statistics.MonthlyReport_SPL;
+      $CandidateSPLCount = count $CandidateSPL;
+      @caption 'SPL contractors selected?'
+      if $CandidateSPLCount > 0 then
+        add $Candidate to $SPLReports;
+      end if;
+      retrieve $CandidateSecurity from $Candidate/Statistics.MonthlyReport_Security;
+      $CandidateSecurityCount = count $CandidateSecurity;
+      @caption 'Security contractors selected?'
+      if $CandidateSecurityCount > 0 then
+        add $Candidate to $SecurityReports;
+      end if;
+      @caption 'Within selected period?'
+      if $Candidate/PeriodStart >= $FromDate and $Candidate/PeriodStart < $AfterToDate then
+        add $Candidate to $PeriodReports;
+      end if;
+    end if;
+  end loop;
+  retrieve $ProjectIndicatorValues from Statistics.IndicatorValue
+    where [Statistics.IndicatorValue_MonthlyReport/Statistics.MonthlyReport/Statistics.MonthlyReport_CoreProject = $Project]
+    [Statistics.IndicatorValue_MonthlyReport/Statistics.MonthlyReport/PeriodStart >= $ProjectFromDate]
+    [Statistics.IndicatorValue_MonthlyReport/Statistics.MonthlyReport/PeriodStart < $AfterToDate];
+
+  $PeriodSE = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'SE',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
+  );
+  $PeriodContractors = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'Contractors', ScopeLabel = 'Subcontractors',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
+  );
+  $PtdSE = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'SE', ScopeLabel = 'SE',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
+  $PtdContractors = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'Contractors', ScopeLabel = 'Subcontractors',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
+  $PeriodCivilSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'Civil', ScopeLabel = 'Civil',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
+  );
+  $PeriodETCSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'ETC', ScopeLabel = 'ETC',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
+  );
+  $PeriodMEPSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'MEP', ScopeLabel = 'MEP',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
+  );
+  $PeriodSPLSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'SPL', ScopeLabel = 'SPL',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
+  );
+  $PeriodSecuritySummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PeriodReports, Sites = $Sites, Scope = 'Security', ScopeLabel = 'Security',
+    PeriodLabel = $PeriodLabel, FromDate = $FromDate, ToDate = $ToDate, AverageHeadcount = $AverageHeadcount
+  );
+  $PtdCivilSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'Civil', ScopeLabel = 'Civil',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
+  $PtdETCSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'ETC', ScopeLabel = 'ETC',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
+  $PtdMEPSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'MEP', ScopeLabel = 'MEP',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
+  $PtdSPLSummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'SPL', ScopeLabel = 'SPL',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
+  $PtdSecuritySummary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+    CandidateReports = $PtdReports, Sites = $Sites, Scope = 'Security', ScopeLabel = 'Security',
+    PeriodLabel = 'Total PTD', FromDate = $ProjectFromDate, ToDate = $ToDate, AverageHeadcount = false
+  );
+
+  $HasContractors = call microflow Statistics.SUB_Dashboard_HasContractors(Reports = $PtdReports);
+  $HoursComplete = call microflow Statistics.SUB_Dashboard_ContractorHoursComplete(Reports = $PtdReports);
+  declare $PeriodHoursPTD Decimal = empty;
+  @caption 'No contractors selected?'
+  if not($HasContractors) then
+    set $PeriodHoursPTD = $PtdSE/ManHours;
+  elsif $HoursComplete and $PtdSE/ManHours != empty and $PtdContractors/ManHours != empty then
+    set $PeriodHoursPTD = $PtdSE/ManHours + $PtdContractors/ManHours;
+  end if;
+  $HoursPTD = create Statistics.DashboardDetailPTD (
+    SE = $PtdSE/ManHours,
+    Contractors = $PtdContractors/ManHours,
+    Civil = $PtdCivilSummary/ManHours,
+    ETC = $PtdETCSummary/ManHours,
+    MEP = $PtdMEPSummary/ManHours,
+    SPL = $PtdSPLSummary/ManHours,
+    Security = $PtdSecuritySummary/ManHours
+  );
+  declare $PeriodHeadcountPTD Decimal = empty;
+  @caption 'PTD headcount available?'
+  if not($HasContractors) then
+    set $PeriodHeadcountPTD = $PtdSE/Headcount;
+  elsif $PtdSE/Headcount != empty and $PtdContractors/Headcount != empty then
+    set $PeriodHeadcountPTD = $PtdSE/Headcount + $PtdContractors/Headcount;
+  end if;
+  $HeadcountPTD = create Statistics.DashboardDetailPTD (
+    SE = $PtdSE/Headcount,
+    Contractors = $PtdContractors/Headcount,
+    Civil = $PtdCivilSummary/Headcount,
+    ETC = $PtdETCSummary/Headcount,
+    MEP = $PtdMEPSummary/Headcount,
+    SPL = $PtdSPLSummary/Headcount,
+    Security = $PtdSecuritySummary/Headcount
+  );
+
+  $HoursRow = create Statistics.DashboardDetailRow (
+    RowLabel = 'Hours Worked',
+    Section = 'Lagging',
+    IndicatorType = Statistics.ENUM_IndicatorType.Lagging,
+    SE = $PeriodSE/ManHours,
+    Contractors = $PeriodContractors/ManHours,
+    PTDTotal = $PeriodHoursPTD,
+    DashboardDetailRow_PTD = $HoursPTD,
+    IsRate = false
+  );
+  add $HoursRow to $Rows;
+  $HeadcountRow = create Statistics.DashboardDetailRow (
+    RowLabel = 'Headcount',
+    Section = 'Lagging',
+    IndicatorType = Statistics.ENUM_IndicatorType.Lagging,
+    SE = $PeriodSE/Headcount,
+    Contractors = $PeriodContractors/Headcount,
+    PTDTotal = $PeriodHeadcountPTD,
+    DashboardDetailRow_PTD = $HeadcountPTD,
+    IsRate = false
+  );
+  add $HeadcountRow to $Rows;
+
+  declare $HoursCivil Decimal = empty;
+  declare $HoursETC Decimal = empty;
+  declare $HoursMEP Decimal = empty;
+  declare $HoursSPL Decimal = empty;
+  declare $HoursSecurity Decimal = empty;
+  declare $HeadCivil Decimal = empty;
+  declare $HeadETC Decimal = empty;
+  declare $HeadMEP Decimal = empty;
+  declare $HeadSPL Decimal = empty;
+  declare $HeadSecurity Decimal = empty;
+  loop $Report in $PeriodReports
+  begin
+    retrieve $Entries from $Report/Statistics.WorkforceEntry_MonthlyReport;
+    retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+    retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+    retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+    retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+    retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+    loop $Entry in $Entries
+    begin
+      retrieve $Contractor from $Entry/Statistics.WorkforceEntry_Contractor;
+      if $Contractor != empty then
+        $EntryCivil = contains $Contractor in $Civil;
+        $EntryETC = contains $Contractor in $ETC;
+        $EntryMEP = contains $Contractor in $MEP;
+        $EntrySPL = contains $Contractor in $SPL;
+        $EntrySecurity = contains $Contractor in $Security;
+        if $EntryCivil then
+          if $Entry/ManHours != empty then
+            if $HoursCivil = empty then set $HoursCivil = 0.0; end if;
+            set $HoursCivil = $HoursCivil + $Entry/ManHours;
+          end if;
+          if $Entry/Headcount != empty then
+            if $HeadCivil = empty then set $HeadCivil = 0.0; end if;
+            set $HeadCivil = $HeadCivil + $Entry/Headcount;
+          end if;
+        end if;
+        if $EntryETC then
+          if $Entry/ManHours != empty then
+            if $HoursETC = empty then set $HoursETC = 0.0; end if;
+            set $HoursETC = $HoursETC + $Entry/ManHours;
+          end if;
+          if $Entry/Headcount != empty then
+            if $HeadETC = empty then set $HeadETC = 0.0; end if;
+            set $HeadETC = $HeadETC + $Entry/Headcount;
+          end if;
+        end if;
+        if $EntryMEP then
+          if $Entry/ManHours != empty then
+            if $HoursMEP = empty then set $HoursMEP = 0.0; end if;
+            set $HoursMEP = $HoursMEP + $Entry/ManHours;
+          end if;
+          if $Entry/Headcount != empty then
+            if $HeadMEP = empty then set $HeadMEP = 0.0; end if;
+            set $HeadMEP = $HeadMEP + $Entry/Headcount;
+          end if;
+        end if;
+        if $EntrySPL then
+          if $Entry/ManHours != empty then
+            if $HoursSPL = empty then set $HoursSPL = 0.0; end if;
+            set $HoursSPL = $HoursSPL + $Entry/ManHours;
+          end if;
+          if $Entry/Headcount != empty then
+            if $HeadSPL = empty then set $HeadSPL = 0.0; end if;
+            set $HeadSPL = $HeadSPL + $Entry/Headcount;
+          end if;
+        end if;
+        if $EntrySecurity then
+          if $Entry/ManHours != empty then
+            if $HoursSecurity = empty then set $HoursSecurity = 0.0; end if;
+            set $HoursSecurity = $HoursSecurity + $Entry/ManHours;
+          end if;
+          if $Entry/Headcount != empty then
+            if $HeadSecurity = empty then set $HeadSecurity = 0.0; end if;
+            set $HeadSecurity = $HeadSecurity + $Entry/Headcount;
+          end if;
+        end if;
+      end if;
+    end loop;
+  end loop;
+
+  if $HoursCivil != empty then change $HoursRow (Civil = $HoursCivil); end if;
+  if $HoursETC != empty then change $HoursRow (ETC = $HoursETC); end if;
+  if $HoursMEP != empty then change $HoursRow (MEP = $HoursMEP); end if;
+  if $HoursSPL != empty then change $HoursRow (SPL = $HoursSPL); end if;
+  if $HoursSecurity != empty then change $HoursRow (Security = $HoursSecurity); end if;
+  if $HeadCivil != empty then
+    if $AverageHeadcount then set $HeadCivil = $HeadCivil div $MonthCount; end if;
+    if $Selection/UsePTD then set $HeadCivil = $PeriodCivilSummary/Headcount; end if;
+    change $HeadcountRow (Civil = $HeadCivil);
+  end if;
+  if $HeadETC != empty then
+    if $AverageHeadcount then set $HeadETC = $HeadETC div $MonthCount; end if;
+    if $Selection/UsePTD then set $HeadETC = $PeriodETCSummary/Headcount; end if;
+    change $HeadcountRow (ETC = $HeadETC);
+  end if;
+  if $HeadMEP != empty then
+    if $AverageHeadcount then set $HeadMEP = $HeadMEP div $MonthCount; end if;
+    if $Selection/UsePTD then set $HeadMEP = $PeriodMEPSummary/Headcount; end if;
+    change $HeadcountRow (MEP = $HeadMEP);
+  end if;
+  if $HeadSPL != empty then
+    if $AverageHeadcount then set $HeadSPL = $HeadSPL div $MonthCount; end if;
+    if $Selection/UsePTD then set $HeadSPL = $PeriodSPLSummary/Headcount; end if;
+    change $HeadcountRow (SPL = $HeadSPL);
+  end if;
+  if $HeadSecurity != empty then
+    if $AverageHeadcount then set $HeadSecurity = $HeadSecurity div $MonthCount; end if;
+    if $Selection/UsePTD then set $HeadSecurity = $PeriodSecuritySummary/Headcount; end if;
+    change $HeadcountRow (Security = $HeadSecurity);
+  end if;
+
+  retrieve $Definitions from Statistics.IndicatorDefinition
+    where [EffectiveFrom <= $ToDate]
+    sort by SortOrder asc;
+  declare $InPeriod Boolean = false;
+  loop $Definition in $Definitions
+  begin
+    declare $CurrentSE Decimal = empty;
+    declare $CurrentCivil Decimal = empty;
+    declare $CurrentETC Decimal = empty;
+    declare $CurrentMEP Decimal = empty;
+    declare $CurrentSPL Decimal = empty;
+    declare $CurrentSecurity Decimal = empty;
+    declare $PtdTotal Decimal = empty;
+    declare $IndicatorPtdSE Decimal = empty;
+    declare $IndicatorPtdCivil Decimal = empty;
+    declare $IndicatorPtdETC Decimal = empty;
+    declare $IndicatorPtdMEP Decimal = empty;
+    declare $IndicatorPtdSPL Decimal = empty;
+    declare $IndicatorPtdSecurity Decimal = empty;
+    $DefinitionValues = filter $ProjectIndicatorValues where $currentObject/Statistics.IndicatorValue_IndicatorDefinition = $Definition;
+    loop $ProjectIndicatorValue in $DefinitionValues
+    begin
+      $IndicatorReport = find $PtdReports where $currentObject = $ProjectIndicatorValue/Statistics.IndicatorValue_MonthlyReport;
+      @caption 'Selected report?'
+      if $IndicatorReport != empty then
+        set $InPeriod = $IndicatorReport/PeriodStart >= $FromDate and $IndicatorReport/PeriodStart < $AfterToDate;
+        @caption 'SE value available?'
+        if $ProjectIndicatorValue/SE != empty then
+          if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
+          set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/SE;
+          if $IndicatorPtdSE = empty then set $IndicatorPtdSE = 0.0; end if;
+          set $IndicatorPtdSE = $IndicatorPtdSE + $ProjectIndicatorValue/SE;
+          if $InPeriod then
+            if $CurrentSE = empty then set $CurrentSE = 0.0; end if;
+            set $CurrentSE = $CurrentSE + $ProjectIndicatorValue/SE;
+          end if;
+        end if;
+        $InCivil = contains $IndicatorReport in $CivilReports;
+        @caption 'Civil value available?'
+        if $InCivil and $ProjectIndicatorValue/Civil != empty then
+          if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
+          set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/Civil;
+          if $IndicatorPtdCivil = empty then set $IndicatorPtdCivil = 0.0; end if;
+          set $IndicatorPtdCivil = $IndicatorPtdCivil + $ProjectIndicatorValue/Civil;
+          if $InPeriod then
+            if $CurrentCivil = empty then set $CurrentCivil = 0.0; end if;
+            set $CurrentCivil = $CurrentCivil + $ProjectIndicatorValue/Civil;
+          end if;
+        end if;
+        $InETC = contains $IndicatorReport in $ETCReports;
+        @caption 'ETC value available?'
+        if $InETC and $ProjectIndicatorValue/ETC != empty then
+          if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
+          set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/ETC;
+          if $IndicatorPtdETC = empty then set $IndicatorPtdETC = 0.0; end if;
+          set $IndicatorPtdETC = $IndicatorPtdETC + $ProjectIndicatorValue/ETC;
+          if $InPeriod then
+            if $CurrentETC = empty then set $CurrentETC = 0.0; end if;
+            set $CurrentETC = $CurrentETC + $ProjectIndicatorValue/ETC;
+          end if;
+        end if;
+        $InMEP = contains $IndicatorReport in $MEPReports;
+        @caption 'MEP value available?'
+        if $InMEP and $ProjectIndicatorValue/MEP != empty then
+          if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
+          set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/MEP;
+          if $IndicatorPtdMEP = empty then set $IndicatorPtdMEP = 0.0; end if;
+          set $IndicatorPtdMEP = $IndicatorPtdMEP + $ProjectIndicatorValue/MEP;
+          if $InPeriod then
+            if $CurrentMEP = empty then set $CurrentMEP = 0.0; end if;
+            set $CurrentMEP = $CurrentMEP + $ProjectIndicatorValue/MEP;
+          end if;
+        end if;
+        $InSPL = contains $IndicatorReport in $SPLReports;
+        @caption 'SPL value available?'
+        if $InSPL and $ProjectIndicatorValue/SPL != empty then
+          if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
+          set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/SPL;
+          if $IndicatorPtdSPL = empty then set $IndicatorPtdSPL = 0.0; end if;
+          set $IndicatorPtdSPL = $IndicatorPtdSPL + $ProjectIndicatorValue/SPL;
+          if $InPeriod then
+            if $CurrentSPL = empty then set $CurrentSPL = 0.0; end if;
+            set $CurrentSPL = $CurrentSPL + $ProjectIndicatorValue/SPL;
+          end if;
+        end if;
+        $InSecurity = contains $IndicatorReport in $SecurityReports;
+        @caption 'Security value available?'
+        if $InSecurity and $ProjectIndicatorValue/Security != empty then
+          if $PtdTotal = empty then set $PtdTotal = 0.0; end if;
+          set $PtdTotal = $PtdTotal + $ProjectIndicatorValue/Security;
+          if $IndicatorPtdSecurity = empty then set $IndicatorPtdSecurity = 0.0; end if;
+          set $IndicatorPtdSecurity = $IndicatorPtdSecurity + $ProjectIndicatorValue/Security;
+          if $InPeriod then
+            if $CurrentSecurity = empty then set $CurrentSecurity = 0.0; end if;
+            set $CurrentSecurity = $CurrentSecurity + $ProjectIndicatorValue/Security;
+          end if;
+        end if;
+      end if;
+    end loop;
+    declare $CurrentContractors Decimal = empty;
+    @caption 'Contractor values available?'
+    if $CurrentCivil != empty or $CurrentETC != empty or $CurrentMEP != empty or $CurrentSPL != empty or $CurrentSecurity != empty then
+      set $CurrentContractors = 0.0;
+      if $CurrentCivil != empty then set $CurrentContractors = $CurrentContractors + $CurrentCivil; end if;
+      if $CurrentETC != empty then set $CurrentContractors = $CurrentContractors + $CurrentETC; end if;
+      if $CurrentMEP != empty then set $CurrentContractors = $CurrentContractors + $CurrentMEP; end if;
+      if $CurrentSPL != empty then set $CurrentContractors = $CurrentContractors + $CurrentSPL; end if;
+      if $CurrentSecurity != empty then set $CurrentContractors = $CurrentContractors + $CurrentSecurity; end if;
+    end if;
+    declare $IndicatorPtdContractors Decimal = empty;
+    @caption 'Contractor values available?'
+    if $IndicatorPtdCivil != empty or $IndicatorPtdETC != empty or $IndicatorPtdMEP != empty or $IndicatorPtdSPL != empty or $IndicatorPtdSecurity != empty then
+      set $IndicatorPtdContractors = 0.0;
+      if $IndicatorPtdCivil != empty then set $IndicatorPtdContractors = $IndicatorPtdContractors + $IndicatorPtdCivil; end if;
+      if $IndicatorPtdETC != empty then set $IndicatorPtdContractors = $IndicatorPtdContractors + $IndicatorPtdETC; end if;
+      if $IndicatorPtdMEP != empty then set $IndicatorPtdContractors = $IndicatorPtdContractors + $IndicatorPtdMEP; end if;
+      if $IndicatorPtdSPL != empty then set $IndicatorPtdContractors = $IndicatorPtdContractors + $IndicatorPtdSPL; end if;
+      if $IndicatorPtdSecurity != empty then set $IndicatorPtdContractors = $IndicatorPtdContractors + $IndicatorPtdSecurity; end if;
+    end if;
+    @caption 'Active or has values?'
+    if $Definition/IsActive or $PtdTotal != empty then
+      $IndicatorPTD = create Statistics.DashboardDetailPTD (
+        SE = $IndicatorPtdSE, Contractors = $IndicatorPtdContractors,
+        Civil = $IndicatorPtdCivil, ETC = $IndicatorPtdETC, MEP = $IndicatorPtdMEP,
+        SPL = $IndicatorPtdSPL, Security = $IndicatorPtdSecurity
+      );
+      $DetailRow = create Statistics.DashboardDetailRow (
+        RowLabel = $Definition/Name,
+        Section = $Definition/Section,
+        IndicatorType = $Definition/IndicatorType,
+        SE = $CurrentSE,
+        Contractors = $CurrentContractors,
+        Civil = $CurrentCivil,
+        ETC = $CurrentETC,
+        MEP = $CurrentMEP,
+        SPL = $CurrentSPL,
+        Security = $CurrentSecurity,
+        PTDTotal = $PtdTotal,
+        DashboardDetailRow_PTD = $IndicatorPTD,
+        IsRate = false
+      );
+      add $DetailRow to $Rows;
+    end if;
+  end loop;
+
+  declare $TRIR Decimal = empty;
+  declare $LTIFR Decimal = empty;
+  declare $PtdTRIR Decimal = empty;
+  declare $PtdLTIFR Decimal = empty;
+  @caption 'Period TRIR can be weighted?'
+  if $PeriodSE/TRIR != empty and $PeriodContractors/TRIR != empty
+    and $PeriodSE/ManHours != empty and $PeriodContractors/ManHours != empty
+    and ($PeriodSE/ManHours + $PeriodContractors/ManHours) > 0.0 then
+    set $TRIR = (($PeriodSE/TRIR * $PeriodSE/ManHours) + ($PeriodContractors/TRIR * $PeriodContractors/ManHours))
+      div ($PeriodSE/ManHours + $PeriodContractors/ManHours);
+  end if;
+  @caption 'Period LTIFR can be weighted?'
+  if $PeriodSE/LTIFR != empty and $PeriodContractors/LTIFR != empty
+    and $PeriodSE/ManHours != empty and $PeriodContractors/ManHours != empty
+    and ($PeriodSE/ManHours + $PeriodContractors/ManHours) > 0.0 then
+    set $LTIFR = (($PeriodSE/LTIFR * $PeriodSE/ManHours) + ($PeriodContractors/LTIFR * $PeriodContractors/ManHours))
+      div ($PeriodSE/ManHours + $PeriodContractors/ManHours);
+  end if;
+  @caption 'PTD TRIR available?'
+  if not($HasContractors) then
+    set $PtdTRIR = $PtdSE/TRIR;
+  elsif $PtdSE/TRIR != empty and $PtdContractors/TRIR != empty
+    and $PtdSE/ManHours != empty and $PtdContractors/ManHours != empty
+    and ($PtdSE/ManHours + $PtdContractors/ManHours) > 0.0 then
+    set $PtdTRIR = (($PtdSE/TRIR * $PtdSE/ManHours) + ($PtdContractors/TRIR * $PtdContractors/ManHours))
+      div ($PtdSE/ManHours + $PtdContractors/ManHours);
+  end if;
+  @caption 'PTD LTIFR available?'
+  if not($HasContractors) then
+    set $PtdLTIFR = $PtdSE/LTIFR;
+  elsif $PtdSE/LTIFR != empty and $PtdContractors/LTIFR != empty
+    and $PtdSE/ManHours != empty and $PtdContractors/ManHours != empty
+    and ($PtdSE/ManHours + $PtdContractors/ManHours) > 0.0 then
+    set $PtdLTIFR = (($PtdSE/LTIFR * $PtdSE/ManHours) + ($PtdContractors/LTIFR * $PtdContractors/ManHours))
+      div ($PtdSE/ManHours + $PtdContractors/ManHours);
+  end if;
+  $TRIRPTD = create Statistics.DashboardDetailPTD (
+    SE = $PtdSE/TRIR,
+    Contractors = $PtdContractors/TRIR,
+    Civil = $PtdCivilSummary/TRIR,
+    ETC = $PtdETCSummary/TRIR,
+    MEP = $PtdMEPSummary/TRIR,
+    SPL = $PtdSPLSummary/TRIR,
+    Security = $PtdSecuritySummary/TRIR
+  );
+  $LTIFRPTD = create Statistics.DashboardDetailPTD (
+    SE = $PtdSE/LTIFR,
+    Contractors = $PtdContractors/LTIFR,
+    Civil = $PtdCivilSummary/LTIFR,
+    ETC = $PtdETCSummary/LTIFR,
+    MEP = $PtdMEPSummary/LTIFR,
+    SPL = $PtdSPLSummary/LTIFR,
+    Security = $PtdSecuritySummary/LTIFR
+  );
+
+  $TRIRRow = create Statistics.DashboardDetailRow (
+    RowLabel = 'TRIR', Section = 'Lagging', IndicatorType = Statistics.ENUM_IndicatorType.Lagging,
+    SE = $PeriodSE/TRIR,
+    Contractors = $PeriodContractors/TRIR,
+    Civil = $PeriodCivilSummary/TRIR,
+    ETC = $PeriodETCSummary/TRIR,
+    MEP = $PeriodMEPSummary/TRIR,
+    SPL = $PeriodSPLSummary/TRIR,
+    Security = $PeriodSecuritySummary/TRIR,
+    PTDTotal = $PtdTRIR,
+    DashboardDetailRow_PTD = $TRIRPTD,
+    IsRate = true
+  );
+  add $TRIRRow to $Rows;
+  $LTIFRRow = create Statistics.DashboardDetailRow (
+    RowLabel = 'LTIFR', Section = 'Lagging', IndicatorType = Statistics.ENUM_IndicatorType.Lagging,
+    SE = $PeriodSE/LTIFR,
+    Contractors = $PeriodContractors/LTIFR,
+    Civil = $PeriodCivilSummary/LTIFR,
+    ETC = $PeriodETCSummary/LTIFR,
+    MEP = $PeriodMEPSummary/LTIFR,
+    SPL = $PeriodSPLSummary/LTIFR,
+    Security = $PeriodSecuritySummary/LTIFR,
+    PTDTotal = $PtdLTIFR,
+    DashboardDetailRow_PTD = $LTIFRPTD,
+    IsRate = true
+  );
+  add $LTIFRRow to $Rows;
+  return $Rows;
+end;
+
+grant execute on microflow Statistics.DS_Dashboard_DetailRows to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;

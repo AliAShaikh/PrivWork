@@ -1,0 +1,24 @@
+mdl 1;
+-- T10: Form 3 shows the Environment and Social indicators under their own heading. Re-runnable.
+
+/** Leading rows of one group: the Environment and Social section, or everything else. */
+create or modify microflow Statistics.DS_Leading_SectionValues (
+  $Report: Statistics.MonthlyReport,
+  $EnvironmentSocial: Boolean
+)
+returns List of Statistics.IndicatorValue
+folder 'Report/Leading'
+begin
+  $Values = call microflow Statistics.DS_Leading_Values(Report = $Report);
+  $Group = create list of Statistics.IndicatorValue;
+  loop $Value in $Values
+  begin
+    retrieve $Definition from $Value/Statistics.IndicatorValue_IndicatorDefinition;
+    if ($Definition/Section = 'Environment and Social') = $EnvironmentSocial then
+      add $Value to $Group;
+    end if;
+  end loop;
+  return $Group;
+end;
+
+grant execute on microflow Statistics.DS_Leading_SectionValues to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

@@ -1,0 +1,514 @@
+mdl 1;
+
+-- T10 batch E: lost time cases are shown and coded as LTI (Lost Time Injury).
+
+/**
+ * Seeds the lagging indicators (F, LTI, RWC, MTC are system indicators).
+ */
+create or modify microflow Statistics.SUB_SeedLaggingIndicators ()
+folder 'Seed'
+begin
+  -- databases seeded before 2026-12-31 hold this indicator as LTC
+  retrieve $OldLostTime from Statistics.IndicatorDefinition
+    where Code = 'LTC'
+    first;
+  if $OldLostTime != empty then
+    change $OldLostTime (Code = 'LTI', Name = 'Lost Time Injury') commit;
+  end if;
+  call microflow Statistics.SUB_SeedIndicator(Code = 'F', Name = 'Fatalities', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 10, AllowDecimals = false, IsSystem = true);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'LTI', Name = 'Lost Time Injury', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 20, AllowDecimals = false, IsSystem = true);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'LTD', Name = 'Lost Time Days', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 30, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'BTA', Name = 'Business Travel Accidents', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 40, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'RWC', Name = 'Restricted Work Cases', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 50, AllowDecimals = false, IsSystem = true);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'MTC', Name = 'Medical Treatment Case', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 60, AllowDecimals = false, IsSystem = true);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'FAC', Name = 'First Aid Case', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 70, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'ENI', Name = 'Environmental Incidents', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 80, AllowDecimals = false, IsSystem = false);
+  call microflow Statistics.SUB_SeedIndicator(Code = 'EQI', Name = 'Equipment/Material Damage', IndicatorType = Statistics.ENUM_IndicatorType.Lagging, Section = '', SortOrder = 90, AllowDecimals = false, IsSystem = false);
+end;
+
+alter microflow Statistics.SUB_Dashboard_BuildSummary {
+  replace body of loop $Value in $Values with begin
+      $Definition = find $LaggingDefinitions where $currentObject = $Value/Statistics.IndicatorValue_IndicatorDefinition;
+      @merge(8470, 930)
+      @caption 'Lagging definition?'
+      if $Definition != empty and $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+        if $Scope = 'SE' then
+          if $Definition/Code = 'F' then
+            set $ReportF = $Value/SE;
+          end if;
+          if $Definition/Code = 'LTI' then
+            set $ReportLTC = $Value/SE;
+          end if;
+          if $Definition/Code = 'RWC' then
+            set $ReportRWC = $Value/SE;
+          end if;
+          if $Definition/Code = 'MTC' then
+            set $ReportMTC = $Value/SE;
+          end if;
+        else
+          declare $ReportContractorValue Decimal = 0.0;
+          if $Scope = 'Contractors' then
+            declare $HasReportContractorCategory Boolean = false;
+            if $CivilCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/Civil = empty then
+                set $ReportContractorValue = empty;
+              else
+                set $ReportContractorValue = $ReportContractorValue + $Value/Civil;
+              end if;
+            end if;
+            if $ETCCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/ETC = empty then
+                set $ReportContractorValue = empty;
+              elsif $ReportContractorValue != empty then
+                set $ReportContractorValue = $ReportContractorValue + $Value/ETC;
+              end if;
+            end if;
+            if $MEPCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/MEP = empty then
+                set $ReportContractorValue = empty;
+              elsif $ReportContractorValue != empty then
+                set $ReportContractorValue = $ReportContractorValue + $Value/MEP;
+              end if;
+            end if;
+            if $SPLCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/SPL = empty then
+                set $ReportContractorValue = empty;
+              elsif $ReportContractorValue != empty then
+                set $ReportContractorValue = $ReportContractorValue + $Value/SPL;
+              end if;
+            end if;
+            if $SecurityCount > 0 then
+              set $HasReportContractorCategory = true;
+              if $Value/Security = empty then
+                set $ReportContractorValue = empty;
+              elsif $ReportContractorValue != empty then
+                set $ReportContractorValue = $ReportContractorValue + $Value/Security;
+              end if;
+            end if;
+            if not($HasReportContractorCategory) then
+              set $ReportContractorValue = 0.0;
+            end if;
+          elsif $Scope = 'Civil' then
+            @caption 'Civil category selected?'
+            if $CivilCount > 0 then
+              set $ReportContractorValue = $Value/Civil;
+            end if;
+          elsif $Scope = 'ETC' then
+            @caption 'ETC category selected?'
+            if $ETCCount > 0 then
+              set $ReportContractorValue = $Value/ETC;
+            end if;
+          elsif $Scope = 'MEP' then
+            @caption 'MEP category selected?'
+            if $MEPCount > 0 then
+              set $ReportContractorValue = $Value/MEP;
+            end if;
+          elsif $Scope = 'SPL' then
+            @caption 'SPL category selected?'
+            if $SPLCount > 0 then
+              set $ReportContractorValue = $Value/SPL;
+            end if;
+          elsif $Scope = 'Security' then
+            @caption 'Security category selected?'
+            if $SecurityCount > 0 then
+              set $ReportContractorValue = $Value/Security;
+            end if;
+          end if;
+          if $Definition/Code = 'F' then
+            set $ReportF = $ReportContractorValue;
+          end if;
+          if $Definition/Code = 'LTI' then
+            set $ReportLTC = $ReportContractorValue;
+          end if;
+          if $Definition/Code = 'RWC' then
+            set $ReportRWC = $ReportContractorValue;
+          end if;
+          if $Definition/Code = 'MTC' then
+            set $ReportMTC = $ReportContractorValue;
+          end if;
+        end if;
+      end if;
+  end;
+};
+
+/**
+ * The reports of the months after the last month with a lost time injury (indicator LTI or F) in any group
+ * at any of the given reports. All reports when there was none. Deselected contractor categories don't count.
+ */
+create or modify microflow Statistics.SUB_Dashboard_ReportsSinceLTI (
+  $Project: Core.Project_Profile,
+  $Reports: List of Statistics.MonthlyReport
+)
+returns List of Statistics.MonthlyReport
+folder 'Dashboard'
+begin
+  retrieve $Values from Statistics.IndicatorValue
+    where [Statistics.IndicatorValue_IndicatorDefinition/Statistics.IndicatorDefinition[Code = 'F' or Code = 'LTI']]
+    [Statistics.IndicatorValue_MonthlyReport/Statistics.MonthlyReport/Statistics.MonthlyReport_CoreProject = $Project];
+  declare $LastLTIMonth DateTime = empty;
+  loop $Value in $Values
+  begin
+    retrieve $Report from $Value/Statistics.IndicatorValue_MonthlyReport;
+    $Included = contains $Report in $Reports;
+    @merge(3080, 230)
+    if $Included then
+      retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+      retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+      retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+      retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+      retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+      $CivilCount = count $Civil;
+      $ETCCount = count $ETC;
+      $MEPCount = count $MEP;
+      $SPLCount = count $SPL;
+      $SecurityCount = count $Security;
+      declare $Injuries Decimal = (if $Value/SE = empty then 0 else $Value/SE)
+        + (if $CivilCount = 0 or $Value/Civil = empty then 0 else $Value/Civil)
+        + (if $ETCCount = 0 or $Value/ETC = empty then 0 else $Value/ETC)
+        + (if $MEPCount = 0 or $Value/MEP = empty then 0 else $Value/MEP)
+        + (if $SPLCount = 0 or $Value/SPL = empty then 0 else $Value/SPL)
+        + (if $SecurityCount = 0 or $Value/Security = empty then 0 else $Value/Security);
+      if $Injuries > 0 then
+        if $LastLTIMonth = empty or $Report/PeriodStart > $LastLTIMonth then
+          set $LastLTIMonth = $Report/PeriodStart;
+        end if;
+      end if;
+    end if;
+  end loop;
+  $Since = create list of Statistics.MonthlyReport;
+  loop $Candidate in $Reports
+  begin
+    @merge(500, 130)
+    if $LastLTIMonth = empty or $Candidate/PeriodStart > $LastLTIMonth then
+      add $Candidate to $Since;
+    end if;
+  end loop;
+  return $Since;
+end;
+
+/**
+ * Recalculates the live TRIR and LTIFR rows for the lagging form.
+ * 
+ * @param $Report The monthly report
+ * @param $Form The lagging/leading indicator form context
+ * @returns Whether recalculation succeeded
+ */
+create or modify microflow Statistics.SUB_RecalculateRatesFromValues (
+  $Report: Statistics.MonthlyReport,
+  $Form: Statistics.IndicatorForm,
+  $Values: List of Statistics.IndicatorValue,
+  $Categories: List of Statistics.ReportCategory
+)
+returns Boolean
+folder 'Report/Lagging'
+begin
+  retrieve $OldRows from $Form/Statistics.IndicatorForm_RateRow;
+  loop $OldRow in $OldRows
+  begin
+    delete $OldRow;
+  end loop;
+  retrieve $Entries from $Report/Statistics.WorkforceEntry_MonthlyReport;
+  retrieve $Civil from $Report/Statistics.MonthlyReport_Civil;
+  retrieve $ETC from $Report/Statistics.MonthlyReport_ETC;
+  retrieve $MEP from $Report/Statistics.MonthlyReport_MEP;
+  retrieve $SPL from $Report/Statistics.MonthlyReport_SPL;
+  retrieve $Security from $Report/Statistics.MonthlyReport_Security;
+  $CivilETC = union $Civil with $ETC;
+  $WithMEP = union $CivilETC with $MEP;
+  $WithSPL = union $WithMEP with $SPL;
+  $Selected = union $WithSPL with $Security;
+  declare $SEHW Decimal = 0.0;
+  declare $SEF Decimal = empty;
+  declare $SELTC Decimal = empty;
+  declare $SERWC Decimal = empty;
+  declare $SEMTC Decimal = empty;
+  loop $EntrySE in $Entries
+  begin
+    retrieve $SEEntryContractor from $EntrySE/Statistics.WorkforceEntry_Contractor;
+    @merge(660, 130)
+    if $SEEntryContractor = empty and $EntrySE/ManHours != empty then
+      set $SEHW = $SEHW + $EntrySE/ManHours;
+    end if;
+  end loop;
+  loop $ValueSE in $Values
+  begin
+    retrieve $SEDfn from $ValueSE/Statistics.IndicatorValue_IndicatorDefinition;
+    @merge(2140, 180)
+    if $SEDfn != empty and $SEDfn/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+      if $SEDfn/Code = 'F' then
+        set $SEF = $ValueSE/SE;
+      end if;
+      if $SEDfn/Code = 'LTI' then
+        set $SELTC = $ValueSE/SE;
+      end if;
+      if $SEDfn/Code = 'RWC' then
+        set $SERWC = $ValueSE/SE;
+      end if;
+      if $SEDfn/Code = 'MTC' then
+        set $SEMTC = $ValueSE/SE;
+      end if;
+    end if;
+  end loop;
+  declare $SETRIR Decimal = empty;
+  declare $SELTIFR Decimal = empty;
+  if $SEHW > 0.0 and $SEF != empty and $SELTC != empty and $SERWC != empty and $SEMTC != empty then
+    set $SETRIR = (($SEF + $SELTC + $SERWC + $SEMTC) * 200000.0) div $SEHW;
+  end if;
+  if $SEHW > 0.0 and $SELTC != empty then
+    set $SELTIFR = ($SELTC * 200000.0) div $SEHW;
+  end if;
+  $SERow = create Statistics.RateRow (ReportGroup = Statistics.ENUM_ReportingGroup.SE, IsContractorTotal = false, TRIR = $SETRIR, LTIFR = $SELTIFR);
+  add $SERow to $Form/Statistics.IndicatorForm_RateRow;
+  declare $ConHW Decimal = 0.0;
+  declare $ConEntryCount Integer = 0;
+  declare $ConHoursComplete Boolean = true;
+  loop $EntryCon in $Entries
+  begin
+    retrieve $ConEntryContractor from $EntryCon/Statistics.WorkforceEntry_Contractor;
+    @merge(1480, 230)
+    if $ConEntryContractor != empty then
+      $SelectedConEntry = contains $ConEntryContractor in $Selected;
+      if $SelectedConEntry then
+        set $ConEntryCount = $ConEntryCount + 1;
+        if $EntryCon/ManHours = empty then
+          set $ConHoursComplete = false;
+        else
+          set $ConHW = $ConHW + $EntryCon/ManHours;
+        end if;
+      end if;
+    end if;
+  end loop;
+  declare $ConF Decimal = empty;
+  declare $ConLTC Decimal = empty;
+  declare $ConRWC Decimal = empty;
+  declare $ConMTC Decimal = empty;
+  $SelectedCount = count $Selected;
+  $CivilCount = count $Civil;
+  $ETCCount = count $ETC;
+  $MEPCount = count $MEP;
+  $SPLCount = count $SPL;
+  $SecurityCount = count $Security;
+  loop $ValueCon in $Values
+  begin
+    retrieve $ConDfn from $ValueCon/Statistics.IndicatorValue_IndicatorDefinition;
+    @merge(6010, 230)
+    if $ConDfn != empty and $ConDfn/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+      declare $ConValue Decimal = 0.0;
+      declare $ConValueComplete Boolean = $SelectedCount > 0;
+      if $CivilCount > 0 then
+        if $ValueCon/Civil = empty then
+          set $ConValueComplete = false;
+        else
+          set $ConValue = $ConValue + $ValueCon/Civil;
+        end if;
+      end if;
+      if $ETCCount > 0 then
+        if $ValueCon/ETC = empty then
+          set $ConValueComplete = false;
+        else
+          set $ConValue = $ConValue + $ValueCon/ETC;
+        end if;
+      end if;
+      if $MEPCount > 0 then
+        if $ValueCon/MEP = empty then
+          set $ConValueComplete = false;
+        else
+          set $ConValue = $ConValue + $ValueCon/MEP;
+        end if;
+      end if;
+      if $SPLCount > 0 then
+        if $ValueCon/SPL = empty then
+          set $ConValueComplete = false;
+        else
+          set $ConValue = $ConValue + $ValueCon/SPL;
+        end if;
+      end if;
+      if $SecurityCount > 0 then
+        if $ValueCon/Security = empty then
+          set $ConValueComplete = false;
+        else
+          set $ConValue = $ConValue + $ValueCon/Security;
+        end if;
+      end if;
+      if $ConValueComplete then
+        if $ConDfn/Code = 'F' then
+          set $ConF = $ConValue;
+        end if;
+        if $ConDfn/Code = 'LTI' then
+          set $ConLTC = $ConValue;
+        end if;
+        if $ConDfn/Code = 'RWC' then
+          set $ConRWC = $ConValue;
+        end if;
+        if $ConDfn/Code = 'MTC' then
+          set $ConMTC = $ConValue;
+        end if;
+      end if;
+    end if;
+  end loop;
+  declare $ConTRIR Decimal = empty;
+  declare $ConLTIFR Decimal = empty;
+  if $ConHoursComplete and $ConEntryCount = $SelectedCount and $ConHW > 0.0 and $ConF != empty and $ConLTC != empty and $ConRWC != empty and $ConMTC != empty then
+    set $ConTRIR = (($ConF + $ConLTC + $ConRWC + $ConMTC) * 200000.0) div $ConHW;
+  end if;
+  if $ConHoursComplete and $ConEntryCount = $SelectedCount and $ConHW > 0.0 and $ConLTC != empty then
+    set $ConLTIFR = ($ConLTC * 200000.0) div $ConHW;
+  end if;
+  $ConRow = create Statistics.RateRow (ReportGroup = Statistics.ENUM_ReportingGroup.SE, IsContractorTotal = true, TRIR = $ConTRIR, LTIFR = $ConLTIFR);
+  add $ConRow to $Form/Statistics.IndicatorForm_RateRow;
+  declare $ShowCivil Boolean = false;
+  declare $ShowETC Boolean = false;
+  declare $ShowMEP Boolean = false;
+  declare $ShowSPL Boolean = false;
+  declare $ShowSecurity Boolean = false;
+  declare $VisibleCategoryCount Integer = 0;
+  declare $HiddenCategoryCount Integer = 0;
+  loop $Category in $Categories
+  begin
+    if $Category/HasContractors and $Category/ShowInLagging then
+      set $VisibleCategoryCount = $VisibleCategoryCount + 1;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.Civil then
+        set $ShowCivil = true;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.ETC then
+        set $ShowETC = true;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.MEP then
+        set $ShowMEP = true;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.SPL then
+        set $ShowSPL = true;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.Security then
+        set $ShowSecurity = true;
+      end if;
+      declare $CategoryHW Decimal = 0.0;
+      declare $CategoryEntryCount Integer = 0;
+      declare $CategorySelectedCount Integer = 0;
+      declare $CategoryHoursComplete Boolean = true;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.Civil then
+        set $CategorySelectedCount = $CivilCount;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.ETC then
+        set $CategorySelectedCount = $ETCCount;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.MEP then
+        set $CategorySelectedCount = $MEPCount;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.SPL then
+        set $CategorySelectedCount = $SPLCount;
+      end if;
+      if $Category/Category = Statistics.ENUM_ReportingGroup.Security then
+        set $CategorySelectedCount = $SecurityCount;
+      end if;
+      loop $EntryCategory in $Entries
+      begin
+        retrieve $CategoryEntryContractor from $EntryCategory/Statistics.WorkforceEntry_Contractor;
+        @merge(1640, 230)
+        if $CategoryEntryContractor != empty then
+          $SelectedCategoryEntry = contains $CategoryEntryContractor in $Selected;
+          $EntryCategoryGroup = call microflow Statistics.SUB_CategoryToGroup(Category = $CategoryEntryContractor/Category);
+          if $SelectedCategoryEntry and $EntryCategoryGroup = $Category/Category then
+            set $CategoryEntryCount = $CategoryEntryCount + 1;
+            if $EntryCategory/ManHours = empty then
+              set $CategoryHoursComplete = false;
+            else
+              set $CategoryHW = $CategoryHW + $EntryCategory/ManHours;
+            end if;
+          end if;
+        end if;
+      end loop;
+      declare $CategoryF Decimal = empty;
+      declare $CategoryLTC Decimal = empty;
+      declare $CategoryRWC Decimal = empty;
+      declare $CategoryMTC Decimal = empty;
+      loop $ValueCategory in $Values
+      begin
+        retrieve $CategoryDfn from $ValueCategory/Statistics.IndicatorValue_IndicatorDefinition;
+        @merge(4350, 180)
+        if $CategoryDfn != empty and $CategoryDfn/IndicatorType = Statistics.ENUM_IndicatorType.Lagging then
+          declare $CategoryValue Decimal = empty;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.Civil then
+            set $CategoryValue = $ValueCategory/Civil;
+          end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.ETC then
+            set $CategoryValue = $ValueCategory/ETC;
+          end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.MEP then
+            set $CategoryValue = $ValueCategory/MEP;
+          end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.SPL then
+            set $CategoryValue = $ValueCategory/SPL;
+          end if;
+          if $Category/Category = Statistics.ENUM_ReportingGroup.Security then
+            set $CategoryValue = $ValueCategory/Security;
+          end if;
+          if $CategoryDfn/Code = 'F' then
+            set $CategoryF = $CategoryValue;
+          end if;
+          if $CategoryDfn/Code = 'LTI' then
+            set $CategoryLTC = $CategoryValue;
+          end if;
+          if $CategoryDfn/Code = 'RWC' then
+            set $CategoryRWC = $CategoryValue;
+          end if;
+          if $CategoryDfn/Code = 'MTC' then
+            set $CategoryMTC = $CategoryValue;
+          end if;
+        end if;
+      end loop;
+      declare $CategoryTRIR Decimal = empty;
+      declare $CategoryLTIFR Decimal = empty;
+      if $CategoryHoursComplete and $CategoryEntryCount = $CategorySelectedCount and $CategoryHW > 0.0 and $CategoryF != empty and $CategoryLTC != empty and $CategoryRWC != empty and $CategoryMTC != empty then
+        set $CategoryTRIR = (($CategoryF + $CategoryLTC + $CategoryRWC + $CategoryMTC) * 200000.0) div $CategoryHW;
+      end if;
+      if $CategoryHoursComplete and $CategoryEntryCount = $CategorySelectedCount and $CategoryHW > 0.0 and $CategoryLTC != empty then
+        set $CategoryLTIFR = ($CategoryLTC * 200000.0) div $CategoryHW;
+      end if;
+      $CategoryRow = create Statistics.RateRow (ReportGroup = $Category/Category, IsContractorTotal = false, TRIR = $CategoryTRIR, LTIFR = $CategoryLTIFR);
+      add $CategoryRow to $Form/Statistics.IndicatorForm_RateRow;
+    else
+      set $HiddenCategoryCount = $HiddenCategoryCount + 1;
+    end if;
+  end loop;
+  change $Form (ShowCivil = $ShowCivil, ShowETC = $ShowETC, ShowMEP = $ShowMEP, ShowSPL = $ShowSPL, ShowSecurity = $ShowSecurity, VisibleCategoryCount = $VisibleCategoryCount, HiddenCategoryCount = $HiddenCategoryCount) refresh;
+  commit $Form without events refresh;
+  return true;
+end;
+
+/**
+ * DEV ONLY. Creates one IndicatorValue row per active indicator definition of a demo report.
+ */
+create or modify microflow Statistics.SUB_DEV_ReportIndicators (
+  $Report: Statistics.MonthlyReport,
+  $SiteIdx: Integer,
+  $MonthIdx: Integer
+)
+folder 'Demo'
+begin
+  retrieve $Defs from Statistics.IndicatorDefinition
+    where IsActive
+    sort by SortOrder asc;
+  $Values = create list of Statistics.IndicatorValue;
+  loop $Def in $Defs
+  begin
+    declare $Seed Integer = $Def/SortOrder;
+    declare $Base Integer = (($Seed * 3) + ($SiteIdx * 2) + $MonthIdx) mod 7;
+    declare $Extra Decimal = if $Def/AllowDecimals then 0.5 else 0.0;
+    declare $IsLagging Boolean = $Def/IndicatorType = Statistics.ENUM_IndicatorType.Lagging;
+    declare $LaggingHit Decimal = if ($Def/Code = 'LTI' and $SiteIdx = 2 and $MonthIdx = 3)
+      or ($Def/Code = 'RWC' and $SiteIdx = 1 and $MonthIdx = 5)
+      or ($Def/Code = 'FAC' and (($SiteIdx + $MonthIdx) mod 3) = 0) then 1.0 else 0.0;
+    $Value = create Statistics.IndicatorValue (SE = if $IsLagging then $LaggingHit else $Base + $Extra, Civil = if $IsLagging then 0.0 else (($Base + 1) mod 7) + $Extra, ETC = if $IsLagging then 0.0 else (($Base + 2) mod 7) + $Extra, MEP = if $IsLagging then 0.0 else (($Base + 3) mod 7) + $Extra, SPL = if $IsLagging then 0.0 else (($Base + 4) mod 7) + $Extra, Security = if $IsLagging then 0.0 else (($Base + 5) mod 7) + $Extra, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $Def);
+    add $Value to $Values;
+  end loop;
+  commit $Values;
+end;
+
+alter page Statistics.Form2_Lagging {
+  set (Content: 'TRIR = (F + LTI + RWC + MTC) x 200,000 / man-hours | LTIFR = LTI x 200,000 / man-hours') on txtFormula;
+};

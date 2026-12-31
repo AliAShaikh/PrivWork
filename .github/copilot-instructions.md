@@ -13,14 +13,16 @@ The current model is INCOMPLETE; build it out for the whole module per docs/.
 
 ## Session start (every session)
 1. Ask the user where the git repo is (URL/path + main branch) if it isn't known yet.
-2. Check which of these modules are installed: Atlas Core, SE Theme, Charts, Rich Text, Excel Exporter, Document Generation/PDF, Data Widgets.
+2. Only when the task depends on a module (Atlas Core, SE Theme, Charts, Rich Text, Excel Exporter, Document Generation/PDF, Data Widgets), check that it is installed.
    REPORT missing ones; do NOT install without approval. (PDF export needs Document Generation; the multi-site picker needs Data Widgets Combo box.)
 3. Read docs/06-tasks.md, pick the next task, and check docs/07-decisions.md for OPEN items it touches.
 4. Remind the user to CLOSE Studio Pro (or not save in it) while you modify the model, and to reopen it afterwards.
 
 ## Hard rules
+- For tests, lint and report output, show only the summary and failures. Never paste full output into the conversation. Ask for the lint warnings only when you are actually working on them.
 - Touch ONLY the module Statistics. Never edit other modules, app navigation, System/Administration, or the mxcli-generated AGENTS.md.
-- Host placeholders end in **`_toswap`** (Project_toswap, Site_toswap, Person_toswap; module roles EHSOfficer_toswap, Admin_toswap). Never use "-" in names.
+- Host data (since T14): projects are `Core.Project_Profile`, sites are `Training.SiteProfile` (read them, never change them). Statistics adds `ProjectExt` (start date, status) and `ProjectSiteContact` (PM/EHSMIP names).
+- The only remaining placeholders are the module roles **EHSOfficer_toswap** and **Admin_toswap**. Never use "-" in names.
 - No approval step: the officer submits their own data.
 - Before changing anything, inspect the current model (use the mxcli commands from AGENTS.md) and compare it to docs/02-domain-model.md.
   Output a DIFF LIST (add/rename/remove/fix) and WAIT for confirmation.
@@ -35,7 +37,9 @@ The current model is INCOMPLETE; build it out for the whole module per docs/.
 ## Read order (load only what the task needs)
 - docs/01-overview.md – always · docs/02-domain-model.md – model work · docs/03-screens.md – page work (one section at a time)
 - docs/04-microflows.md – logic · docs/05-seed-data.md – seeding + dev demo data · docs/06-tasks.md – task list/status
-- docs/07-decisions.md – settled decisions (don't re-litigate) + OPEN items
+- docs/07-decisions.md – before planning or changing anything a past decision could cover: the settled decisions (don't re-litigate) and OPEN items. Search it for the task or element name.
+- FINDINGS.md (repo root) – before working on a task, element or error that may have come up before. It is long: read the newest entries at the top, then search it for the task or element name. Search FINDINGS-archive.md too if nothing turns up.
+- Keep both current: add assumptions and decisions to docs/07-decisions.md, and add anything surprising or broken (with how you verified it) to the top of FINDINGS.md.
 The wireframe PDF in docs/design/ is reference only; prefer the text specs.
 
 ## Naming

@@ -19,7 +19,7 @@ retrieve $Site from Training.SiteProfile where [SiteName = 'Islamabad Site'] fir
 retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2026][ReportMonth = 6] first;
 retrieve $SEEntry from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][ReportGroup = Statistics.ENUM_ReportingGroup.SE] first;
 retrieve $FDef from Statistics.IndicatorDefinition where [Code = 'F'] first;
-retrieve $LTCDef from Statistics.IndicatorDefinition where [Code = 'LTC'] first;
+retrieve $LTCDef from Statistics.IndicatorDefinition where [Code = 'LTI'] first;
 retrieve $RWCDef from Statistics.IndicatorDefinition where [Code = 'RWC'] first;
 retrieve $MTCDef from Statistics.IndicatorDefinition where [Code = 'MTC'] first;
 retrieve $F from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $FDef] first;
@@ -94,7 +94,7 @@ change $CivilCategory (ShowInLagging = true) commit without events;
 change $CivilEntry (ManHours = 100000.0) commit without events;
 change $ETCEntry (ManHours = 100000.0) commit without events;
 retrieve $FDef from Statistics.IndicatorDefinition where [Code = 'F'] first;
-retrieve $LTCDef from Statistics.IndicatorDefinition where [Code = 'LTC'] first;
+retrieve $LTCDef from Statistics.IndicatorDefinition where [Code = 'LTI'] first;
 retrieve $RWCDef from Statistics.IndicatorDefinition where [Code = 'RWC'] first;
 retrieve $MTCDef from Statistics.IndicatorDefinition where [Code = 'MTC'] first;
 retrieve $F from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $FDef] first;
@@ -162,7 +162,7 @@ retrieve $Site from Training.SiteProfile where [SiteName = 'Islamabad Site'] fir
 retrieve $Report from Statistics.MonthlyReport where [Statistics.MonthlyReport_SiteProfile = $Site][ReportYear = 2026][ReportMonth = 6] first;
 retrieve $SEEntry from Statistics.WorkforceEntry where [Statistics.WorkforceEntry_MonthlyReport = $Report][ReportGroup = Statistics.ENUM_ReportingGroup.SE] first;
 retrieve $FDef from Statistics.IndicatorDefinition where [Code = 'F'] first;
-retrieve $LTCDef from Statistics.IndicatorDefinition where [Code = 'LTC'] first;
+retrieve $LTCDef from Statistics.IndicatorDefinition where [Code = 'LTI'] first;
 retrieve $RWCDef from Statistics.IndicatorDefinition where [Code = 'RWC'] first;
 retrieve $MTCDef from Statistics.IndicatorDefinition where [Code = 'MTC'] first;
 retrieve $F from Statistics.IndicatorValue where [Statistics.IndicatorValue_MonthlyReport = $Report][Statistics.IndicatorValue_IndicatorDefinition = $FDef] first;

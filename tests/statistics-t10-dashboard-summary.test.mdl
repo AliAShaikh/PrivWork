@@ -1,0 +1,213 @@
+mdl 1;
+
+/**
+ * @test Range headcount averages complete submitted months
+ * @expect $Summary/Headcount = 150.0
+ * @expect $Summary/HeadcountIncomplete = false
+ * @expect $Summary/ManHours = 200.0
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$January = create Statistics.MonthlyReport (
+  ReportMonth = 1,
+  ReportYear = 2041,
+  PeriodStart = parseDateTimeUTC('2041-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project,
+  MonthlyReport_SiteProfile = $Site
+);
+commit $January without events;
+$JanuaryEntry = create Statistics.WorkforceEntry (
+  ReportGroup = Statistics.ENUM_ReportingGroup.SE,
+  Headcount = 100,
+  ManHours = 100.0,
+  WorkforceEntry_MonthlyReport = $January
+);
+commit $JanuaryEntry without events;
+$February = create Statistics.MonthlyReport (
+  ReportMonth = 2,
+  ReportYear = 2041,
+  PeriodStart = parseDateTimeUTC('2041-02-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project,
+  MonthlyReport_SiteProfile = $Site
+);
+commit $February without events;
+$FebruaryEntry = create Statistics.WorkforceEntry (
+  ReportGroup = Statistics.ENUM_ReportingGroup.SE,
+  Headcount = 200,
+  ManHours = 100.0,
+  WorkforceEntry_MonthlyReport = $February
+);
+commit $FebruaryEntry without events;
+$Candidates = create list of Statistics.MonthlyReport;
+add $January to $Candidates;
+add $February to $Candidates;
+$Summary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+  CandidateReports = $Candidates,
+  Sites = $Sites,
+  Scope = 'SE',
+  ScopeLabel = 'SE',
+  PeriodLabel = 'Jan-Feb 2041',
+  FromDate = parseDateTimeUTC('2041-01-01', 'yyyy-MM-dd'),
+  ToDate = parseDateTimeUTC('2041-02-01', 'yyyy-MM-dd'),
+  AverageHeadcount = true
+);
+/
+
+/**
+ * @test A range with a missing submitted month has incomplete headcount
+ * @expect $Summary/Headcount = empty
+ * @expect $Summary/HeadcountIncomplete = true
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$January = create Statistics.MonthlyReport (
+  ReportMonth = 1,
+  ReportYear = 2042,
+  PeriodStart = parseDateTimeUTC('2042-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project,
+  MonthlyReport_SiteProfile = $Site
+);
+commit $January without events;
+$JanuaryEntry = create Statistics.WorkforceEntry (
+  ReportGroup = Statistics.ENUM_ReportingGroup.SE,
+  Headcount = 80,
+  ManHours = 50.0,
+  WorkforceEntry_MonthlyReport = $January
+);
+commit $JanuaryEntry without events;
+$Candidates = create list of Statistics.MonthlyReport;
+add $January to $Candidates;
+$Summary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+  CandidateReports = $Candidates,
+  Sites = $Sites,
+  Scope = 'SE',
+  ScopeLabel = 'SE',
+  PeriodLabel = 'Jan-Feb 2042',
+  FromDate = parseDateTimeUTC('2042-01-01', 'yyyy-MM-dd'),
+  ToDate = parseDateTimeUTC('2042-02-01', 'yyyy-MM-dd'),
+  AverageHeadcount = true
+);
+/
+
+/**
+ * @test PTD headcount completeness follows the latest month only
+ * @expect $Summary/Headcount = 220.0
+ * @expect $Summary/HeadcountIncomplete = false
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$February = create Statistics.MonthlyReport (
+  ReportMonth = 2,
+  ReportYear = 2043,
+  PeriodStart = parseDateTimeUTC('2043-02-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project,
+  MonthlyReport_SiteProfile = $Site
+);
+commit $February without events;
+$FebruaryEntry = create Statistics.WorkforceEntry (
+  ReportGroup = Statistics.ENUM_ReportingGroup.SE,
+  Headcount = 220,
+  ManHours = 75.0,
+  WorkforceEntry_MonthlyReport = $February
+);
+commit $FebruaryEntry without events;
+$Candidates = create list of Statistics.MonthlyReport;
+add $February to $Candidates;
+$Summary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+  CandidateReports = $Candidates,
+  Sites = $Sites,
+  Scope = 'SE',
+  ScopeLabel = 'SE',
+  PeriodLabel = 'Total PTD',
+  FromDate = parseDateTimeUTC('2043-01-01', 'yyyy-MM-dd'),
+  ToDate = parseDateTimeUTC('2043-02-01', 'yyyy-MM-dd'),
+  AverageHeadcount = false
+);
+/
+
+/**
+ * @test Category summary includes only selected contractors in that category
+ * @expect $Summary/Headcount = 37
+ * @expect $Summary/ManHours = 25.0
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Civil = create Statistics.Contractor (Name = 'Dashboard scope selected civil', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
+commit $Civil without events;
+$UnselectedCivil = create Statistics.Contractor (Name = 'Dashboard scope unselected civil', Category = Statistics.ENUM_ContractorCategory.Civil, IsActive = true);
+commit $UnselectedCivil without events;
+$Report = create Statistics.MonthlyReport (
+  ReportMonth = 3,
+  ReportYear = 2045,
+  PeriodStart = parseDateTimeUTC('2045-03-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project,
+  MonthlyReport_SiteProfile = $Site
+);
+commit $Report without events;
+$CivilSelection = create list of Statistics.Contractor;
+add $Civil to $CivilSelection;
+change $Report (MonthlyReport_Civil = $CivilSelection) commit without events;
+$CivilEntry = create Statistics.WorkforceEntry (
+  ReportGroup = Statistics.ENUM_ReportingGroup.Civil,
+  Headcount = 37,
+  ManHours = 25.0,
+  WorkforceEntry_MonthlyReport = $Report,
+  WorkforceEntry_Contractor = $Civil
+);
+commit $CivilEntry without events;
+$UnselectedEntry = create Statistics.WorkforceEntry (
+  ReportGroup = Statistics.ENUM_ReportingGroup.Civil,
+  Headcount = 999,
+  ManHours = 999.0,
+  WorkforceEntry_MonthlyReport = $Report,
+  WorkforceEntry_Contractor = $UnselectedCivil
+);
+commit $UnselectedEntry without events;
+$Candidates = create list of Statistics.MonthlyReport;
+add $Report to $Candidates;
+$Summary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+  CandidateReports = $Candidates,
+  Sites = $Sites,
+  Scope = 'Civil',
+  ScopeLabel = 'Civil',
+  PeriodLabel = 'Mar 2045',
+  FromDate = parseDateTimeUTC('2045-03-01', 'yyyy-MM-dd'),
+  ToDate = parseDateTimeUTC('2045-03-01', 'yyyy-MM-dd'),
+  AverageHeadcount = false
+);
+/
+
+/**
+ * @test An empty submitted-report set leaves man-hours and headcount empty
+ * @expect $Summary/ManHours = empty
+ * @expect $Summary/Headcount = empty
+ * @expect $Summary/HeadcountIncomplete = true
+ */
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Candidates = create list of Statistics.MonthlyReport;
+$Summary = call microflow Statistics.SUB_Dashboard_BuildSummary(
+  CandidateReports = $Candidates,
+  Sites = $Sites,
+  Scope = 'SE',
+  ScopeLabel = 'SE',
+  PeriodLabel = 'Mar 2044',
+  FromDate = parseDateTimeUTC('2044-03-01', 'yyyy-MM-dd'),
+  ToDate = parseDateTimeUTC('2044-03-01', 'yyyy-MM-dd'),
+  AverageHeadcount = false
+);
+/

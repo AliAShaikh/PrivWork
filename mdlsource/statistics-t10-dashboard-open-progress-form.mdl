@@ -1,0 +1,43 @@
+mdl 1;
+
+/**
+ * Opens a report form from its site's dashboard progress row.
+ */
+create or modify microflow Statistics.ACT_Dashboard_OpenProgressForm (
+  $Progress: Statistics.DashboardProgress,
+  $Form: String
+)
+folder 'Dashboard'
+begin
+  retrieve $Report from $Progress/Statistics.DashboardProgress_MonthlyReport;
+  if $Report = empty then
+    return;
+  end if;
+
+  if $Form = 'Workforce' then
+    show page Statistics.Form1_Workforce(MonthlyReport = $Report);
+  else
+    if $Form = 'Lagging' then
+      $LaggingForm = call microflow Statistics.ACT_IndicatorForm_Open(
+        Report = $Report,
+        IndicatorType = Statistics.ENUM_IndicatorType.Lagging
+      );
+    else
+      if $Form = 'Leading' then
+        $LeadingForm = call microflow Statistics.ACT_IndicatorForm_Open(
+          Report = $Report,
+          IndicatorType = Statistics.ENUM_IndicatorType.Leading
+        );
+      else
+        if $Form = 'Highlights' then
+          show page Statistics.Form4_Highlights(MonthlyReport = $Report);
+        else
+          show message 'The requested report form is not recognized.' type Error;
+          return;
+        end if;
+      end if;
+    end if;
+  end if;
+end;
+
+grant execute on microflow Statistics.ACT_Dashboard_OpenProgressForm to Statistics.Admin_toswap, Statistics.EHSOfficer_toswap;

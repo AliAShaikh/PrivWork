@@ -1,0 +1,2 @@
+# sh scripts break with CRLF, which core.autocrlf would give them on checkout
+*.sh text eol=lf

@@ -1,2 +1,239 @@
 @import '../../../theme/web/custom-variables';
 
+
+
+// Indicator entry tables (Forms 2 and 3): compact rows under column headings that stay at the top.
+.stat-grid-head,
+.stat-grid-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    > * {
+        flex: 1 1 0;
+        min-width: 0;
+        margin-bottom: 0;
+    }
+
+    > .stat-grid-name {
+        flex-grow: 3;
+        text-align: right;
+    }
+}
+
+.stat-grid-head {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    padding: 8px 12px;
+    font-weight: 600;
+    background-color: #fff;
+    border-bottom: 2px solid #ced0d3;
+}
+
+.stat-grid-list.mx-listview > ul > li {
+    padding: 4px 12px;
+}
+
+// Heading between two groups of rows in one table.
+.stat-grid-section {
+    margin: 16px 0 4px;
+    padding: 0 12px;
+}
+
+// Category switches side by side.
+.stat-chips.mx-listview > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    > li {
+        padding: 4px 12px;
+        border: 1px solid #ced0d3;
+        border-radius: 16px;
+        background-color: #fff;
+    }
+}
+
+.stat-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .form-group {
+        margin: 0;
+    }
+}
+
+// Calculated rates as a narrow table.
+.stat-rates {
+    max-width: 560px;
+
+    .form-group,
+    .form-control-static {
+        margin: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        padding-left: 0;
+        min-height: 0;
+    }
+}
+
+.stat-rates-head {
+    padding: 4px 12px;
+    font-weight: 600;
+    border-bottom: 2px solid #ced0d3;
+}
+
+// Dashboard KPI cards: two side by side, a single last card across the full width.
+.stat-kpi.mx-listview > ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+
+    > li {
+        padding: 8px 12px;
+        border: 1px solid #ced0d3;
+        border-radius: 8px;
+        background-color: #fff;
+    }
+
+    > li:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    h5 {
+        margin: 0 0 4px;
+    }
+
+    @media (max-width: 768px) {
+        grid-template-columns: 1fr;
+    }
+}
+
+.stat-kpi-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.stat-kpi-tile {
+    display: flex;
+    flex: 1 1 90px;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.stat-kpi-figure {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.stat-kpi-label {
+    color: #6c717c;
+    font-size: 11px;
+}
+
+.stat-kpi-value {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+// Status shown as a colour only; the text stays in the page for screen readers.
+.stat-kpi-dot {
+    width: 10px;
+    height: 10px;
+    overflow: hidden;
+    border-radius: 50%;
+    font-size: 0;
+}
+
+.stat-dot-green {
+    background-color: $brand-success;
+}
+
+.stat-dot-amber {
+    background-color: $brand-warning;
+}
+
+.stat-dot-red {
+    background-color: $brand-danger;
+}
+
+.stat-dot-grey,
+.stat-legend-none {
+    background-color: #a0a4ab;
+}
+
+.stat-kpi-note {
+    display: block;
+    margin-top: 4px;
+    color: #6c717c;
+    font-size: 11px;
+}
+
+// Lagging table: tight rows, with TRIR and LTIFR as a highlighted footer.
+.stat-detail.mx-listview > ul > li {
+    padding: 0;
+
+    > .mx-dataview-content,
+    .row > div {
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+}
+
+.stat-detail-value,
+.stat-detail-rate {
+    padding: 4px 0;
+}
+
+.stat-detail-rate {
+    background-color: #e8ecf5;
+    font-weight: 700;
+}
+
+// Highlights text: label on top, as high as its content between a minimum and a maximum, then it scrolls.
+.stat-highlight-text.form-group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    margin-bottom: 4px;
+
+    > .control-label,
+    > [class*="col-"] {
+        width: 100%;
+        max-width: 100%;
+        flex: 0 0 auto;
+        float: none;
+        text-align: left;
+    }
+
+    .widget-rich-text,
+    .tiptap-wrapper,
+    .tiptap-editor {
+        height: auto !important;
+        min-height: 0 !important;
+    }
+
+    .tiptap {
+        height: auto !important;
+        min-height: 56px;
+        max-height: 160px;
+        overflow-y: auto;
+    }
+}
+
+// At most 10 images and 10 per page, so the gallery never pages.
+.stat-highlight-images .widget-gallery-footer {
+    display: none;
+}
+
+.stat-narratives.mx-listview > ul > li {
+    padding: 8px 12px;
+
+    h4 {
+        margin: 0 0 4px;
+    }
+}

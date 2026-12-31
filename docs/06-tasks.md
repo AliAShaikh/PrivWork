@@ -24,6 +24,12 @@
       Delete skipped; submit-warning gaps deferred by user (see 07-decisions.md). Studio Pro verification confirmed by user.
 -  T10 Dashboard: project + multi-site checkbox dropdown, KPIs + Detail Report (single/range/PTD; submitted only; aggregated over the
        selected sites), per-site progress, Highlights only for 1 site + single month
+       — [done 2026-12-31]
+       - Verified by the user in Studio Pro 2026-12-31. Branch `feature/T10-navigation-fixes`, not pushed.
+       - 2026-12-31 follow-up after verification: LTI rename, compact cards, lagging table and Highlights. T10 closed by the user after this.
+       - Later, as optimization: the Studio Pro console warns about request state size (108 objects, 96 of them month dropdown
+         options). Proposed fix: keep the months in a small persistent list shared by all dropdowns.
+       - Left out: report deletion (skipped), PDF export (T12), charts (phase 2); highlight images are a grid, not a carousel.
 -  T11 Admin pages
 -  T12 Export PDF (cards + Detail Report for the selected sites + Highlights for 1 site + single month)
 -  T13 Charts — PHASE 2, BLOCKED until approved (see 07 OPEN)

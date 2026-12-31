@@ -199,7 +199,7 @@ fi
 log=$(mktemp 2>/dev/null || echo "${TMPDIR:-/tmp}/mxcli-bootstrap.$$.log")
 st="$log.status"
 rm -f "$st"
-{ "$MXCLI" run --local --setup --ensure-db -p "$MPR" 2>&1 || echo "$?" >"$st"; } | tee "$log"
+{ "$MXCLI" run --local --setup --db-type hsqldb -p "$MPR" 2>&1 || echo "$?" >"$st"; } | tee "$log"
 status=0
 [ -f "$st" ] && status=$(cat "$st")
 if [ "$status" -ne 0 ]; then

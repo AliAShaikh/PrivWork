@@ -1,0 +1,6 @@
+mdl 1;
+
+/** Limits the site choices on the report-entry selection page to the dashboard's selected sites. */
+create or modify association Statistics."ReportSelection_AllowedSites"
+  from Statistics."ReportSelection" to Training."SiteProfile"
+  type ReferenceSet;

@@ -1,0 +1,75 @@
+mdl 1;
+
+/**
+ * @test Total PTD cards format figures and count safe man hours after the last fatality
+ * @expect $Siemens/ManHoursText = '100,220'
+ * @expect $Siemens/SafeManHoursText = '220'
+ * @expect $Subcontractors/SafeManHoursText = '0'
+ * @expect $LatestSiemens/SafeManHoursText = '0'
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+retrieve $F from Statistics.IndicatorDefinition where Code = 'F' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+change $ProjectExt (StartDate = parseDateTimeUTC('2053-01-01', 'yyyy-MM-dd'));
+commit $ProjectExt without events;
+$R1 = create Statistics.MonthlyReport (
+  ReportMonth = 1, ReportYear = 2053, PeriodStart = parseDateTimeUTC('2053-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R1 without events;
+$E1 = create Statistics.WorkforceEntry (Headcount = 1, ManHours = 100000, WorkforceEntry_MonthlyReport = $R1);
+commit $E1 without events;
+$V1 = create Statistics.IndicatorValue (SE = 1, IndicatorValue_IndicatorDefinition = $F, IndicatorValue_MonthlyReport = $R1);
+commit $V1 without events;
+$R2 = create Statistics.MonthlyReport (
+  ReportMonth = 2, ReportYear = 2053, PeriodStart = parseDateTimeUTC('2053-02-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R2 without events;
+$E2 = create Statistics.WorkforceEntry (Headcount = 1, ManHours = 150, WorkforceEntry_MonthlyReport = $R2);
+commit $E2 without events;
+$R3 = create Statistics.MonthlyReport (
+  ReportMonth = 3, ReportYear = 2053, PeriodStart = parseDateTimeUTC('2053-03-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted, MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R3 without events;
+$E3 = create Statistics.WorkforceEntry (Headcount = 1, ManHours = 70, WorkforceEntry_MonthlyReport = $R3);
+commit $E3 without events;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 3, ReportYear = 2053, SelectedSiteCount = 1,
+  DashboardSelection_CoreProject = $Project, DashboardSelection_SiteProfiles = $Sites
+);
+$All = call microflow Statistics.DS_Dashboard_Summaries(Selection = $Selection);
+$PtdRows = filter $All where $currentObject/PeriodLabel = 'Total PTD';
+$Siemens = find $PtdRows by ScopeLabel = 'Siemens';
+$Subcontractors = find $PtdRows by ScopeLabel = 'Subcontractors';
+$V3 = create Statistics.IndicatorValue (SE = 1, IndicatorValue_IndicatorDefinition = $F, IndicatorValue_MonthlyReport = $R3);
+commit $V3 without events;
+$Latest = call microflow Statistics.DS_Dashboard_Summaries(Selection = $Selection);
+$LatestPtd = filter $Latest where $currentObject/PeriodLabel = 'Total PTD';
+$LatestSiemens = find $LatestPtd by ScopeLabel = 'Siemens';
+/
+
+/**
+ * @test Leading rows are grouped by section, with the heading on the group's first row only
+ * @expect $First/SectionHeading = 'Environment and Social'
+ * @expect $Second/SectionHeading = empty
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 1, ReportYear = 2053, SelectedSiteCount = 1,
+  DashboardSelection_CoreProject = $Project, DashboardSelection_SiteProfiles = $Sites
+);
+$Detail = call microflow Statistics.DS_Dashboard_Detail(Selection = $Selection);
+$Rows = call microflow Statistics.DS_Dashboard_LeadingRows(Detail = $Detail);
+$First = find $Rows by RowLabel = 'Waste Disposal - Hazardous Waste';
+$Second = find $Rows by RowLabel = 'Liquid Waste Disposal';
+/

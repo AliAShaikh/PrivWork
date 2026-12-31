@@ -1,0 +1,38 @@
+mdl 1;
+
+/** Says whether the dashboard has a report to show highlights for, and what to say if not. */
+@Position(850, 140)
+create or modify non-persistent entity Statistics."DashboardHighlights" (
+  "Message": String(200),
+  "HasReport": Boolean default false
+);
+
+create or modify association Statistics."DashboardHighlights_MonthlyReport"
+  from Statistics."DashboardHighlights" to Statistics."MonthlyReport"
+  type Reference;
+
+grant read *, write * on entity Statistics."DashboardHighlights" to Statistics."Admin_toswap";
+grant read *, write * on entity Statistics."DashboardHighlights" to Statistics."EHSOfficer_toswap";
+
+/**
+ * State of the Project Highlights section: the submitted report of one site and month, or a hint.
+ */
+create or modify microflow Statistics."DS_Dashboard_HighlightsView" (
+  $Selection: Statistics.DashboardSelection
+)
+returns Statistics.DashboardHighlights
+folder 'Dashboard'
+begin
+  $Report = call microflow Statistics.DS_Dashboard_Highlights(Selection = $Selection);
+  $View = create Statistics.DashboardHighlights (
+    HasReport = $Report != empty,
+    Message = if $Selection/SelectedSiteCount != 1 or $Selection/IsRangeMode
+                or $Selection/ReportMonth = empty or $Selection/ReportYear = empty
+              then 'Select one site and a single month to view Project Highlights'
+              else 'No submitted report for this site and month',
+    DashboardHighlights_MonthlyReport = $Report
+  );
+  return $View;
+end;
+
+grant execute on microflow Statistics."DS_Dashboard_HighlightsView" to Statistics."Admin_toswap", Statistics."EHSOfficer_toswap";

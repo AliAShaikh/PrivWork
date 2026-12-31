@@ -1,0 +1,34 @@
+mdl 1;
+
+-- Superseded by statistics-t10-month-dropdown*.mdl. Do not run again.
+
+-- Run before statistics-t10-dashboard-period.mdl, which fills the range dates for project-to-date.
+alter entity Statistics."DashboardSelection" add attribute if not exists "ReportPeriod": DateTime not localized;
+alter entity Statistics."DashboardSelection" add attribute if not exists "FromPeriod": DateTime not localized;
+alter entity Statistics."DashboardSelection" add attribute if not exists "ToPeriod": DateTime not localized;
+
+grant create, delete, read *, write * on entity Statistics."DashboardSelection" to Statistics."Admin_toswap";
+grant create, delete, read *, write * on entity Statistics."DashboardSelection" to Statistics."EHSOfficer_toswap";
+
+/**
+ * Turns the picked months into the month and year numbers the dashboard calculates with.
+ */
+create or modify microflow Statistics."ACT_Dashboard_MonthPicked" (
+  $Selection: Statistics.DashboardSelection
+)
+returns boolean
+folder 'Dashboard'
+begin
+  change $Selection (
+    ReportMonth = if $Selection/ReportPeriod = empty then empty else parseInteger(formatDateTimeUTC($Selection/ReportPeriod, 'M')),
+    ReportYear = if $Selection/ReportPeriod = empty then empty else parseInteger(formatDateTimeUTC($Selection/ReportPeriod, 'yyyy')),
+    FromMonth = if $Selection/FromPeriod = empty then empty else parseInteger(formatDateTimeUTC($Selection/FromPeriod, 'M')),
+    FromYear = if $Selection/FromPeriod = empty then empty else parseInteger(formatDateTimeUTC($Selection/FromPeriod, 'yyyy')),
+    ToMonth = if $Selection/ToPeriod = empty then empty else parseInteger(formatDateTimeUTC($Selection/ToPeriod, 'M')),
+    ToYear = if $Selection/ToPeriod = empty then empty else parseInteger(formatDateTimeUTC($Selection/ToPeriod, 'yyyy'))
+  );
+  $Refreshed = call microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $Selection);
+  return $Refreshed;
+end;
+
+grant execute on microflow Statistics."ACT_Dashboard_MonthPicked" to Statistics."Admin_toswap", Statistics."EHSOfficer_toswap";

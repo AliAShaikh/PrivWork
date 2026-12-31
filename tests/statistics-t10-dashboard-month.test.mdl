@@ -1,0 +1,73 @@
+mdl 1;
+
+/**
+ * @test The month list runs from this month back to the project start, and a picked month stays listed
+ * @expect $FirstCaption = $ThisMonth
+ * @expect $Listed = true
+ * @expect $Selection/ReportMonth = 4
+ * @expect $Selection/ReportYear = 2025
+ * @expect $LastCaption = 'Mar 2025'
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+change $ProjectExt (StartDate = parseDateTimeUTC('2025-03-15', 'yyyy-MM-dd'));
+commit $ProjectExt without events;
+$Selection = create Statistics.DashboardSelection (DashboardSelection_CoreProject = $Project);
+$Options = call microflow Statistics.DS_Dashboard_MonthOptions(Selection = $Selection);
+$Newest = head($Options);
+declare $FirstCaption String = $Newest/Caption;
+$April = find $Options by Caption = 'Apr 2025';
+change $Selection (DashboardSelection_ReportMonthOption = $April);
+$Picked = call microflow Statistics.ACT_Dashboard_MonthPicked(Selection = $Selection);
+$Again = call microflow Statistics.DS_Dashboard_MonthOptions(Selection = $Selection);
+$Listed = contains $April in $Again;
+$Ordered = sort $Again by MonthStart asc;
+$Earliest = head($Ordered);
+declare $LastCaption String = $Earliest/Caption;
+declare $ThisMonth String = formatDateTimeUTC([%CurrentDateTime%], 'MMM yyyy');
+/
+
+/**
+ * @test Project-to-date fills the range dropdowns; a month before the new start is cleared
+ * @expect $FromCaption = 'Mar 2025'
+ * @expect $Selection/FromMonth = 3
+ * @expect $Cleared/ReportMonth = empty
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+change $ProjectExt (StartDate = parseDateTimeUTC('2025-03-15', 'yyyy-MM-dd'));
+commit $ProjectExt without events;
+$Selection = create Statistics.DashboardSelection (UsePTD = true, DashboardSelection_CoreProject = $Project);
+$Changed = call microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $Selection);
+retrieve $From from $Selection/Statistics.DashboardSelection_FromMonthOption;
+declare $FromCaption String = $From/Caption;
+$Old = create Statistics.DashboardMonth (Caption = 'Jan 2000', MonthStart = parseDateTimeUTC('2000-01-01', 'yyyy-MM-dd'));
+$Cleared = create Statistics.DashboardSelection (ReportMonth = 1, ReportYear = 2000, DashboardSelection_CoreProject = $Project, DashboardSelection_ReportMonthOption = $Old);
+$Kept = call microflow Statistics.ACT_Dashboard_PeriodChanged(Selection = $Cleared);
+/
+
+/**
+ * @test Start monthly entry lists the same months, and a picked month becomes month and year
+ * @expect $FirstCaption = $ThisMonth
+ * @expect $Selection/ReportMonth = 4
+ * @expect $Selection/ReportYear = 2025
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+change $ProjectExt (StartDate = parseDateTimeUTC('2025-03-15', 'yyyy-MM-dd'));
+commit $ProjectExt without events;
+$Selection = create Statistics.ReportSelection (ReportSelection_CoreProject = $Project);
+$Options = call microflow Statistics.DS_ReportSelection_MonthOptions(ReportSelection = $Selection);
+$Newest = head($Options);
+declare $FirstCaption String = $Newest/Caption;
+declare $ThisMonth String = formatDateTimeUTC([%CurrentDateTime%], 'MMM yyyy');
+$April = find $Options by Caption = 'Apr 2025';
+change $Selection (ReportSelection_MonthOption = $April);
+$Picked = call microflow Statistics.ACT_ReportSelection_MonthPicked(ReportSelection = $Selection);
+/

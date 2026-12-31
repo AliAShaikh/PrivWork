@@ -1,0 +1,21 @@
+mdl 1;
+
+-- Superseded by statistics-t10-month-dropdown*.mdl. Do not run again.
+
+-- One-time patch: month pickers instead of the month and year number boxes.
+alter page Statistics.Home_Statistics {
+  replace txtMonth with {
+    datepicker dpReportPeriod (Label: 'Reporting month', Attribute: ReportPeriod, DateFormat: Custom, CustomDateFormat: 'MMM yyyy', OnChange: call microflow Statistics.ACT_Dashboard_MonthPicked(Selection = $currentObject), Visible: not($currentObject/IsRangeMode))
+  };
+  move cbRange after txtYear;
+  move cbPTD after cbRange;
+  drop txtYear;
+  replace txtFromMonth with {
+    datepicker dpFromPeriod (Label: 'From month', Attribute: FromPeriod, DateFormat: Custom, CustomDateFormat: 'MMM yyyy', OnChange: call microflow Statistics.ACT_Dashboard_MonthPicked(Selection = $currentObject), Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD))
+  };
+  replace txtFromYear with {
+    datepicker dpToPeriod (Label: 'To month', Attribute: ToPeriod, DateFormat: Custom, CustomDateFormat: 'MMM yyyy', OnChange: call microflow Statistics.ACT_Dashboard_MonthPicked(Selection = $currentObject), Visible: $currentObject/IsRangeMode, Editable: not($currentObject/UsePTD))
+  };
+  drop txtToMonth;
+  drop txtToYear;
+};

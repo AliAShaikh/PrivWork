@@ -1,0 +1,80 @@
+mdl 1;
+
+/**
+ * @test Header shows the site name or "Multiple", and the period as "Sep 2026"
+ * @expect $All/SiteCaption = $AllCaption
+ * @expect $All/EHSMIPName = 'Multiple'
+ * @expect $One/SiteCaption = 'Islamabad Site'
+ * @expect $One/EHSMIPName = 'Usman Tariq'
+ * @expect $One/PeriodCaption = 'Sep 2026'
+ * @expect $Range/PeriodCaption = 'Jan 2026 - Sep 2026'
+ * @expect $NoPeriod/PeriodCaption = '-'
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $AllSites from Training.SiteProfile where [Training.SiteProfile_Project_Profile = $Project];
+$AllCount = count $AllSites;
+declare $AllCaption String = 'All sites (' + toString($AllCount) + ')';
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 9, ReportYear = 2026, SelectedSiteCount = $AllCount,
+  DashboardSelection_CoreProject = $Project,
+  DashboardSelection_SiteProfiles = $AllSites
+);
+$All = call microflow Statistics.DS_Dashboard_Header(Selection = $Selection);
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+change $Selection (DashboardSelection_SiteProfiles = $Sites, SelectedSiteCount = 1);
+$One = call microflow Statistics.DS_Dashboard_Header(Selection = $Selection);
+change $Selection (IsRangeMode = true, FromMonth = 1, FromYear = 2026, ToMonth = 9, ToYear = 2026);
+$Range = call microflow Statistics.DS_Dashboard_Header(Selection = $Selection);
+change $Selection (IsRangeMode = false, ReportMonth = empty);
+$NoPeriod = call microflow Statistics.DS_Dashboard_Header(Selection = $Selection);
+/
+
+/**
+ * @test Project-to-date takes the latest month's headcount; a plain range averages the months
+ * @expect $PtdSiemens/ScopeLabel = 'Siemens'
+ * @expect $PtdSubcontractors/ScopeLabel = 'Subcontractors'
+ * @expect $PtdSiemens/Headcount = 30
+ * @expect $RangeSiemens/Headcount = 20
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+retrieve $ProjectExt from Statistics.ProjectExt
+  where [Statistics.ProjectExt_CoreProject = $Project]
+  first;
+change $ProjectExt (StartDate = parseDateTimeUTC('2051-01-01', 'yyyy-MM-dd'));
+commit $ProjectExt without events;
+$R1 = create Statistics.MonthlyReport (
+  ReportMonth = 1, ReportYear = 2051,
+  PeriodStart = parseDateTimeUTC('2051-01-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R1 without events;
+$E1 = create Statistics.WorkforceEntry (Headcount = 10, ManHours = 100, WorkforceEntry_MonthlyReport = $R1);
+commit $E1 without events;
+$R2 = create Statistics.MonthlyReport (
+  ReportMonth = 2, ReportYear = 2051,
+  PeriodStart = parseDateTimeUTC('2051-02-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R2 without events;
+$E2 = create Statistics.WorkforceEntry (Headcount = 30, ManHours = 100, WorkforceEntry_MonthlyReport = $R2);
+commit $E2 without events;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  IsRangeMode = true, FromMonth = 1, FromYear = 2051, ToMonth = 2, ToYear = 2051,
+  UsePTD = true, SelectedSiteCount = 1,
+  DashboardSelection_CoreProject = $Project,
+  DashboardSelection_SiteProfiles = $Sites
+);
+$Ptd = call microflow Statistics.DS_Dashboard_Summaries(Selection = $Selection);
+$PtdSubcontractors = head($Ptd);
+$PtdSiemens = find $Ptd by ScopeLabel = 'Siemens';
+change $Selection (UsePTD = false);
+$Range = call microflow Statistics.DS_Dashboard_Summaries(Selection = $Selection);
+$RangeSiemens = find $Range by ScopeLabel = 'Siemens';
+/
