@@ -34,7 +34,7 @@
 -  T12 Export PDF (cards + Detail Report for the selected sites + Highlights for 1 site + single month)
 -  T13 Charts — PHASE 2, BLOCKED until approved (see 07 OPEN)
 -  T14 Host integration: replace project/site placeholders with host entities; retain Statistics reporting extensions and contacts — [done 2026-12-25]
--  T15 Usability round (branch `feature/qol-fixes`) — [done 2026-12-31, to be verified by the user in Studio Pro]
+-  T15 Usability round (branch `feature/qol-fixes`) — [done 2026-12-31, verified by the user in Studio Pro]
        A: category pills, Health & Safety heading, section choice for new leading indicators, compact leading table;
        B: progress status; C: metric picker remove + greyed highlight boxes; D: project status dropdown;
        E: image carousel; F: drag reordering of indicator rows. Decisions: 07, 2026-12-31 T15.
