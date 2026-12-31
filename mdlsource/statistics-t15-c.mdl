@@ -1,0 +1,100 @@
+mdl 1;
+-- T15 batch C: greyed one-line highlight boxes for indicators without occurrences, and removing added metrics.
+-- One-time patch (not re-runnable).
+
+/**
+ * Whether the narrative's indicator has any occurrence on its report. A narrative without an indicator
+ * (the general Incidents box) counts every lagging indicator.
+ */
+create or modify microflow Statistics.SUB_Narrative_Occurred (
+  $Narrative: Statistics.IncidentNarrative
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  declare $Occurred Boolean = false;
+  retrieve $Report from $Narrative/Statistics.IncidentNarrative_MonthlyReport;
+  if $Report = empty then
+    return $Occurred;
+  end if;
+  retrieve $Indicator from $Narrative/Statistics.IncidentNarrative_IndicatorDefinition;
+  retrieve $Values from $Report/Statistics.IndicatorValue_MonthlyReport;
+  loop $Value in $Values
+  begin
+    retrieve $Definition from $Value/Statistics.IndicatorValue_IndicatorDefinition;
+    if $Definition != empty and (($Indicator != empty and $Definition = $Indicator)
+      or ($Indicator = empty and $Definition/IndicatorType = Statistics.ENUM_IndicatorType.Lagging)) then
+      if ($Value/SE != empty and $Value/SE > 0) or
+          ($Value/Civil != empty and $Value/Civil > 0) or
+          ($Value/ETC != empty and $Value/ETC > 0) or
+          ($Value/MEP != empty and $Value/MEP > 0) or
+          ($Value/SPL != empty and $Value/SPL > 0) or
+          ($Value/Security != empty and $Value/Security > 0) then
+        set $Occurred = true;
+      end if;
+    end if;
+  end loop;
+  return $Occurred;
+end;
+grant execute on microflow Statistics.SUB_Narrative_Occurred to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+alter entity Statistics.IncidentNarrative add attribute Occurred: Boolean calculated by Statistics.SUB_Narrative_Occurred;
+grant create, delete, read *, write * on entity Statistics.IncidentNarrative to Statistics.Admin_toswap;
+grant create, delete, read *, write * on entity Statistics.IncidentNarrative to Statistics.EHSOfficer_toswap;
+
+/**
+ * Removes an added metric from the report's highlights. The four default boxes stay.
+ */
+create or modify microflow Statistics.ACT_Narrative_Remove (
+  $Narrative: Statistics.IncidentNarrative
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  retrieve $Report from $Narrative/Statistics.IncidentNarrative_MonthlyReport;
+  if $Report = empty or $Narrative/IsDefault then
+    return false;
+  end if;
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  delete $Narrative refresh;
+  return true;
+end;
+grant execute on microflow Statistics.ACT_Narrative_Remove to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;
+
+alter page Statistics.Form4_Highlights {
+  set (Visible: $currentObject/Occurred) on txtNarrativeTitle;
+  wrap layoutGrid2 in { container cntNarrativeBody (Visible: $currentObject/Occurred) { } };
+  insert after txtNarrativeTitle {
+    container cntNarrativeNone (Class: 'stat-narrative-none', Visible: not($currentObject/Occurred)) {
+      dynamictext txtNarrativeNone (Content: '{1} - none this month', ContentParams: ({1} = Title))
+    }
+  };
+};
+
+alter page Statistics.Home_Statistics {
+  set (Visible: $currentObject/Occurred) on txtDashNarrativeTitle;
+  wrap lgDashNarrative in { container cntDashNarrativeBody (Visible: $currentObject/Occurred) { } };
+  insert after txtDashNarrativeTitle {
+    container cntDashNarrativeNone (Class: 'stat-narrative-none', Visible: not($currentObject/Occurred)) {
+      dynamictext txtDashNarrativeNone (Content: '{1} - none this month', ContentParams: ({1} = Title))
+    }
+  };
+};
+
+alter page Statistics.Narrative_MetricPicker {
+  insert before lvMetricChoices {
+    dynamictext txtIncludedHeading (Content: 'Included in this report', RenderMode: H5)
+    listview lvIncludedMetrics (DataSource: database from Statistics.IncidentNarrative where [Statistics.IncidentNarrative_MonthlyReport = $currentObject] sort by SortOrder asc, PageSize: 100) {
+      container cntIncludedRow (Class: 'stat-metric-row') {
+        dynamictext txtIncludedName (Content: '{1}', ContentParams: ({1} = Title))
+        actionbutton btnRemoveEmptyMetric (Caption: 'Remove', Action: call microflow Statistics.ACT_Narrative_Remove(Narrative = $currentObject), ButtonStyle: Danger, Visible: not($currentObject/IsDefault) and $currentObject/Description = empty and $currentObject/CorrectiveActions = empty)
+        actionbutton btnRemoveWrittenMetric (Caption: 'Remove', Action: call microflow Statistics.ACT_Narrative_Remove(Narrative = $currentObject) with (Confirmation: 'Remove this box and the text written in it?', ProceedCaption: 'Remove'), ButtonStyle: Danger, Visible: not($currentObject/IsDefault) and ($currentObject/Description != empty or $currentObject/CorrectiveActions != empty))
+      }
+    }
+    dynamictext txtAddHeading (Content: 'Add', RenderMode: H5)
+  };
+};

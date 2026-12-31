@@ -308,3 +308,18 @@
         outline: 2px solid $brand-primary;
     }
 }
+
+// A highlight box whose indicator had no occurrence: one greyed line.
+.stat-narrative-none {
+    padding: 2px 12px;
+    color: #8a8f98;
+    background-color: #eceef1;
+    border-radius: 4px;
+}
+
+.stat-metric-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}

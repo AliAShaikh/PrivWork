@@ -1,0 +1,6 @@
+mdl 1;
+-- T15 batch C: align the Add rows of the metric picker, and refresh Form 4 after adding a metric. One-time patch.
+alter page Statistics.Narrative_MetricPicker {
+  wrap txtMetricName in { container cntMetricRow (Class: 'stat-metric-row') { } };
+  move btnSelectMetric into cntMetricRow;
+};

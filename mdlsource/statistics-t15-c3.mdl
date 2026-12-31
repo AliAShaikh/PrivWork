@@ -1,0 +1,43 @@
+mdl 1;
+/**
+ * Adds an indicator narrative if it is not already present.
+ * 
+ * @param $Report The monthly report
+ * @param $Indicator The indicator definition
+ * @returns Whether the narrative was added
+ */
+create or modify microflow Statistics.ACT_Narrative_AddMetric (
+  $Report: Statistics.MonthlyReport,
+  $Indicator: Statistics.IndicatorDefinition
+)
+returns Boolean
+folder 'Report/Highlights'
+begin
+  $CanEdit = call microflow Statistics.SUB_Report_CanEdit(Report = $Report);
+  if not($CanEdit) then
+    show message 'This report is view-only.' type Warning;
+    return false;
+  end if;
+  declare $AlreadyUsed Boolean = false;
+  retrieve $Narratives from $Report/Statistics.IncidentNarrative_MonthlyReport;
+  loop $ExistingNarrative in $Narratives
+  begin
+    retrieve $ExistingIndicator from $ExistingNarrative/Statistics.IncidentNarrative_IndicatorDefinition;
+    @merge(660, 130)
+    if $ExistingIndicator = $Indicator then
+      set $AlreadyUsed = true;
+    end if;
+  end loop;
+  if $AlreadyUsed then
+    show message 'This metric is already included.' type Warning;
+    return false;
+  end if;
+  retrieve $Existing from Statistics.IncidentNarrative;
+  $Count = count $Existing;
+  $Narrative = create Statistics.IncidentNarrative (Title = $Indicator/Name, IsDefault = false, SortOrder = $Count + 1, IncidentNarrative_MonthlyReport = $Report, IncidentNarrative_IndicatorDefinition = $Indicator);
+  commit $Narrative refresh;
+  close page;
+  return true;
+end;
+
+grant execute on microflow Statistics.ACT_Narrative_AddMetric to Statistics.EHSOfficer_toswap, Statistics.Admin_toswap;

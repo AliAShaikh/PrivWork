@@ -1,0 +1,35 @@
+mdl 1;
+
+/**
+ * @test A highlight box counts as occurred only when its indicator, or any lagging one for Incidents, has a case
+ * @expect $GeneralBefore = false
+ * @expect $FacBefore = false
+ * @expect $GeneralAfter = true
+ * @expect $FacAfter = true
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+retrieve $Fac from Statistics.IndicatorDefinition where Code = 'FAC' first;
+$Report = create Statistics.MonthlyReport (
+  ReportMonth = 4, ReportYear = 2050,
+  PeriodStart = parseDateTimeUTC('2050-04-01', 'yyyy-MM-dd'),
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $Report without events;
+$Value = create Statistics.IndicatorValue (SE = 0, IndicatorValue_MonthlyReport = $Report, IndicatorValue_IndicatorDefinition = $Fac);
+commit $Value;
+$General = create Statistics.IncidentNarrative (Title = 'Incidents', IsDefault = true, IncidentNarrative_MonthlyReport = $Report);
+$FacBox = create Statistics.IncidentNarrative (Title = 'First Aid Cases', IsDefault = true, IncidentNarrative_MonthlyReport = $Report, IncidentNarrative_IndicatorDefinition = $Fac);
+commit $General;
+commit $FacBox;
+$A = call microflow Statistics.SUB_Narrative_Occurred(Narrative = $General);
+$B = call microflow Statistics.SUB_Narrative_Occurred(Narrative = $FacBox);
+declare $GeneralBefore Boolean = $A;
+declare $FacBefore Boolean = $B;
+change $Value (Civil = 2);
+commit $Value;
+$C = call microflow Statistics.SUB_Narrative_Occurred(Narrative = $General);
+$D = call microflow Statistics.SUB_Narrative_Occurred(Narrative = $FacBox);
+declare $GeneralAfter Boolean = $C;
+declare $FacAfter Boolean = $D;
+/
