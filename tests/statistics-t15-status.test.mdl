@@ -1,0 +1,21 @@
+mdl 1;
+
+/**
+ * @test The dashboard dropdown stores the project status, and an emptied dropdown goes back to it
+ * @expect $Changed = true
+ * @expect $Stored = Statistics.ENUM_ProjectStatus.Inactive
+ * @expect $Emptied = false
+ * @expect $Restored = Statistics.ENUM_ProjectStatus.Inactive
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+$Selection = create Statistics.DashboardSelection (
+  ProjectStatus = Statistics.ENUM_ProjectStatus.Inactive,
+  DashboardSelection_CoreProject = $Project
+);
+$Changed = call microflow Statistics.ACT_Dashboard_StatusChanged(Selection = $Selection);
+retrieve $Ext from Statistics.ProjectExt where Statistics.ProjectExt_CoreProject = $Project first;
+declare $Stored Statistics.ENUM_ProjectStatus = $Ext/Status;
+change $Selection (ProjectStatus = empty);
+$Emptied = call microflow Statistics.ACT_Dashboard_StatusChanged(Selection = $Selection);
+declare $Restored Statistics.ENUM_ProjectStatus = $Selection/ProjectStatus;
+/
