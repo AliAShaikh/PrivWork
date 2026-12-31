@@ -1,0 +1,8 @@
+mdl 1;
+alter page Statistics.Home_Statistics {
+  set (ContentParams: ({1} = toString($dvCategoryCounts/CivilCount))) on txtChipCivil;
+  set (ContentParams: ({1} = toString($dvCategoryCounts/ETCCount))) on txtChipETC;
+  set (ContentParams: ({1} = toString($dvCategoryCounts/MEPCount))) on txtChipMEP;
+  set (ContentParams: ({1} = toString($dvCategoryCounts/SPLCount))) on txtChipSPL;
+  set (ContentParams: ({1} = toString($dvCategoryCounts/SecurityCount))) on txtChipSecurity;
+};

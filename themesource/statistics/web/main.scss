@@ -237,3 +237,74 @@
         margin: 0 0 4px;
     }
 }
+
+// Category pills: the whole pill toggles its checkbox. The checkbox lies invisibly over the pill,
+// and a drawn box in front of the name shows the state.
+.stat-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+
+    > .stat-chip {
+        padding: 4px 12px;
+        border: 1px solid #ced0d3;
+        border-radius: 16px;
+        background-color: #fff;
+    }
+}
+
+.stat-chip {
+    position: relative;
+    cursor: pointer;
+
+    .mx-checkbox {
+        position: static;
+        min-height: 0;
+        padding: 0;
+    }
+
+    // Atlas styles its checkbox with more specific rules, so these name the whole path.
+    .mx-checkbox input[type="checkbox"] {
+        position: absolute !important;
+        top: 0;
+        left: 0;
+        z-index: 1;
+        width: 100% !important;
+        height: 100% !important;
+        margin: 0 !important;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .mx-checkbox input[type="checkbox"]:disabled {
+        cursor: default;
+    }
+
+    &::before {
+        content: "";
+        width: 14px;
+        height: 14px;
+        border: 1px solid #a0a4ab;
+        border-radius: 3px;
+        font-size: 11px;
+        line-height: 12px;
+        text-align: center;
+    }
+
+    &:has(input:checked)::before {
+        content: "\2713";
+        color: #fff;
+        background-color: $brand-primary;
+        border-color: $brand-primary;
+    }
+
+    &:has(input:disabled) {
+        opacity: 0.55;
+        cursor: default;
+    }
+
+    &:has(input:focus-visible) {
+        outline: 2px solid $brand-primary;
+    }
+}

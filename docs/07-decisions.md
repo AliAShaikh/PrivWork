@@ -93,3 +93,9 @@
 - 2026-12-31 T10: Safe Man Hours restart after an LTI or a fatality (confirms the earlier assumption) — confirmed by user: yes
 - 2026-12-31 T10: T10 is finished; further changes to it are treated as optimization, including the request state size warning — confirmed by user: yes
 - 2026-12-31 T10: Lagging table: TRIR and LTIFR are a highlighted footer; KPI cards show the status as a colour only; dashboard Highlights text has no toolbar and scrolls above a maximum height — confirmed by user: yes
+- 2026-12-31 T15: Indicator rows on Forms 2 and 3 are reordered by dragging a handle; the order is system wide (also the dashboard Detail Report); rows stay in their own group. Replaces "SortOrder not editable" — confirmed by user: yes
+- 2026-12-31 T15: The drag handle is a small custom widget built for this module — confirmed by user: yes
+- 2026-12-31 T15: Monthly report progress shows each selected site's most recent report (with its month), and the forms of a submitted report show "Submitted" — confirmed by user: yes
+- 2026-12-31 T15: The Project Status dropdown beside Project changes the project's status; officers may edit it, and inactive projects stay selectable — confirmed by user: yes
+- 2026-12-31 T15: Highlight boxes (Incidents, FAC, Near Miss, Observations, added metrics) of indicators with 0 occurrences are greyed, locked and one line high, on Form 4 and the dashboard, so users see which incidents occurred; typed text is kept; the general Incidents box greys only when every lagging indicator is 0 — confirmed by user: yes
+- 2026-12-31 T15: Highlight images stay limited to 1920 px; click opens the image full size; Mendix's Marketplace Carousel widget is installed (replaces the grid) — confirmed by user: yes
