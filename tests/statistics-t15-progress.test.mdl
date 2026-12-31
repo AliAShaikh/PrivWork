@@ -1,0 +1,46 @@
+mdl 1;
+
+/**
+ * @test Progress shows each site's most recent report, and its forms as Submitted once submitted
+ * @expect $SubmittedName = 'Islamabad Site - Feb 2050'
+ * @expect $SubmittedReport = 'Submitted'
+ * @expect $SubmittedForm = 'Submitted'
+ * @expect $DraftName = 'Islamabad Site - Mar 2050'
+ * @expect $DraftForm = 'Draft'
+ * @expect $UntouchedForm = 'Not started'
+ */
+retrieve $Project from Core.Project_Profile where Project_Order_No = '67OP-0043' first;
+retrieve $Site from Training.SiteProfile where SiteName = 'Islamabad Site' first;
+$R1 = create Statistics.MonthlyReport (
+  ReportMonth = 2, ReportYear = 2050,
+  PeriodStart = parseDateTimeUTC('2050-02-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Submitted,
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R1 without events;
+$Sites = create list of Training.SiteProfile;
+add $Site to $Sites;
+$Selection = create Statistics.DashboardSelection (
+  ReportMonth = 1, ReportYear = 2050, SelectedSiteCount = 1,
+  DashboardSelection_CoreProject = $Project,
+  DashboardSelection_SiteProfiles = $Sites
+);
+$Rows = call microflow Statistics.DS_Dashboard_ProgressRows(Selection = $Selection);
+$Row = head $Rows;
+declare $SubmittedName String = $Row/SiteName;
+declare $SubmittedReport String = $Row/ReportStatus;
+declare $SubmittedForm String = $Row/LaggingStatus;
+$R2 = create Statistics.MonthlyReport (
+  ReportMonth = 3, ReportYear = 2050,
+  PeriodStart = parseDateTimeUTC('2050-03-01', 'yyyy-MM-dd'),
+  Status = Statistics.ENUM_ReportStatus.Draft,
+  WorkforceStatus = Statistics.ENUM_FormStatus.Draft,
+  MonthlyReport_CoreProject = $Project, MonthlyReport_SiteProfile = $Site
+);
+commit $R2 without events;
+$Later = call microflow Statistics.DS_Dashboard_ProgressRows(Selection = $Selection);
+$LaterRow = head $Later;
+declare $DraftName String = $LaterRow/SiteName;
+declare $DraftForm String = $LaterRow/WorkforceStatus;
+declare $UntouchedForm String = $LaterRow/LaggingStatus;
+/
